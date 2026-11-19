@@ -1,0 +1,62 @@
+import type { ReactNode } from 'react'
+import * as RadioGroup from '@radix-ui/react-radio-group'
+import { cn } from './cn'
+
+export type ScaleValue = 1 | 2 | 3 | 4 | 5
+
+export interface ScaleProps {
+  value: number | null | undefined
+  onChange: (value: ScaleValue) => void
+  /** Accessible name of the group, e.g. "Mood". */
+  label: string
+  /** Highest value: 5 (default) or 3. */
+  max?: 3 | 5
+  /** Spoken name per option, index 0 = value 1. */
+  labels?: readonly string[]
+  /** Custom option face (e.g. an SVG). Defaults to the number. */
+  renderOption?: (value: ScaleValue, selected: boolean) => ReactNode
+  className?: string
+}
+
+const ALL: readonly ScaleValue[] = [1, 2, 3, 4, 5]
+
+/** 1-5 picker as an accessible radiogroup (arrow keys move, Tab leaves). */
+export function Scale({
+  value,
+  onChange,
+  label,
+  max = 5,
+  labels,
+  renderOption,
+  className,
+}: ScaleProps) {
+  const options = ALL.filter((n) => n <= max)
+  return (
+    <RadioGroup.Root
+      aria-label={label}
+      value={value ? String(value) : ''}
+      onValueChange={(v) => onChange(Number(v) as ScaleValue)}
+      className={cn('flex gap-2', className)}
+    >
+      {options.map((n) => {
+        const selected = value === n
+        const name = labels?.[n - 1]
+        return (
+          <RadioGroup.Item
+            key={n}
+            value={String(n)}
+            aria-label={name ? `${n}, ${name}` : String(n)}
+            className={cn(
+              'tabular flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-md border text-base font-medium transition-colors',
+              selected
+                ? 'border-accent bg-accent text-accent-ink'
+                : 'border-line bg-surface text-ink hover:bg-surface-2',
+            )}
+          >
+            {renderOption ? renderOption(n, selected) : n}
+          </RadioGroup.Item>
+        )
+      })}
+    </RadioGroup.Root>
+  )
+}

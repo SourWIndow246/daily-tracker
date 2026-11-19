@@ -1,0 +1,146 @@
+import { useMemo } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { z } from 'zod'
+import { db, tableOf } from './db'
+import { newId } from './ids'
+import { newRowSchemas } from './schema'
+import { syncBus } from './syncBus'
+import type { DailyTable, DateKey, DatedTable, ID, NewRow, RowOf, TableName } from './types'
+
+export type { DailyTable, DatedTable, NewRow, RowOf } from './types'
+
+type AnyObjectSchema = z.ZodObject
+
+function parseNew<T extends TableName>(table: T, data: NewRow<T>): NewRow<T> {
+  // The schema map is checked against NewRow<T> in schema.ts; indexing by a generic key widens it.
+  return (newRowSchemas[table] as AnyObjectSchema).parse(data) as NewRow<T>
+}
+
+function build<T extends TableName>(data: NewRow<T>): RowOf<T> {
+  const now = Date.now()
+  // Spreading a generic Omit<> loses the intersection, so the final shape is asserted.
+  return {
+    ...data,
+    id: newId(),
+    userId: null,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    dirty: 1,
+  } as unknown as RowOf<T>
+}
+
+export async function create<T extends TableName>(table: T, data: NewRow<T>): Promise<RowOf<T>> {
+  const row = build<T>(parseNew(table, data))
+  await tableOf(table).add(row)
+  syncBus.notify()
+  return row
+}
+
+export async function update<T extends TableName>(
+  table: T,
+  id: ID,
+  patch: Partial<NewRow<T>>,
+): Promise<void> {
+  const clean = (newRowSchemas[table] as AnyObjectSchema).partial().parse(patch)
+  const changed = await tableOf(table).update(id, {
+    ...clean,
+    updatedAt: Date.now(),
+    dirty: 1,
+  } as never) // Dexie's UpdateSpec cannot express a generic row patch
+  if (changed === 0) throw new Error(`Row not found: ${table}/${id}`)
+  syncBus.notify()
+}
+
+/** Soft delete: the row stays so the deletion can sync. */
+export async function remove(table: TableName, id: ID): Promise<void> {
+  const now = Date.now()
+  const changed = await tableOf(table).update(id, {
+    deletedAt: now,
+    updatedAt: now,
+    dirty: 1,
+  } as never)
+  if (changed === 0) throw new Error(`Row not found: ${table}/${id}`)
+  syncBus.notify()
+}
+
+/** Create or update the single live row for `date`; revives a soft-deleted one rather than duplicating. */
+export async function upsertForDate<T extends DailyTable>(
+  table: T,
+  date: DateKey,
+  data: NewRow<T>,
+): Promise<RowOf<T>> {
+  const t = tableOf(table)
+  const payload = parseNew(table, { ...data, date })
+  const row = await db.transaction('rw', t, async () => {
+    const existing = await t.where('date').equals(date).toArray()
+    const target = existing.find((r) => r.deletedAt === null) ?? existing[0]
+    if (!target) {
+      const fresh = build<T>(payload)
+      await t.add(fresh)
+      return fresh
+    }
+    const next = {
+      ...target,
+      ...payload,
+      deletedAt: null,
+      updatedAt: Date.now(),
+      dirty: 1 as const,
+    }
+    await t.put(next)
+    return next
+  })
+  syncBus.notify()
+  return row
+}
+
+// ---- Live hooks (all exclude soft-deleted rows; `undefined` means still loading) ----
+
+/**
+ * All live rows of a table. Wrap `filter` in useCallback (or hoist it) if consumers depend on
+ * the returned array's identity.
+ */
+export function useRows<T extends TableName>(
+  table: T,
+  filter?: (r: RowOf<T>) => boolean,
+): RowOf<T>[] | undefined {
+  const rows = useLiveQuery(
+    () =>
+      tableOf(table)
+        .filter((r) => r.deletedAt === null)
+        .toArray(),
+    [table],
+  )
+  return useMemo(() => (rows && filter ? rows.filter(filter) : rows), [rows, filter])
+}
+
+export function useRowsInRange<T extends DatedTable>(
+  table: T,
+  from: DateKey,
+  to: DateKey,
+): RowOf<T>[] | undefined {
+  return useLiveQuery(
+    () =>
+      tableOf(table)
+        .where('date')
+        .between(from, to, true, true)
+        .filter((r) => r.deletedAt === null)
+        .toArray(),
+    [table, from, to],
+  )
+}
+
+/** `undefined` while loading, `null` when the day has no row. */
+export function useForDate<T extends DailyTable>(
+  table: T,
+  date: DateKey,
+): RowOf<T> | undefined | null {
+  return useLiveQuery(async () => {
+    const row = await tableOf(table)
+      .where('date')
+      .equals(date)
+      .filter((r) => r.deletedAt === null)
+      .first()
+    return row ?? null
+  }, [table, date])
+}

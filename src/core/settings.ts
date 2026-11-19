@@ -1,0 +1,50 @@
+import { useMemo } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from './db'
+import { settingsSchema } from './schema'
+import type { Settings } from './types'
+
+const KEY = 'settings'
+
+export const DEFAULT_SETTINGS: Settings = {
+  name: '',
+  theme: 'system',
+  accent: 'teal',
+  weekStartsOn: 1,
+  waterGoal: 8,
+  sleepGoalHours: 8,
+  lastPulledAt: 0,
+}
+
+async function readStored(): Promise<Partial<Settings>> {
+  const row = await db.meta.get(KEY)
+  const parsed = settingsSchema.safeParse(row?.value)
+  return parsed.success ? parsed.data : {}
+}
+
+/** Non-hook read, for the sync engine and exports. */
+export async function getSettings(): Promise<Settings> {
+  return { ...DEFAULT_SETTINGS, ...(await readStored()) }
+}
+
+/** Merge a validated patch into the stored settings. Lives in `meta`, never in the synced tables. */
+export async function setSettings(patch: Partial<Settings>): Promise<void> {
+  const clean = settingsSchema.parse(patch)
+  await db.transaction('rw', db.meta, async () => {
+    const current = await readStored()
+    await db.meta.put({ key: KEY, value: { ...current, ...clean } })
+  })
+}
+
+/** Settings with defaults applied; returns defaults until the stored value has loaded. */
+export function useSettings(): Settings {
+  const stored = useLiveQuery(() => readStored(), [])
+  return useMemo(() => ({ ...DEFAULT_SETTINGS, ...stored }), [stored])
+}
+
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
+
+/** Minor units (paise) to a display string, e.g. 125000 -> "₹1,250.00". */
+export function formatMoney(minor: number): string {
+  return inr.format(minor / 100)
+}
