@@ -9,6 +9,7 @@ import { Card } from '@/ui/Card'
 import { EmptyState } from '@/ui/EmptyState'
 import { IconButton } from '@/ui/IconButton'
 import { PageHeader } from '@/ui/PageHeader'
+import { Stagger, StaggerItem } from '@/ui/Reveal'
 import { Skeleton } from '@/ui/Skeleton'
 import { LinkButton } from './LinkButton'
 import { moveHabit, useHabits } from './habits.data'
@@ -67,11 +68,12 @@ export function HabitsPage() {
           />
         </Card>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <Stagger as="ul" className="flex flex-col gap-2">
           {active.map((h, i) => (
-            <li
+            <StaggerItem
+              as="li"
               key={h.id}
-              className="flex items-center gap-1 rounded-lg border border-line bg-surface pr-1"
+              className="shadow-1 flex items-center gap-1 rounded-lg border border-line bg-surface pr-1"
             >
               <Link
                 to={`/habits/${h.id}`}
@@ -99,9 +101,9 @@ export function HabitsPage() {
                 disabled={i === active.length - 1}
                 onClick={() => void moveHabit(active, i, 1)}
               />
-            </li>
+            </StaggerItem>
           ))}
-        </ul>
+        </Stagger>
       )}
 
       {archived.length > 0 && (

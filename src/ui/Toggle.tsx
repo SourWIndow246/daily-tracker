@@ -1,5 +1,7 @@
 import * as RadixToggle from '@radix-ui/react-toggle'
+import { motion } from 'motion/react'
 import { cn } from './cn'
+import { spring } from './motionTokens'
 
 export interface ToggleProps {
   pressed: boolean
@@ -25,15 +27,15 @@ export function Toggle({ pressed, onPressedChange, label, className }: TogglePro
         <span
           aria-hidden="true"
           className={cn(
-            'flex h-6 w-11 items-center rounded-full border border-line p-0.5 transition-colors',
+            'flex h-6 w-11 items-center rounded-full border border-line p-0.5 shadow-inset transition-colors duration-200',
             pressed ? 'bg-accent' : 'bg-surface-2',
           )}
         >
-          <span
-            className={cn(
-              'size-5 rounded-full bg-surface transition-transform',
-              pressed ? 'translate-x-5' : 'translate-x-0',
-            )}
+          <motion.span
+            className="size-5 rounded-full bg-surface shadow-2"
+            initial={false}
+            animate={{ x: pressed ? 20 : 0 }}
+            transition={spring.snappy}
           />
         </span>
       </span>

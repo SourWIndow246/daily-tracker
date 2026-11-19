@@ -38,7 +38,12 @@ export default function HealthPage() {
         </TabsList>
         <div role="group" aria-label="Date range" className="mt-4 flex flex-wrap gap-2">
           {RANGES.map((r) => (
-            <Chip key={r.days} selected={days === r.days} onClick={() => setDays(r.days)}>
+            <Chip
+              key={r.days}
+              selected={days === r.days}
+              layoutId="health-range"
+              onClick={() => setDays(r.days)}
+            >
               {r.label}
             </Chip>
           ))}

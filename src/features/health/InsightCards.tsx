@@ -3,6 +3,7 @@ import { useRowsInRange } from '@/core/repo'
 import { useSettings } from '@/core/settings'
 import type { DateKey } from '@/core/types'
 import { Card, CardHeader } from '@/ui/Card'
+import { plural } from '@/ui/plural'
 import { Skeleton } from '@/ui/Skeleton'
 import { ChartFigure, ScatterLazy, TrendChartLazy } from './ChartFigure'
 import { averageMood, workoutMinutesByWeek } from './health.logic'
@@ -25,7 +26,7 @@ export function MoodTrendCard({ range }: Range) {
         <Empty text="Log your mood on the Today page to see a trend." />
       ) : (
         <ChartFigure
-          summary={`Average mood ${averageMood(rows)?.toFixed(1)} out of 5 over ${rows.length} days.`}
+          summary={`Average mood ${averageMood(rows)?.toFixed(1)} out of 5 over ${plural(rows.length, 'day')}.`}
           tableLabel="Mood by day"
           columns={['Day', 'Mood (1 to 5)']}
           rows={byDateAsc(rows).map((r) => [dayLabel(r.date), r.mood])}
@@ -62,7 +63,7 @@ export function SleepVsMoodCard({ range }: Range) {
         <Empty text="Log sleep and mood on a few of the same days to compare them." />
       ) : (
         <ChartFigure
-          summary={`Each dot is a day: hours slept against mood. ${points.length} days compared.`}
+          summary={`Each dot is a day: hours slept against mood. ${plural(points.length, 'day')} compared.`}
           tableLabel="Hours slept and mood by day"
           columns={['Hours slept', 'Mood (1 to 5)']}
           rows={points.map((p) => [p.x, p.y])}
@@ -87,7 +88,7 @@ export function WorkoutWeekCard({ range }: Range) {
         <Empty text="Log a workout to see your weekly minutes." />
       ) : (
         <ChartFigure
-          summary={`${rows.length} workouts across ${weeks.length} weeks.`}
+          summary={`${plural(rows.length, 'workout')} across ${plural(weeks.length, 'week')}.`}
           tableLabel="Workout minutes by week"
           columns={['Week starting', 'Minutes']}
           rows={weeks.map((w) => [dayLabel(w.weekStart), w.minutes])}

@@ -1,3 +1,4 @@
+import { Stagger, StaggerItem } from '@/ui/Reveal'
 import { useState } from 'react'
 import { NotebookPen } from 'lucide-react'
 import { fromKey } from '@/core/dates'
@@ -36,7 +37,7 @@ function EntryCard({ entry, query }: { entry: JournalEntry; query: string }) {
   const [open, setOpen] = useState(false)
   const heading = dateFmt.format(fromKey(entry.date))
   return (
-    <li className="rounded-lg border border-line bg-surface p-4">
+    <StaggerItem as="li" className="card shadow-1 rounded-lg border border-line bg-surface p-4">
       <h3 className="mb-1 text-base font-medium">{heading}</h3>
       {open ? (
         <SafeMarkdown source={entry.body} />
@@ -54,7 +55,7 @@ function EntryCard({ entry, query }: { entry: JournalEntry; query: string }) {
         {open ? 'Show less' : 'Read entry'}
         <span className="sr-only"> from {heading}</span>
       </Button>
-    </li>
+    </StaggerItem>
   )
 }
 
@@ -82,11 +83,11 @@ export function JournalEntries({
 
   return (
     <>
-      <ul className="flex flex-col gap-3">
+      <Stagger as="ul" className="flex flex-col gap-3">
         {entries.slice(0, shown).map((e) => (
           <EntryCard key={e.id} entry={e} query={query} />
         ))}
-      </ul>
+      </Stagger>
       {entries.length > shown && (
         <Button variant="secondary" className="mt-3" onClick={() => setShown((n) => n + PAGE_SIZE)}>
           Show {Math.min(PAGE_SIZE, entries.length - shown)} more

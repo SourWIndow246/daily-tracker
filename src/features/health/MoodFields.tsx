@@ -1,5 +1,5 @@
-import { useId, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { NotebookPen, Plus } from 'lucide-react'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Chip'
 import { Field } from '@/ui/Field'
@@ -25,6 +25,12 @@ interface Props {
 
 export function MoodFields({ value, onChange, knownTags }: Props) {
   const [extra, setExtra] = useState('')
+  const [noteOpen, setNoteOpen] = useState(value.note !== '')
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+  const openedByUser = useRef(false)
+  useEffect(() => {
+    if (noteOpen && openedByUser.current) noteRef.current?.focus()
+  }, [noteOpen])
   const tagsLabelId = useId()
   const all = [...new Set([...DEFAULT_TAGS, ...knownTags, ...value.tags])]
   const toggle = (tag: string) =>
@@ -63,20 +69,27 @@ export function MoodFields({ value, onChange, knownTags }: Props) {
         <span className="text-sm font-medium" id={tagsLabelId}>
           Tags
         </span>
-        <div role="group" aria-labelledby={tagsLabelId} className="flex flex-wrap gap-2">
+        <div role="group" aria-labelledby={tagsLabelId} className="flex flex-wrap gap-1.5">
           {all.map((tag) => (
-            <Chip key={tag} selected={value.tags.includes(tag)} onClick={() => toggle(tag)}>
+            <Chip
+              key={tag}
+              selected={value.tags.includes(tag)}
+              size="sm"
+              onClick={() => toggle(tag)}
+            >
               {tag}
             </Chip>
           ))}
         </div>
-        <div className="flex items-end gap-2">
+        <div className="flex items-center gap-2 [&_label]:sr-only">
           <Field label="Add a tag" className="flex-1">
             {(p) => (
               <TextInput
                 {...p}
                 value={extra}
                 maxLength={24}
+                placeholder="Add a tag"
+                className="min-h-10!"
                 onChange={(e) => setExtra(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
@@ -87,22 +100,37 @@ export function MoodFields({ value, onChange, knownTags }: Props) {
               />
             )}
           </Field>
-          <Button variant="secondary" onClick={addTag}>
+          <Button variant="secondary" className="min-h-10!" onClick={addTag}>
             <Plus aria-hidden="true" className="size-4" />
             Add
           </Button>
         </div>
       </div>
-      <Field label="Note (optional)">
-        {(p) => (
-          <TextArea
-            {...p}
-            rows={2}
-            value={value.note}
-            onChange={(e) => onChange({ ...value, note: e.target.value })}
-          />
-        )}
-      </Field>
+      {noteOpen ? (
+        <Field label="Note (optional)">
+          {(p) => (
+            <TextArea
+              {...p}
+              rows={2}
+              ref={noteRef}
+              value={value.note}
+              onChange={(e) => onChange({ ...value, note: e.target.value })}
+            />
+          )}
+        </Field>
+      ) : (
+        <Button
+          variant="ghost"
+          className="-ml-2 self-start"
+          onClick={() => {
+            openedByUser.current = true
+            setNoteOpen(true)
+          }}
+        >
+          <NotebookPen aria-hidden="true" className="size-4" />
+          Add a note
+        </Button>
+      )}
     </div>
   )
 }

@@ -85,7 +85,7 @@ export default function TasksPage() {
                 {TITLES[k]}
                 <span className="tabular text-sm text-ink-muted">{groups[k].length}</span>
               </h2>
-              <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+              <ul className="divide-y divide-line shadow-1 rounded-lg border border-line bg-surface">
                 {groups[k].map((t) => (
                   <TaskRow
                     key={t.id}

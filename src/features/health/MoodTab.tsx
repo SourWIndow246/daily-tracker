@@ -5,6 +5,7 @@ import { upsertForDate, useRowsInRange } from '@/core/repo'
 import type { MoodLog } from '@/core/types'
 import { Card, CardHeader } from '@/ui/Card'
 import { EmptyState } from '@/ui/EmptyState'
+import { plural } from '@/ui/plural'
 import { Skeleton } from '@/ui/Skeleton'
 import { Stat } from '@/ui/Stat'
 import { ChartFigure, TrendChartLazy } from './ChartFigure'
@@ -57,7 +58,7 @@ export function MoodTab({ days }: { days: number }) {
           <Stat label="Days logged" value={rows.length} />
         </div>
         <ChartFigure
-          summary={`Average mood ${avg?.toFixed(1)} out of 5 across ${rows.length} logged days.`}
+          summary={`Average mood ${avg?.toFixed(1)} out of 5 across ${plural(rows.length, 'logged day')}.`}
           tableLabel="Mood by day"
           columns={['Day', 'Mood (1 to 5)']}
           rows={sorted.map((r) => [dayLabel(r.date), `${r.mood}, ${MOOD_LABELS[r.mood - 1]}`])}

@@ -5,6 +5,7 @@ import { useSettings } from '@/core/settings'
 import { Chip } from '@/ui/Chip'
 import { PageHeader } from '@/ui/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
+import { Stagger, StaggerItem } from '@/ui/Reveal'
 import { HeadlineStats } from './HeadlineStats'
 import { InsightCardsGrid } from './InsightCardsGrid'
 import { YearHeatmap } from './YearHeatmap'
@@ -63,6 +64,7 @@ export default function InsightsPage() {
           <Chip
             key={p.id}
             selected={p.id === preset}
+            layoutId="insights-range"
             onClick={() => setPreset(p.id)}
             className="shrink-0"
           >
@@ -70,16 +72,20 @@ export default function InsightsPage() {
           </Chip>
         ))}
       </div>
-      <div className="flex flex-col gap-4">
+      <Stagger className="flex flex-col gap-4">
         {derived ? (
           <>
-            <HeadlineStats stats={derived.stats} prev={derived.prevStats} />
-            <YearHeatmap
-              parts={derived.parts}
-              scores={derived.scores}
-              today={today}
-              weekStartsOn={weekStartsOn}
-            />
+            <StaggerItem>
+              <HeadlineStats stats={derived.stats} prev={derived.prevStats} />
+            </StaggerItem>
+            <StaggerItem>
+              <YearHeatmap
+                parts={derived.parts}
+                scores={derived.scores}
+                today={today}
+                weekStartsOn={weekStartsOn}
+              />
+            </StaggerItem>
           </>
         ) : (
           <>
@@ -87,13 +93,13 @@ export default function InsightsPage() {
             <Skeleton className="h-48 w-full" />
           </>
         )}
-        <section aria-labelledby="insight-highlights">
+        <StaggerItem as="section" aria-labelledby="insight-highlights">
           <h2 id="insight-highlights" className="mb-3 text-xl">
             Highlights
           </h2>
           <InsightCardsGrid cards={registry.insightCards} range={range} />
-        </section>
-      </div>
+        </StaggerItem>
+      </Stagger>
     </>
   )
 }

@@ -1,6 +1,8 @@
+import { motion, useReducedMotion } from 'motion/react'
 import type { CategoryColor } from '@/core/types'
 import { catBg } from './colors'
 import { cn } from './cn'
+import { spring } from './motionTokens'
 
 export interface ProgressBarProps {
   value: number
@@ -16,6 +18,7 @@ export interface ProgressBarProps {
 export function ProgressBar({ value, max, label, color, warnOver, className }: ProgressBarProps) {
   const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0
   const over = warnOver && value > max
+  const reduce = useReducedMotion()
   return (
     <div
       role="progressbar"
@@ -23,14 +26,17 @@ export function ProgressBar({ value, max, label, color, warnOver, className }: P
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={value}
-      className={cn('h-2 w-full overflow-hidden rounded-full bg-surface-2', className)}
+      className={cn('h-2 w-full overflow-hidden rounded-full bg-surface-2 shadow-inset', className)}
     >
-      <div
+      {/* Full-width fill slid left by the unfilled share: transform only, ends stay round. */}
+      <motion.div
         className={cn(
-          'h-full rounded-full transition-[width] duration-500',
+          'h-full w-full rounded-full',
           over ? 'bg-danger' : color ? catBg[color] : 'bg-accent',
         )}
-        style={{ width: `${ratio * 100}%` }}
+        initial={{ x: '-100%' }}
+        animate={{ x: `${(ratio - 1) * 100}%` }}
+        transition={reduce ? { duration: 0 } : spring.gentle}
       />
     </div>
   )

@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import * as RadioGroup from '@radix-ui/react-radio-group'
+import { motion } from 'motion/react'
 import { cn } from './cn'
+import { spring } from './motionTokens'
 
 export type ScaleValue = 1 | 2 | 3 | 4 | 5
 
@@ -20,7 +22,7 @@ export interface ScaleProps {
 
 const ALL: readonly ScaleValue[] = [1, 2, 3, 4, 5]
 
-/** 1-5 picker as an accessible radiogroup (arrow keys move, Tab leaves). */
+/** 1-5 picker as an accessible radiogroup (arrow keys move, Tab leaves). The fill slides. */
 export function Scale({
   value,
   onChange,
@@ -31,6 +33,7 @@ export function Scale({
   className,
 }: ScaleProps) {
   const options = ALL.filter((n) => n <= max)
+  const groupId = useId()
   return (
     <RadioGroup.Root
       aria-label={label}
@@ -47,12 +50,21 @@ export function Scale({
             value={String(n)}
             aria-label={name ? `${n}, ${name}` : String(n)}
             className={cn(
-              'tabular flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-md border text-base font-medium transition-colors',
+              'tabular relative isolate flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-md border text-base font-medium',
+              'transition-[color,background-color,border-color,box-shadow,translate] duration-150',
               selected
-                ? 'border-accent bg-accent text-accent-ink'
-                : 'border-line bg-surface text-ink hover:bg-surface-2',
+                ? 'border-accent text-accent-ink'
+                : 'border-line bg-surface text-ink shadow-1 hover:-translate-y-px hover:bg-surface-2 hover:shadow-2',
             )}
           >
+            {selected && (
+              <motion.span
+                layoutId={groupId}
+                aria-hidden="true"
+                className="absolute inset-0 -z-10 rounded-[inherit] bg-accent shadow-inset"
+                transition={spring.snappy}
+              />
+            )}
             {renderOption ? renderOption(n, selected) : n}
           </RadioGroup.Item>
         )

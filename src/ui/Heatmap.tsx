@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import { addDays, rangeKeys, todayKey, weekRange } from '@/core/dates'
 import type { CategoryColor, DateKey } from '@/core/types'
 import { catVar } from './colors'
@@ -58,24 +58,32 @@ export function Heatmap({
       className={cn('grid grid-flow-col grid-rows-7 gap-0.5', className)}
       style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}
     >
-      {days.map((d) => {
+      {days.map((d, i) => {
         const future = d > end
         const v = values[d] ?? 0
         const pct = levelPct(v, max)
+        // Diagonal wave: delay grows with column + row (CSS only, runs once on mount).
+        const wave = `${((i / 7) | 0) * 9 + (i % 7) * 7}ms`
         const style = {
+          '--d': wave,
           background:
             pct === 0
               ? 'var(--surface-2)'
               : `color-mix(in srgb, ${catVar(color)} ${Math.max(pct, 30)}%, var(--surface-2))`,
-        }
-        const base = 'aspect-square min-w-0 rounded-sm'
+        } as CSSProperties
+        const base = 'heat-cell aspect-square min-w-0 rounded-sm'
         if (future)
           return (
             <span
               key={d}
               aria-hidden="true"
-              className={cn(base, 'opacity-40')}
-              style={{ background: 'var(--surface-2)' }}
+              className={base}
+              style={
+                {
+                  '--d': wave,
+                  background: 'color-mix(in srgb, var(--surface-2) 45%, transparent)',
+                } as CSSProperties
+              }
             />
           )
         const text = describe(d, v)

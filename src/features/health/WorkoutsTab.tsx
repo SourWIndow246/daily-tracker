@@ -6,6 +6,7 @@ import type { Workout } from '@/core/types'
 import { Button } from '@/ui/Button'
 import { Card, CardHeader } from '@/ui/Card'
 import { EmptyState } from '@/ui/EmptyState'
+import { plural } from '@/ui/plural'
 import { Skeleton } from '@/ui/Skeleton'
 import { Stat } from '@/ui/Stat'
 import { ChartFigure, TrendChartLazy } from './ChartFigure'
@@ -51,7 +52,7 @@ export function WorkoutsTab({ days, onLog }: { days: number; onLog: () => void }
           <Stat label="Workouts" value={rows.length} />
         </div>
         <ChartFigure
-          summary={`${rows.length} workouts and ${total} minutes in this period.`}
+          summary={`${plural(rows.length, 'workout')} and ${plural(total, 'minute')} in this period.`}
           tableLabel="Workout minutes by week"
           columns={['Week starting', 'Minutes']}
           rows={weeks.map((w) => [dayLabel(w.weekStart), w.minutes])}

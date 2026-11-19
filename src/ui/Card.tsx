@@ -1,9 +1,22 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from './cn'
 
-export function Card({ className, ...rest }: ComponentProps<'section'>) {
+export interface CardProps extends ComponentProps<'section'> {
+  /** Adds a touch press-in; use when the whole card is a tap target. */
+  interactive?: boolean
+}
+
+/** Layered paper: hairline border, soft elevation, a gentle lift on hover. */
+export function Card({ className, interactive, ...rest }: CardProps) {
   return (
-    <section className={cn('rounded-lg border border-line bg-surface p-4', className)} {...rest} />
+    <section
+      className={cn(
+        'card shadow-1 rounded-lg border border-line bg-surface p-4',
+        interactive && 'card-press',
+        className,
+      )}
+      {...rest}
+    />
   )
 }
 

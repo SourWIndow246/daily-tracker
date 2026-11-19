@@ -6,9 +6,10 @@ import type { DateKey } from '@/core/types'
 import { Card } from '@/ui/Card'
 import { ProgressRing } from '@/ui/ProgressRing'
 import { Skeleton } from '@/ui/Skeleton'
+import { TickNumber } from '@/ui/TickNumber'
 
 const btn =
-  'inline-flex size-14 items-center justify-center rounded-full border border-line bg-surface-2 text-ink transition-colors hover:bg-line disabled:cursor-not-allowed disabled:opacity-50'
+  'shadow-1 inline-flex size-14 items-center justify-center rounded-full border border-line bg-surface-2 text-ink transition-[background-color,box-shadow,scale] duration-150 hover:bg-line hover:shadow-2 active:scale-95 active:shadow-inset disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none'
 
 function WaterCard({ date, initial }: { date: DateKey; initial: number }) {
   const { waterGoal } = useSettings()
@@ -33,7 +34,7 @@ function WaterCard({ date, initial }: { date: DateKey; initial: number }) {
         </button>
         <ProgressRing value={glasses} max={waterGoal} label="Water today" size={96}>
           <span aria-live="polite">
-            {glasses}/{waterGoal}
+            <TickNumber value={glasses} />/{waterGoal}
           </span>
         </ProgressRing>
         <button

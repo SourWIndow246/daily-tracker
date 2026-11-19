@@ -28,7 +28,7 @@ export function ExpenseList({
             <span>{dayFmt.format(fromKey(g.date))}</span>
             <span className="tabular">{formatMoney(g.total)}</span>
           </h3>
-          <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+          <ul className="divide-y divide-line shadow-1 rounded-lg border border-line bg-surface">
             {g.items.map((e) => (
               <li key={e.id} className="flex items-center gap-2 py-1 pl-4 pr-1">
                 <div className="min-w-0 flex-1">

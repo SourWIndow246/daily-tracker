@@ -5,6 +5,7 @@ import { addDays, fromKey, todayKey } from '@/core/dates'
 import { useForDate } from '@/core/repo'
 import { useSettings } from '@/core/settings'
 import { useDueHabits } from '@/features/habits/habits.due'
+import { CountUp } from '@/ui/CountUp'
 import { ProgressRing } from '@/ui/ProgressRing'
 import { DateSwitcher } from './DateSwitcher'
 import { TodayGrid } from './TodayGrid'
@@ -69,11 +70,15 @@ export function TodayPage() {
             {!isToday && ' (past day)'}
           </p>
         </div>
-        <ProgressRing value={progress.ratio} label="Day complete" size={72} strokeWidth={7}>
-          <span className="text-sm">{Math.round(progress.ratio * 100)}%</span>
+        <ProgressRing value={progress.ratio} label="Day complete" size={84} strokeWidth={7} halo>
+          <CountUp
+            value={Math.round(progress.ratio * 100)}
+            format={(n) => `${Math.round(n)}%`}
+            className="font-display text-lg font-semibold"
+          />
         </ProgressRing>
       </header>
-      <div className="mb-4">
+      <div className="mb-5">
         <DateSwitcher />
       </div>
       {firstRun && <WelcomeCard hasName={settings.name.trim() !== ''} />}

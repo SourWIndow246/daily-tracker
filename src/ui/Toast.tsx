@@ -8,7 +8,9 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { cn } from './cn'
+import { CAN_ANIMATE, EASE_OUT, spring } from './motionTokens'
 
 export interface ToastOptions {
   message: string
@@ -35,6 +37,10 @@ export function useToast(): ToastApi {
   if (!ctx) throw new Error('useToast must be used inside <ToastProvider>')
   return ctx
 }
+
+/** AnimatePresence holds removed nodes for their exit; tests need them gone at once. */
+const presence = (kids: ReactNode) =>
+  CAN_ANIMATE ? <AnimatePresence initial={false}>{kids}</AnimatePresence> : kids
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
@@ -80,31 +86,47 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-6"
       >
-        {items.map((item) => (
-          <div
-            key={item.id}
-            role={item.tone === 'error' ? 'alert' : undefined}
-            className={cn(
-              'pointer-events-auto flex min-h-11 w-full max-w-md items-center gap-3 rounded-md border px-4 py-2 text-sm',
-              'bg-ink text-bg border-ink',
-              item.tone === 'error' && 'border-danger',
-            )}
-          >
-            <span className="flex-1">{item.message}</span>
-            {item.action && (
-              <button
-                type="button"
-                className="min-h-11 shrink-0 rounded-sm px-2 font-medium underline underline-offset-2"
-                onClick={() => {
-                  item.action?.onClick()
-                  dismiss(item.id)
-                }}
-              >
-                {item.action.label}
-              </button>
-            )}
-          </div>
-        ))}
+        {presence(
+          items.map((item) => (
+            <motion.div
+              key={item.id}
+              layout
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                CAN_ANIMATE
+                  ? {
+                      opacity: 0,
+                      y: 8,
+                      scale: 0.98,
+                      transition: { duration: 0.16, ease: EASE_OUT },
+                    }
+                  : undefined
+              }
+              transition={spring.snappy}
+              role={item.tone === 'error' ? 'alert' : undefined}
+              className={cn(
+                'shadow-3 pointer-events-auto flex min-h-11 w-full max-w-md items-center gap-3 rounded-md border px-4 py-2 text-sm',
+                'bg-ink text-bg border-ink',
+                item.tone === 'error' && 'border-danger',
+              )}
+            >
+              <span className="flex-1">{item.message}</span>
+              {item.action && (
+                <button
+                  type="button"
+                  className="min-h-11 shrink-0 rounded-sm px-2 font-medium underline underline-offset-2"
+                  onClick={() => {
+                    item.action?.onClick()
+                    dismiss(item.id)
+                  }}
+                >
+                  {item.action.label}
+                </button>
+              )}
+            </motion.div>
+          )),
+        )}
       </div>
     </ToastContext.Provider>
   )

@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
+import { animate, motion, useDragControls, useMotionValue } from 'motion/react'
 import { X } from 'lucide-react'
 import { IconButton } from './IconButton'
 
@@ -11,33 +12,81 @@ export interface SheetProps {
   children: ReactNode
 }
 
-/** Bottom sheet below md, centred dialog from md up. Focus is trapped and Escape closes. */
+const DISMISS_OFFSET = 110
+const DISMISS_VELOCITY = 600
+
+/**
+ * Bottom sheet below md (drag the handle or header down to dismiss), centred dialog from md up.
+ * Focus is trapped and Escape closes. Enter and exit are CSS keyframes (see globals.css).
+ */
 export function Sheet({ open, onOpenChange, title, description, children }: SheetProps) {
+  const y = useMotionValue(0)
+  const controls = useDragControls()
+  const [dragged, setDragged] = useState(false)
+
+  // A fresh open starts un-dragged (derived state, reset while rendering).
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setDragged(false)
+  }
+  useEffect(() => {
+    if (open) y.set(0)
+  }, [open, y])
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="sheet-overlay fixed inset-0 z-40 bg-ink/40" />
-        <Dialog.Content
-          {...(description ? {} : { 'aria-describedby': undefined })}
-          className="sheet-content fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-lg border border-line bg-surface md:inset-auto md:left-1/2 md:top-1/2 md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg"
-        >
-          <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 rounded-sm bg-line md:hidden" />
-          <div className="flex items-start justify-between gap-3 px-4 pt-3">
-            <div className="min-w-0">
-              <Dialog.Title className="font-display text-xl font-semibold">{title}</Dialog.Title>
-              {description ? (
-                <Dialog.Description className="text-sm text-ink-muted">
-                  {description}
-                </Dialog.Description>
-              ) : null}
+        <Dialog.Overlay className="sheet-overlay fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px]" />
+        <Dialog.Content asChild {...(description ? {} : { 'aria-describedby': undefined })}>
+          <motion.div
+            data-dragged={dragged}
+            style={{ y }}
+            drag="y"
+            dragControls={controls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.5 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > DISMISS_OFFSET || info.velocity.y > DISMISS_VELOCITY) {
+                setDragged(true)
+                void animate(y, window.innerHeight, { duration: 0.18, ease: 'easeIn' }).then(() =>
+                  onOpenChange(false),
+                )
+              }
+            }}
+            className="sheet-content shadow-3 fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-lg border border-line bg-surface md:inset-auto md:left-1/2 md:top-1/2 md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg"
+          >
+            <div
+              className="touch-none md:cursor-default"
+              onPointerDown={(e) => {
+                if (window.matchMedia('(max-width: 767px)').matches) controls.start(e)
+              }}
+            >
+              <div
+                aria-hidden="true"
+                className="mx-auto mt-2 h-1 w-10 rounded-sm bg-line md:hidden"
+              />
+              <div className="flex items-start justify-between gap-3 px-4 pt-3">
+                <div className="min-w-0">
+                  <Dialog.Title className="font-display text-xl font-semibold">
+                    {title}
+                  </Dialog.Title>
+                  {description ? (
+                    <Dialog.Description className="text-sm text-ink-muted">
+                      {description}
+                    </Dialog.Description>
+                  ) : null}
+                </div>
+                <Dialog.Close asChild>
+                  <IconButton icon={X} label="Close" />
+                </Dialog.Close>
+              </div>
             </div>
-            <Dialog.Close asChild>
-              <IconButton icon={X} label="Close" />
-            </Dialog.Close>
-          </div>
-          <div className="overflow-y-auto px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            {children}
-          </div>
+            <div className="overflow-y-auto px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {children}
+            </div>
+          </motion.div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

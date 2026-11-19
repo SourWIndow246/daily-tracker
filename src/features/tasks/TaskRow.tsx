@@ -1,6 +1,7 @@
 import { Pencil, Trash2 } from 'lucide-react'
 import { fromKey } from '@/core/dates'
 import type { Task } from '@/core/types'
+import { AnimatedCheck } from '@/ui/AnimatedCheck'
 import { cn } from '@/ui/cn'
 import { IconButton } from '@/ui/IconButton'
 import type { TaskBucket } from './logic'
@@ -33,14 +34,31 @@ export function TaskRow({
   return (
     <li className="flex items-center gap-1 py-0.5 pl-1 pr-1">
       <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-2">
-        <input
-          type="checkbox"
-          checked={done}
-          onChange={() => onToggle(task)}
-          className="size-5 shrink-0 accent-[var(--accent)]"
-        />
+        <span className="relative flex size-6 shrink-0 items-center justify-center">
+          <input
+            type="checkbox"
+            checked={done}
+            onChange={() => onToggle(task)}
+            className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-md opacity-0"
+          />
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex size-6 items-center justify-center rounded-md border transition-[background-color,border-color,box-shadow] duration-200',
+              'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent',
+              done
+                ? 'border-accent bg-accent text-accent-ink shadow-inset'
+                : 'border-line bg-surface shadow-1',
+            )}
+          >
+            {done && <AnimatedCheck className="size-4" strokeWidth={3.5} />}
+          </span>
+        </span>
         <span className="min-w-0">
-          <span className={cn('block break-words', done && 'text-ink-muted line-through')}>
+          <span
+            data-done={done}
+            className={cn('strike block break-words', done && 'text-ink-muted')}
+          >
             {task.title}
           </span>
           {meta.length > 0 && (

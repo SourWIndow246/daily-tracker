@@ -33,6 +33,17 @@
   --font-ui: 'Inter Tight Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Elevation: warm, low-opacity layered shadows tinted with ink (never grey blobs). */
+  --shadow-1: 0 1px 1px rgb(52 40 28 / 0.05), 0 2px 6px -1px rgb(52 40 28 / 0.09);
+  --shadow-2: 0 1px 2px rgb(52 40 28 / 0.06), 0 8px 20px -4px rgb(52 40 28 / 0.16);
+  --shadow-3:
+    0 2px 4px rgb(52 40 28 / 0.06), 0 12px 28px -6px rgb(52 40 28 / 0.2),
+    0 28px 56px -16px rgb(52 40 28 / 0.18);
+  --shadow-inset: inset 0 1px 3px rgb(52 40 28 / 0.18), inset 0 0 0 1px rgb(52 40 28 / 0.03);
+  --surface-glass: rgb(255 255 255 / 0.72);
+  --bg-glass: rgb(250 247 242 / 0.8);
+  --grain-opacity: 0.05;
 }
 
 [data-accent='teal'] {
@@ -80,6 +91,13 @@
   --cat-violet: #b4a7f0;
   --cat-slate: #94a3b8;
   --cat-orange: #fb923c;
+  --shadow-1: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.28);
+  --shadow-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 14px -4px rgb(0 0 0 / 0.42);
+  --shadow-3: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 32px -8px rgb(0 0 0 / 0.55);
+  --shadow-inset: inset 0 1px 3px rgb(0 0 0 / 0.45);
+  --surface-glass: rgb(28 32 36 / 0.72);
+  --bg-glass: rgb(20 23 26 / 0.8);
+  --grain-opacity: 0.025;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -103,5 +121,12 @@
     --cat-violet: #b4a7f0;
     --cat-slate: #94a3b8;
     --cat-orange: #fb923c;
+    --shadow-1: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.28);
+    --shadow-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 14px -4px rgb(0 0 0 / 0.42);
+    --shadow-3: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 32px -8px rgb(0 0 0 / 0.55);
+    --shadow-inset: inset 0 1px 3px rgb(0 0 0 / 0.45);
+    --surface-glass: rgb(28 32 36 / 0.72);
+    --bg-glass: rgb(20 23 26 / 0.8);
+    --grain-opacity: 0.025;
   }
 }

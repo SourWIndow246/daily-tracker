@@ -4,8 +4,8 @@ import { cn } from './cn'
 import type { ButtonVariant } from './Button'
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-accent-ink hover:brightness-110',
-  secondary: 'bg-surface-2 text-ink border border-line hover:bg-line',
+  primary: 'bg-accent text-accent-ink shadow-1 hover:brightness-110 hover:shadow-2',
+  secondary: 'bg-surface-2 text-ink border border-line shadow-1 hover:bg-line hover:shadow-2',
   ghost: 'text-ink-muted hover:bg-surface-2 hover:text-ink',
   danger: 'text-danger hover:bg-surface-2',
 }
@@ -31,7 +31,8 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-colors',
+        'inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-[background-color,box-shadow,color] duration-150',
+        'active:scale-95 active:shadow-inset motion-reduce:active:scale-100',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         className,

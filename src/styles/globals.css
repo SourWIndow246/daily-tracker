@@ -38,7 +38,7 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    background: var(--bg);
+    background: transparent;
     color: var(--ink);
     font-family: var(--font-ui);
     font-size: 1rem;
@@ -51,6 +51,28 @@
     font-family: var(--font-display);
     font-weight: 600;
     letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* Paper grain: one fixed, pre-rasterised noise tile between the page colour and content. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .16 0 0 0 0 .1 0 0 0 1.6 -.4'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  :root[data-theme='dark'] body::before {
+    filter: invert(1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']):not([data-theme='dark']) body::before {
+      filter: invert(1);
+    }
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -77,6 +99,20 @@
 @utility px-safe {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+}
+
+/* Elevation scale (see tokens.css). */
+@utility shadow-1 {
+  box-shadow: var(--shadow-1);
+}
+@utility shadow-2 {
+  box-shadow: var(--shadow-2);
+}
+@utility shadow-3 {
+  box-shadow: var(--shadow-3);
+}
+@utility shadow-inset {
+  box-shadow: var(--shadow-inset);
 }
 
 @utility tabular {
@@ -152,6 +188,80 @@
   animation: pop 220ms var(--ease-out);
 }
 
+/* Cards: layered paper. Lift only where hover exists; press in on touch for interactive cards. */
+.card {
+  transition:
+    transform 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
+}
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-2);
+  }
+}
+.card-press:active {
+  transform: scale(0.98);
+}
+
+/* Skeleton shimmer: a soft highlight sweeping across (transform only). */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--surface) 70%, transparent),
+    transparent
+  );
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Heatmap diagonal wave-in; delay is set per cell via --d. */
+.heat-cell {
+  animation: cell-in 420ms var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Task title strike-through that draws left to right. */
+.strike {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0% 1.5px;
+  transition:
+    background-size 260ms var(--ease-out),
+    color 200ms;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.strike[data-done='true'] {
+  background-size: 100% 1.5px;
+}
+
+/* Sheet dismissed by dragging: it is already off-screen, so skip the exit keyframes. */
+.sheet-content[data-dragged='true'] {
+  animation: none !important;
+}
+
 /* Rendered journal markdown */
 .markdown > * + * {
   margin-top: 0.75rem;
@@ -207,6 +317,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .heat-cell,
+  .skeleton::after {
+    animation: none;
+  }
+  .card:hover,
+  .card-press:active {
+    transform: none;
+  }
   *,
   *::before,
   *::after {

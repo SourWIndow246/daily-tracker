@@ -20,7 +20,7 @@ export function HistoryList<T extends { id: string; date: DateKey }>({
 }: Props<T>) {
   const sorted = [...rows].sort((a, b) => b.date.localeCompare(a.date))
   return (
-    <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+    <ul className="divide-y divide-line shadow-1 rounded-lg border border-line bg-surface">
       {sorted.map((row) => (
         <li key={row.id} className="flex items-center gap-2 py-1 pr-1 pl-4">
           <div className="min-w-0 flex-1">

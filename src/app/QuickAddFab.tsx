@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Plus, PlusCircle } from 'lucide-react'
+import { motion } from 'motion/react'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
+import { spring } from '@/ui/motionTokens'
 import { Sheet } from '@/ui/Sheet'
 import type { FeatureModule } from './feature'
 import { useSelectedDate } from './selectedDate'
@@ -33,15 +35,27 @@ export function QuickAddFab({ actions }: { actions: readonly QuickAction[] }) {
 
   return (
     <>
-      <button
+      <motion.button
         type="button"
         aria-label="Quick add"
         title="Quick add (Ctrl+K)"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-accent text-accent-ink transition-transform active:scale-95 lg:right-8 lg:bottom-8"
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        whileHover={{ y: -2 }}
+        whileTap={{ scale: 0.93 }}
+        transition={{ ...spring.snappy, delay: 0.25 }}
+        className="shadow-3 fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-accent text-accent-ink lg:right-8 lg:bottom-8"
       >
-        <Plus aria-hidden="true" className="size-6" />
-      </button>
+        <motion.span
+          aria-hidden="true"
+          className="flex"
+          animate={{ rotate: open ? 135 : 0 }}
+          transition={spring.snappy}
+        >
+          <Plus aria-hidden="true" className="size-6" />
+        </motion.span>
+      </motion.button>
       <Sheet open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title="Quick add">
         {active ? (
           <div className="flex flex-col gap-3">

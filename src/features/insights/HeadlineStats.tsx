@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
 import { formatMoney } from '@/core/settings'
 import { Card } from '@/ui/Card'
+import { CountUp } from '@/ui/CountUp'
 import { Stat } from '@/ui/Stat'
 import type { PeriodStats } from './insights.logic'
 
@@ -34,29 +35,31 @@ const dash = '–'
 const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1)
 const pct = (n: number) => `${Math.round(n * 100)}%`
 
+/** Counts up from the previous value; `null` shows a dash. */
+function Num({ n, format }: { n: number | null; format: (n: number) => string }) {
+  return n === null ? dash : <CountUp value={n} format={format} />
+}
+
 export function HeadlineStats({ stats, prev }: { stats: PeriodStats; prev: PeriodStats }) {
   return (
-    <Card aria-label="Headline numbers">
+    <Card aria-label="Headline numbers" className="p-5">
       <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 lg:grid-cols-5">
         <div>
           <Stat
             label="Average mood"
-            value={stats.avgMood === null ? dash : `${one(stats.avgMood)} / 5`}
+            value={<Num n={stats.avgMood} format={(n) => `${one(n)} / 5`} />}
           />
           <Delta current={stats.avgMood} previous={prev.avgMood} format={one} />
         </div>
         <div>
           <Stat
             label="Average sleep"
-            value={stats.avgSleep === null ? dash : `${one(stats.avgSleep)} h`}
+            value={<Num n={stats.avgSleep} format={(n) => `${one(n)} h`} />}
           />
           <Delta current={stats.avgSleep} previous={prev.avgSleep} format={(n) => `${one(n)} h`} />
         </div>
         <div>
-          <Stat
-            label="Habits done"
-            value={stats.habitCompletion === null ? dash : pct(stats.habitCompletion)}
-          />
+          <Stat label="Habits done" value={<Num n={stats.habitCompletion} format={pct} />} />
           <Delta
             current={stats.habitCompletion}
             previous={prev.habitCompletion}
@@ -68,7 +71,7 @@ export function HeadlineStats({ stats, prev }: { stats: PeriodStats; prev: Perio
           <Delta current={stats.workouts} previous={prev.workouts} format={String} />
         </div>
         <div>
-          <Stat label="Spent" value={formatMoney(stats.spend)} />
+          <Stat label="Spent" value={<Num n={stats.spend} format={formatMoney} />} />
           <Delta current={stats.spend} previous={prev.spend} format={formatMoney} />
         </div>
       </div>
