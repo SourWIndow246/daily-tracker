@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Droplets, Minus, Plus } from 'lucide-react'
 import { tap } from '@/core/haptics'
 import { useForDate } from '@/core/repo'
@@ -19,15 +19,14 @@ const btn =
  */
 function WaterCard({ date, stored }: { date: DateKey; stored: number }) {
   const { waterGoal } = useSettings()
-  const [pending, setPending] = useState<number | null>(null)
-  useEffect(() => {
-    if (pending !== null && stored === pending) setPending(null)
-  }, [stored, pending])
-  const glasses = pending ?? stored
+  // The optimistic value is shown only until the stored value moves off the one it was based on
+  // (our own write landing, quick-add, or a sync), so no effect is needed to clear it.
+  const [pending, setPending] = useState<{ value: number; base: number } | null>(null)
+  const glasses = pending && stored === pending.base ? pending.value : stored
   const set = (next: number) => {
     const n = Math.max(0, next)
     tap()
-    setPending(n)
+    setPending({ value: n, base: stored })
     setGlasses(date, n).catch(() => setPending(null))
   }
   return (

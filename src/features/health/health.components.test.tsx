@@ -150,3 +150,27 @@ describe('WorkoutQuickAdd', () => {
     expect(row?.date).toBe(DATE)
   })
 })
+
+describe('WaterWidget follows the stored value', () => {
+  it('shows glasses added elsewhere (quick-add, another device) without remounting', async () => {
+    wrap(<WaterWidget date="2026-03-02" />)
+    const bar = await screen.findByRole('progressbar', { name: 'Water today' })
+    expect(bar).toHaveAttribute('aria-valuenow', '0')
+    await quickAddWater('2026-03-02')
+    await quickAddWater('2026-03-02')
+    await waitFor(() =>
+      expect(screen.getByRole('progressbar', { name: 'Water today' })).toHaveAttribute(
+        'aria-valuenow',
+        '2',
+      ),
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Add a glass' }))
+    await waitFor(() =>
+      expect(screen.getByRole('progressbar', { name: 'Water today' })).toHaveAttribute(
+        'aria-valuenow',
+        '3',
+      ),
+    )
+  })
+})
