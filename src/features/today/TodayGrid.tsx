@@ -19,22 +19,23 @@ export interface TodayGridProps {
   leading?: Partial<Record<Band, ReactNode>>
 }
 
-// Phone: Check-in, Do, Capture stacked. Laptop: Do spans the top, Check-in and Capture below it.
+// Phone: Check-in, Do, Capture stacked. Laptop: Check-in then Capture on the left, Do on the right,
+// so the check-in sits above the fold.
 const BAND_CLASS: Record<Band, string> = {
-  checkin: 'lg:order-2',
-  do: 'lg:order-1 lg:col-span-2',
-  capture: 'lg:order-3',
+  checkin: 'lg:col-start-1 lg:row-start-1',
+  do: 'lg:col-start-2 lg:row-span-2 lg:row-start-1',
+  capture: 'lg:col-start-1 lg:row-start-2',
 }
 const LIST_CLASS: Record<Band, string> = {
-  checkin: 'grid grid-cols-1 gap-3 md:grid-cols-2',
-  do: 'grid grid-cols-1 gap-3 lg:grid-cols-2',
-  capture: 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1',
+  checkin: 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1',
+  do: 'grid grid-cols-1 gap-3',
+  capture: 'grid grid-cols-1 gap-3 md:grid-cols-2',
 }
 
 /** Today widgets grouped into three labelled bands. Widgets keep their registry order. */
 export function TodayGrid({ widgets, date, summaries, notes, leading }: TodayGridProps) {
   return (
-    <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2 lg:items-start">
+    <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start">
       {BANDS.map(({ id, title }) => {
         const inBand = widgets.filter((w) => bandOf(w.id) === id)
         const lead = leading?.[id]
@@ -57,7 +58,7 @@ export function TodayGrid({ widgets, date, summaries, notes, leading }: TodayGri
                   key={wid}
                   className={cn(
                     'min-w-0 *:h-full',
-                    id === 'checkin' && size !== 'sm' && 'md:col-span-2',
+                    id === 'checkin' && size !== 'sm' && 'md:col-span-2 lg:col-span-1',
                   )}
                 >
                   <Component date={date} />

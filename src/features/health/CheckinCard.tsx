@@ -19,7 +19,7 @@ interface Props {
   onOpenChange: (open: boolean) => void
   /** Title shown above the open form. */
   heading: string
-  hint: string
+  hint?: string
   children: ReactNode
 }
 
@@ -67,8 +67,10 @@ export function CheckinCard({
           />
         </Collapse>
         <Collapse show={open}>
-          <h2 className="mb-1 text-lg leading-snug">{heading}</h2>
-          <p className="mb-3 text-sm text-ink-muted">{hint}</p>
+          <h2 className={hint ? 'mb-1 text-lg leading-snug' : 'mb-3 text-lg leading-snug'}>
+            {heading}
+          </h2>
+          {hint && <p className="mb-3 text-sm text-ink-muted">{hint}</p>}
           {children}
         </Collapse>
       </Card>

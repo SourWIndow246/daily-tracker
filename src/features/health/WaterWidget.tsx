@@ -35,10 +35,15 @@ function WaterCard({ date, stored }: { date: DateKey; stored: number }) {
         <Droplets aria-hidden="true" className="size-5 shrink-0 text-accent" />
         <div className="min-w-0 flex-1">
           <h2 className="text-sm text-ink-muted">Water</h2>
-          <p className="tabular text-sm font-medium text-ink" aria-live="polite">
-            <TickNumber value={glasses} className="font-display text-xl font-semibold" /> of{' '}
-            {waterGoal} glasses
-            <span className="ml-2 font-normal text-ink-muted">
+          <p
+            className="tabular flex flex-wrap items-baseline gap-x-1.5 text-sm font-medium text-ink"
+            aria-live="polite"
+          >
+            <span className="whitespace-nowrap">
+              <TickNumber value={glasses} className="font-display text-xl font-semibold" /> of{' '}
+              {waterGoal} glasses
+            </span>
+            <span className="whitespace-nowrap font-normal text-ink-muted">
               {glasses >= waterGoal ? 'Goal reached' : `${waterGoal - glasses} to go`}
             </span>
           </p>

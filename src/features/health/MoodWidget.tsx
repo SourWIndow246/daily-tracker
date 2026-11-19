@@ -39,8 +39,7 @@ function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
       logLabel="Log mood"
       open={open}
       onOpenChange={setOpen}
-      heading="Mood"
-      hint="How are you today?"
+      heading="How are you today?"
     >
       <MoodFields
         compact
@@ -51,7 +50,11 @@ function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
           schedule(next)
         }}
       />
-      <div className="mt-3 flex items-center justify-between gap-3">
+      <div
+        className={`flex items-center justify-between gap-3 ${
+          needsEnergy || row !== null || status === 'saved' || status === 'error' ? 'mt-3' : ''
+        }`}
+      >
         <div className="min-w-0">
           <SaveStatus status={status} />
           {needsEnergy && <p className="text-sm text-ink-muted">Pick your energy to save.</p>}
@@ -68,6 +71,6 @@ function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
 
 export function MoodWidget({ date }: { date: DateKey }) {
   const row = useForDate('moodLogs', date)
-  if (row === undefined) return <Skeleton className="h-64 w-full" />
+  if (row === undefined) return <Skeleton className="h-48 w-full" />
   return <MoodCard key={date} date={date} row={row} />
 }

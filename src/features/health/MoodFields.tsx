@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { NotebookPen, Plus } from 'lucide-react'
+import { ChevronDown, NotebookPen, Plus, Tag } from 'lucide-react'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Chip'
 import { Field } from '@/ui/Field'
@@ -52,9 +52,9 @@ export function MoodFields({ value, onChange, knownTags, compact = false }: Prop
     if (!value.tags.includes(tag)) onChange({ ...value, tags: [...value.tags, tag] })
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className={compact ? 'flex flex-col gap-3' : 'flex flex-col gap-4'}>
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Mood</span>
+        {!compact && <span className="text-sm font-medium">Mood</span>}
         <Scale
           label="Mood"
           value={value.mood}
@@ -66,12 +66,15 @@ export function MoodFields({ value, onChange, knownTags, compact = false }: Prop
           renderOption={(n) => <MoodFace value={n} />}
         />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Energy</span>
+      <div className={compact ? 'flex items-center gap-3' : 'flex flex-col gap-1.5'}>
+        <span className={compact ? 'w-14 shrink-0 text-sm text-ink-muted' : 'text-sm font-medium'}>
+          Energy
+        </span>
         <Scale
           label="Energy"
           value={value.energy}
           labels={ENERGY_LABELS}
+          className={compact ? 'min-w-0 flex-1 gap-1.5' : undefined}
           onChange={(e: ScaleValue) => {
             select()
             onChange({ ...value, energy: e })
@@ -80,12 +83,17 @@ export function MoodFields({ value, onChange, knownTags, compact = false }: Prop
       </div>
       {compact && (
         <Button
-          variant="ghost"
-          className="-ml-2 self-start"
+          variant="secondary"
+          className="w-full border-dashed"
           aria-expanded={extrasOpen}
           onClick={() => setExtrasOpen((o) => !o)}
         >
+          <Tag aria-hidden="true" className="size-4" />
           {extrasOpen ? 'Hide tags and note' : 'Add tags or a note'}
+          <ChevronDown
+            aria-hidden="true"
+            className={`size-4 transition-transform duration-200 ${extrasOpen ? 'rotate-180' : ''}`}
+          />
         </Button>
       )}
       <Collapse show={extrasOpen}>
