@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Dumbbell } from 'lucide-react'
-import { create, useRowsInRange } from '@/core/repo'
+import { useRowsInRange } from '@/core/repo'
 import { useSettings } from '@/core/settings'
 import type { Workout } from '@/core/types'
 import { Button } from '@/ui/Button'
@@ -22,15 +22,7 @@ export function WorkoutsTab({ days, onLog }: { days: number; onLog: () => void }
   const { weekStartsOn } = useSettings()
   const rows = useRowsInRange('workouts', from, to)
   const [editing, setEditing] = useState<Workout | null>(null)
-  const del = useDeleteWithUndo('workouts', (r) =>
-    create('workouts', {
-      date: r.date,
-      type: r.type,
-      minutes: r.minutes,
-      intensity: r.intensity,
-      ...(r.note ? { note: r.note } : {}),
-    }),
-  )
+  const del = useDeleteWithUndo('workouts')
   if (rows === undefined) return <Skeleton className="h-64 w-full" />
   if (rows.length === 0)
     return (

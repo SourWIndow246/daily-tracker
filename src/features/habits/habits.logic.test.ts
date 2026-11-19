@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Habit, HabitLog } from '@/core/types'
 import { toKey } from '@/core/dates'
-import {
-  bestStreak,
-  completionRate,
-  currentStreak,
-  isDueOn,
-  streakUnit,
-} from './habits.logic'
+import { bestStreak, completionRate, currentStreak, isDueOn, streakUnit } from './habits.logic'
 
 const CREATED = new Date(2026, 0, 1).getTime()
 
@@ -111,10 +105,13 @@ describe('bestStreak', () => {
   })
   it('finds the longest weekly run', () => {
     const l = logs(
-      '2026-01-05', '2026-01-06',
-      '2026-01-12', '2026-01-13',
+      '2026-01-05',
+      '2026-01-06',
+      '2026-01-12',
+      '2026-01-13',
       '2026-01-19',
-      '2026-01-26', '2026-01-27',
+      '2026-01-26',
+      '2026-01-27',
     )
     expect(bestStreak(weekly(2), l, 1)).toBe(2)
   })

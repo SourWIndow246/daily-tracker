@@ -1,7 +1,16 @@
 import { renderHook, waitFor, act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from './db'
-import { create, remove, update, upsertForDate, useForDate, useRows, useRowsInRange } from './repo'
+import {
+  create,
+  remove,
+  restore,
+  update,
+  upsertForDate,
+  useForDate,
+  useRows,
+  useRowsInRange,
+} from './repo'
 import { syncBus } from './syncBus'
 import type { NewRow } from './types'
 
@@ -78,6 +87,28 @@ describe('remove (soft delete)', () => {
     expect(stored?.dirty).toBe(1)
     const { result } = renderHook(() => useRows('habits'))
     await waitFor(() => expect(result.current).toEqual([]))
+  })
+})
+
+describe('restore (undo a soft delete)', () => {
+  it('revives the same row id, bumps updatedAt, marks dirty and notifies', async () => {
+    const row = await create('habits', habit())
+    await remove('habits', row.id)
+    await db.habits.update(row.id, { dirty: 0, updatedAt: 1 })
+    const spy = vi.fn()
+    const off = syncBus.subscribe(spy)
+    await restore('habits', row.id)
+    off()
+    const stored = await db.habits.get(row.id)
+    expect(stored?.deletedAt).toBeNull()
+    expect(stored?.dirty).toBe(1)
+    expect(stored?.updatedAt).toBeGreaterThan(1)
+    expect(stored?.createdAt).toBe(row.createdAt)
+    expect(await db.habits.count()).toBe(1)
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+  it('rejects unknown ids', async () => {
+    await expect(restore('habits', 'missing')).rejects.toThrow()
   })
 })
 

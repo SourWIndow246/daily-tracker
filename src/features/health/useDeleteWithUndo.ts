@@ -1,11 +1,11 @@
-import { remove } from '@/core/repo'
+import { remove, restore as restoreRow } from '@/core/repo'
 import type { RowOf, TableName } from '@/core/types'
 import { useToast } from '@/ui/Toast'
 
-/** Soft delete with an Undo toast; `restore` puts the row's data back. */
+/** Soft delete with an Undo toast; Undo revives the same row unless a custom `restore` is given. */
 export function useDeleteWithUndo<T extends TableName>(
   table: T,
-  restore: (row: RowOf<T>) => Promise<unknown>,
+  restore: (row: RowOf<T>) => Promise<unknown> = (row) => restoreRow(table, row.id),
 ) {
   const { toast } = useToast()
   return async (row: RowOf<T>) => {

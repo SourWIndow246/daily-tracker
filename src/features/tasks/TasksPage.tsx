@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ListChecks, Plus } from 'lucide-react'
 import { todayKey } from '@/core/dates'
-import { create, remove, update, useRows } from '@/core/repo'
+import { remove, restore, update, useRows } from '@/core/repo'
 import type { Task } from '@/core/types'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
@@ -43,12 +43,7 @@ export default function TasksPage() {
       action: {
         label: 'Undo',
         onClick: () => {
-          void create('tasks', {
-            title: t.title,
-            dueDate: t.dueDate,
-            priority: t.priority,
-            doneAt: t.doneAt,
-          })
+          void restore('tasks', t.id)
         },
       },
     })

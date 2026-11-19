@@ -40,7 +40,10 @@ describe('TodayPage', () => {
       'href',
       '/habits/new',
     )
-    expect(screen.getByRole('link', { name: /set your name/i })).toHaveAttribute('href', '/settings')
+    expect(screen.getByRole('link', { name: /set your name/i })).toHaveAttribute(
+      'href',
+      '/settings',
+    )
     expect(screen.queryByText('Habits widget')).not.toBeInTheDocument()
     expect(screen.getByText(`Widget on ${todayKey()}`)).toBeInTheDocument()
   })

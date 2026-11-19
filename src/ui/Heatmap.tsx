@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { addDays, rangeKeys, todayKey, weekRange } from '@/core/dates'
 import type { CategoryColor, DateKey } from '@/core/types'
 import { catVar } from './colors'
@@ -25,6 +25,9 @@ export interface HeatmapProps {
 
 const LEVELS = [0, 25, 50, 75, 100]
 
+/** Grid is column-major (one column per week): up/down moves a day, left/right a week. */
+const KEY_STEP: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }
+
 function levelPct(value: number, max: number): number {
   if (value <= 0 || max <= 0) return 0
   const idx = Math.min(LEVELS.length - 1, Math.ceil((value / max) * (LEVELS.length - 1)))
@@ -50,6 +53,27 @@ export function Heatmap({
     const start = addDays(lastWeekStart, -(weeks - 1) * 7)
     return rangeKeys(start, addDays(lastWeekStart, 6))
   }, [end, weeks, weekStartsOn])
+
+  // Roving focus: the whole grid is one tab stop; arrows move between real (non-future) days.
+  const selectable = useMemo(() => days.filter((d) => d <= end), [days, end])
+  const [active, setActive] = useState<DateKey | null>(null)
+  const current = active && selectable.includes(active) ? active : (selectable.at(-1) ?? null)
+  const cells = useRef(new Map<DateKey, HTMLButtonElement>())
+
+  function moveTo(next: DateKey | undefined) {
+    if (!next || next > end) return
+    setActive(next)
+    cells.current.get(next)?.focus()
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLButtonElement>, d: DateKey) {
+    const step = KEY_STEP[e.key]
+    if (step !== undefined) moveTo(days[days.indexOf(d) + step])
+    else if (e.key === 'Home') moveTo(selectable[0])
+    else if (e.key === 'End') moveTo(selectable.at(-1))
+    else return
+    e.preventDefault()
+  }
 
   return (
     <div
@@ -93,6 +117,13 @@ export function Heatmap({
             type="button"
             aria-label={text}
             title={text}
+            tabIndex={d === current ? 0 : -1}
+            ref={(el) => {
+              if (el) cells.current.set(d, el)
+              else cells.current.delete(d)
+            }}
+            onKeyDown={(e) => onKeyDown(e, d)}
+            onFocus={() => setActive(d)}
             onClick={() => onSelect(d)}
             className={cn(base, 'outline-offset-1')}
             style={style}

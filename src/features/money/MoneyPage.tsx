@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ChevronLeft, ChevronRight, Plus, Wallet } from 'lucide-react'
 import { addDays, monthRange } from '@/core/dates'
-import { create, remove, update, useRows, useRowsInRange } from '@/core/repo'
+import { remove, restore, update, useRows, useRowsInRange } from '@/core/repo'
 import { formatMoney } from '@/core/settings'
 import type { Expense } from '@/core/types'
 import { useSelectedDate } from '@/app/selectedDate'
@@ -48,12 +48,7 @@ export default function MoneyPage() {
       action: {
         label: 'Undo',
         onClick: () => {
-          void create('expenses', {
-            date: e.date,
-            amount: e.amount,
-            category: e.category,
-            ...(e.note ? { note: e.note } : {}),
-          })
+          void restore('expenses', e.id)
         },
       },
     })

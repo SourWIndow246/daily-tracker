@@ -64,6 +64,17 @@ export async function remove(table: TableName, id: ID): Promise<void> {
   syncBus.notify()
 }
 
+/** Undo a soft delete: revives the same row (same id) so the restore syncs as an edit, not a duplicate. */
+export async function restore(table: TableName, id: ID): Promise<void> {
+  const changed = await tableOf(table).update(id, {
+    deletedAt: null,
+    updatedAt: Date.now(),
+    dirty: 1,
+  } as never) // Dexie's UpdateSpec cannot express a generic row patch
+  if (changed === 0) throw new Error(`Row not found: ${table}/${id}`)
+  syncBus.notify()
+}
+
 /** Create or update the single live row for `date`; revives a soft-deleted one rather than duplicating. */
 export async function upsertForDate<T extends DailyTable>(
   table: T,
