@@ -138,5 +138,6 @@ export const settingsSchema = z
     sleepGoalHours: z.number().min(1).max(24),
     lastPulledAt: z.number().min(0),
     reminders: z.array(reminderSchema).max(3),
+    onboarded: z.boolean(),
   })
   .partial() satisfies z.ZodType<Partial<Settings>>

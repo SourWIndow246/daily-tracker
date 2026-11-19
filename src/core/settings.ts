@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sleepGoalHours: 8,
   lastPulledAt: 0,
   reminders: DEFAULT_REMINDERS,
+  onboarded: false,
 }
 
 async function readStored(): Promise<Partial<Settings>> {
@@ -38,10 +39,18 @@ export async function setSettings(patch: Partial<Settings>): Promise<void> {
   })
 }
 
+/** Settings with defaults applied, plus whether the stored value has loaded yet. */
+export function useSettingsStatus(): { settings: Settings; ready: boolean } {
+  const stored = useLiveQuery(() => readStored(), [])
+  return useMemo(
+    () => ({ settings: { ...DEFAULT_SETTINGS, ...stored }, ready: stored !== undefined }),
+    [stored],
+  )
+}
+
 /** Settings with defaults applied; returns defaults until the stored value has loaded. */
 export function useSettings(): Settings {
-  const stored = useLiveQuery(() => readStored(), [])
-  return useMemo(() => ({ ...DEFAULT_SETTINGS, ...stored }), [stored])
+  return useSettingsStatus().settings
 }
 
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })

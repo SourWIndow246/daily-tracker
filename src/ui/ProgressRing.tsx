@@ -3,6 +3,11 @@ import { motion, useReducedMotion } from 'motion/react'
 import { cn } from './cn'
 import { spring } from './motionTokens'
 
+export interface RingSegment {
+  /** 0..1 fill of this segment. */
+  done: number
+}
+
 export interface ProgressRingProps {
   value: number
   max?: number
@@ -13,10 +18,20 @@ export interface ProgressRingProps {
   strokeWidth?: number
   /** Soft accent-tinted disc behind the number. */
   halo?: boolean
+  /**
+   * Split the ring into equal arcs that each fill on their own. `value`/`max` still drive the
+   * accessible value; the arcs are purely visual.
+   */
+  segments?: readonly RingSegment[]
+  /** Skip the progressbar role (use when a wrapping button already carries the name). */
+  decorative?: boolean
   /** Content centred inside the ring (keep it short). */
   children?: ReactNode
   className?: string
 }
+
+/** Gap between segments, in degrees. */
+const GAP_DEG = 14
 
 /** Circular progress. The fill springs from its previous value unless reduced motion is on. */
 export function ProgressRing({
@@ -26,6 +41,8 @@ export function ProgressRing({
   size = 96,
   strokeWidth = 8,
   halo,
+  segments,
+  decorative,
   children,
   className,
 }: ProgressRingProps) {
@@ -33,13 +50,22 @@ export function ProgressRing({
   const r = (size - strokeWidth) / 2
   const c = 2 * Math.PI * r
   const reduce = useReducedMotion()
+  const transition = reduce ? { duration: 0 } : spring.gentle
+  const a11y = decorative
+    ? { 'aria-hidden': true as const }
+    : {
+        role: 'progressbar',
+        'aria-label': label,
+        'aria-valuemin': 0,
+        'aria-valuemax': max,
+        'aria-valuenow': Math.min(value, max),
+      }
+  const n = segments?.length ?? 0
+  const slot = n > 0 ? 360 / n : 360
+  const arc = n > 1 ? (slot - GAP_DEG) / 360 : 1 // fraction of the circle one segment spans
   return (
     <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={max}
-      aria-valuenow={Math.min(value, max)}
+      {...a11y}
       className={cn('relative inline-flex items-center justify-center', className)}
       style={{ width: size, height: size }}
     >
@@ -57,27 +83,62 @@ export function ProgressRing({
         aria-hidden="true"
         className="relative -rotate-90"
       >
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          strokeWidth={strokeWidth}
-          className="stroke-line/70"
-        />
-        <motion.circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          initial={{ strokeDashoffset: c }}
-          animate={{ strokeDashoffset: c * (1 - ratio) }}
-          transition={reduce ? { duration: 0 } : spring.gentle}
-          className="stroke-accent"
-        />
+        {n > 1 ? (
+          segments?.map((s, i) => {
+            const rotate = i * slot + GAP_DEG / 2
+            const done = Math.min(1, Math.max(0, s.done))
+            return (
+              <g key={i} transform={`rotate(${rotate} ${size / 2} ${size / 2})`}>
+                <circle
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={r}
+                  fill="none"
+                  strokeWidth={strokeWidth}
+                  strokeLinecap="round"
+                  strokeDasharray={`${arc * c} ${c}`}
+                  className="stroke-line/70"
+                />
+                <motion.circle
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={r}
+                  fill="none"
+                  strokeWidth={strokeWidth}
+                  strokeLinecap="round"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: arc * done, opacity: done > 0 ? 1 : 0 }}
+                  transition={reduce ? { duration: 0 } : { ...spring.gentle, delay: i * 0.05 }}
+                  className="stroke-accent"
+                />
+              </g>
+            )
+          })
+        ) : (
+          <>
+            <circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              strokeWidth={strokeWidth}
+              className="stroke-line/70"
+            />
+            <motion.circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              strokeDasharray={c}
+              initial={{ strokeDashoffset: c }}
+              animate={{ strokeDashoffset: c * (1 - ratio) }}
+              transition={transition}
+              className="stroke-accent"
+            />
+          </>
+        )}
       </svg>
       {children && (
         <div className="tabular absolute inset-0 flex items-center justify-center text-center font-medium">

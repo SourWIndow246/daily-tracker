@@ -32,45 +32,70 @@ const renderAt = (url = '/') =>
     </MemoryRouter>,
   )
 
+const habit = {
+  name: 'Read',
+  icon: 'BookOpen',
+  color: 'teal',
+  schedule: { kind: 'daily' },
+  archived: false,
+  order: 0,
+} as const
+
 describe('TodayPage', () => {
-  it('shows a welcome card on first run, with the habit widget replaced by it', async () => {
+  it('starts the guided first run for a brand-new user', async () => {
     renderAt()
-    expect(await screen.findByText(/welcome/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /add your first habit/i })).toHaveAttribute(
+    expect(
+      await screen.findByRole('heading', { name: /what should we call you/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /welcome/i })).toBeInTheDocument()
+  })
+
+  it('does not show first run to someone who already set a name', async () => {
+    await setSettings({ name: 'Sam' })
+    renderAt()
+    expect(await screen.findByRole('heading', { level: 1, name: /, Sam$/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('does not show first run once onboarded, and teaches the first habit instead', async () => {
+    await setSettings({ onboarded: true })
+    renderAt()
+    expect(await screen.findByRole('link', { name: /add your first habit/i })).toHaveAttribute(
       'href',
       '/habits/new',
-    )
-    expect(screen.getByRole('link', { name: /set your name/i })).toHaveAttribute(
-      'href',
-      '/settings',
     )
     expect(screen.queryByText('Habits widget')).not.toBeInTheDocument()
     expect(screen.getByText(`Widget on ${todayKey()}`)).toBeInTheDocument()
   })
 
-  it('greets by name and renders widgets in registry order once a habit exists', async () => {
+  it('shows widgets in bands, a checklist ring and the next step once a habit exists', async () => {
     await setSettings({ name: 'Sam' })
-    await create('habits', {
-      name: 'Read',
-      icon: 'BookOpen',
-      color: 'teal',
-      schedule: { kind: 'daily' },
-      archived: false,
-      order: 0,
-    })
+    await create('habits', habit)
     renderAt()
-    expect(await screen.findByRole('heading', { level: 1, name: /, Sam$/ })).toBeInTheDocument()
     expect(await screen.findByText('Habits widget')).toBeInTheDocument()
-    expect(screen.queryByText(/welcome/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('progressbar', { name: /day complete/i })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Do' })).toBeInTheDocument()
+    expect(await screen.findByText(/0 of 5 done\. Next: Habits/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /show checklist/i })).toBeInTheDocument()
+  })
+
+  it('opens the checklist from the ring', async () => {
+    const user = userEvent.setup()
+    await setSettings({ name: 'Sam' })
+    renderAt()
+    await user.click(await screen.findByRole('button', { name: /show checklist/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent("Today's checklist")
+    expect(dialog).toHaveTextContent('Mood')
+    expect(dialog).toHaveTextContent('Water')
   })
 
   it('passes the selected date to widgets and can switch days', async () => {
     const yesterday = addDays(todayKey(), -1)
     const user = userEvent.setup()
+    await setSettings({ onboarded: true })
     renderAt(`/?date=${yesterday}`)
     expect(await screen.findByText(`Widget on ${yesterday}`)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /next day/i }))
+    await user.click(document.querySelector('[aria-current="date"]') as HTMLElement)
     await waitFor(() => expect(screen.getByText(`Widget on ${todayKey()}`)).toBeInTheDocument())
   })
 })

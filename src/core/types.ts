@@ -106,6 +106,8 @@ export interface Settings {
   lastPulledAt: number // sync cursor
   /** Android app only; lives in this device's settings, not in the synced tables. */
   reminders: Reminder[]
+  /** True once the first-run flow has been finished or skipped. */
+  onboarded: boolean
 }
 
 // ---- Generic helpers used by repo.ts and feature code ----
