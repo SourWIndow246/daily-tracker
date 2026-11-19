@@ -145,7 +145,10 @@ export function Layout() {
           >
             <Plus aria-hidden="true" className="size-5" />
             <span className="flex-1 text-left">Quick add</span>
-            <kbd aria-hidden="true" className="text-xs opacity-80">
+            <kbd
+              aria-hidden="true"
+              className="rounded-sm border border-current/40 px-1.5 py-0.5 font-sans text-xs leading-none"
+            >
               Ctrl K
             </kbd>
           </button>

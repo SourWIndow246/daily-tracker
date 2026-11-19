@@ -40,7 +40,7 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 test('the app is usable with the keyboard alone', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/habits') // Today opens the welcome dialog on a fresh device, which traps focus
   await page.keyboard.press('Tab')
   const first = await page.evaluate(() => document.activeElement?.textContent?.trim())
   expect(first).toMatch(/skip to content/i)

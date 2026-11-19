@@ -8,6 +8,9 @@ const channel = channelEnv === 'bundled' ? undefined : channelEnv
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
+  // Many parallel browsers starve animations on a laptop; cap it, and report (not hide) flakes.
+  workers: 3,
+  retries: 1,
   reporter: 'list',
   use: { baseURL: 'http://localhost:4173', trace: 'off', channel, serviceWorkers: 'block' },
   projects: [

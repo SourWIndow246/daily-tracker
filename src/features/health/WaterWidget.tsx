@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Droplets, Minus, Plus } from 'lucide-react'
 import { tap } from '@/core/haptics'
 import { useForDate } from '@/core/repo'
@@ -13,14 +13,22 @@ import { setGlasses } from './water.actions'
 const btn =
   'shadow-1 inline-flex size-11 items-center justify-center rounded-full border border-line bg-surface-2 text-ink transition-[background-color,box-shadow,scale] duration-150 hover:bg-line hover:shadow-2 active:scale-95 active:shadow-inset disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none'
 
-function WaterCard({ date, initial }: { date: DateKey; initial: number }) {
+/**
+ * Shows the stored count (so quick-add "Water +1" and glasses synced from another device appear
+ * immediately), with an optimistic value only while a tap's write is in flight.
+ */
+function WaterCard({ date, stored }: { date: DateKey; stored: number }) {
   const { waterGoal } = useSettings()
-  const [glasses, setLocal] = useState(initial)
+  const [pending, setPending] = useState<number | null>(null)
+  useEffect(() => {
+    if (pending !== null && stored === pending) setPending(null)
+  }, [stored, pending])
+  const glasses = pending ?? stored
   const set = (next: number) => {
     const n = Math.max(0, next)
     tap()
-    setLocal(n)
-    void setGlasses(date, n)
+    setPending(n)
+    setGlasses(date, n).catch(() => setPending(null))
   }
   return (
     <Card>
@@ -68,5 +76,5 @@ function WaterCard({ date, initial }: { date: DateKey; initial: number }) {
 export function WaterWidget({ date }: { date: DateKey }) {
   const row = useForDate('waterLogs', date)
   if (row === undefined) return <Skeleton className="h-24 w-full" />
-  return <WaterCard key={date} date={date} initial={row?.glasses ?? 0} />
+  return <WaterCard key={date} date={date} stored={row?.glasses ?? 0} />
 }

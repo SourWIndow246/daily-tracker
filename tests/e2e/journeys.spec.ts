@@ -1,165 +1,235 @@
 import { expect, test, type Page } from '@playwright/test'
 
-/** Opens the quick-add sheet and picks an action by its label. */
-async function quickAdd(page: Page, action: string) {
-  await page.getByRole('button', { name: 'Quick add' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: action, exact: true }).click()
+/** The first-run welcome flow is a dialog on Today; skip it the way a user would. */
+async function skipFirstRun(page: Page) {
+  const welcome = page.getByRole('dialog', { name: 'Welcome to Daily Tracker' })
+  // The dialog appears once saved settings have loaded, so wait for either it or Today itself.
+  await expect(welcome.or(page.getByRole('button', { name: 'Add a glass' }))).toBeVisible()
+  if (!(await welcome.isVisible())) return
+  for (const name of ['Skip', 'Skip', 'Not now']) {
+    await welcome.getByRole('button', { name, exact: true }).click()
+  }
+  await expect(welcome).toBeHidden()
 }
 
-/** Navigates via the visible nav (bottom tabs / "More" on mobile, sidebar on desktop). */
-async function goTo(page: Page, label: string) {
-  const link = page.getByRole('link', { name: label, exact: true }).filter({ visible: true })
-  if ((await link.count()) === 0) {
-    await page.getByRole('button', { name: 'More' }).filter({ visible: true }).click()
-  }
+/** Opens quick-add (centre "+" tab on phones, sidebar button on laptops) and picks an action. */
+async function quickAdd(page: Page, action: string) {
   await page
-    .getByRole('link', { name: label, exact: true })
+    .getByRole('button', { name: /^(Add to today|Quick add)/ })
     .filter({ visible: true })
     .first()
     .click()
-  await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible()
+  await page
+    .getByRole('dialog', { name: 'Quick add' })
+    .getByRole('button', { name: action, exact: true })
+    .click()
 }
 
-test.beforeEach(async ({ page }) => {
+/**
+ * Navigates like a user: a visible tab/sidebar link if there is one, otherwise via the Me tab's
+ * "Your logs" links (Tasks, Money, Journal live there on phones).
+ */
+async function goTo(page: Page, label: string, heading: string = label) {
+  const direct = page.getByRole('link', { name: label, exact: true }).filter({ visible: true })
+  if ((await direct.count()) === 0) {
+    await page.getByRole('link', { name: 'Me', exact: true }).filter({ visible: true }).click()
+  }
+  // Me-page links also carry a one-line description, so match on how the name starts.
+  await page
+    .getByRole('link', { name: new RegExp(`^${label}(\\s|$)`) })
+    .filter({ visible: true })
+    .first()
+    .click()
+  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
+}
+
+const settingsLabel = async (page: Page) =>
+  (await page.getByRole('link', { name: 'Me', exact: true }).filter({ visible: true }).count())
+    ? 'Me'
+    : 'Settings'
+
+test('first run: the welcome flow sets a name and starter habits, and check-offs persist', async ({
+  page,
+}) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-})
+  const welcome = page.getByRole('dialog', { name: 'Welcome to Daily Tracker' })
+  await expect(welcome).toBeVisible()
+  await welcome.getByLabel('Your first name').fill('Sam')
+  await welcome.getByRole('button', { name: /^Next/ }).click()
+  await welcome.getByLabel('Add your own habit').fill('Drink tea slowly')
+  await welcome.getByRole('button', { name: 'Add habit', exact: true }).click()
+  await welcome.getByRole('button', { name: /^Next/ }).click()
+  await welcome
+    .getByRole('button', { name: /not now|finish|done|start/i })
+    .first()
+    .click()
+  await expect(welcome).toBeHidden()
 
-test('first run: add a habit, check it off, and it survives a reload', async ({ page }) => {
-  await quickAdd(page, 'New habit')
-  await page.getByLabel('Habit name').fill('Drink tea slowly')
-  await page.getByRole('button', { name: 'Add habit' }).click()
-
-  const chip = page.getByRole('button', { name: /Drink tea slowly/ })
-  await expect(chip).toBeVisible()
-  await expect(chip).toHaveAttribute('aria-pressed', 'false')
-  await chip.click()
-  await expect(chip).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText('1 of 1 done')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sam')
+  const habit = page.getByRole('button', { name: /Drink tea slowly/ }).first()
+  await expect(habit).toHaveAttribute('aria-pressed', 'false')
+  await habit.click()
+  await expect(habit).toHaveAttribute('aria-pressed', 'true')
 
   await page.reload()
-  await expect(page.getByRole('button', { name: /Drink tea slowly/ })).toHaveAttribute(
+  await expect(page.getByRole('dialog', { name: 'Welcome to Daily Tracker' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Drink tea slowly/ }).first()).toHaveAttribute(
     'aria-pressed',
     'true',
   )
 })
 
-test('water and journal entries persist across reloads', async ({ page }) => {
-  const add = page.getByRole('button', { name: 'Add a glass' })
-  await add.click()
-  await add.click()
-  await expect(page.getByLabel('Water today')).toContainText('2')
+test.describe('after first run', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/')
+    await skipFirstRun(page)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  })
 
-  await goTo(page, 'Journal')
-  await page.getByLabel('Journal entry').fill('Quiet day. Long walk by the lake.')
-  await expect(page.getByText('Saved', { exact: false }).first()).toBeVisible()
+  test('nothing looks logged before you log it', async ({ page }) => {
+    await expect(page.getByText('Not logged yet').first()).toBeVisible()
+    await expect(page.getByText(/right on your/i)).toHaveCount(0)
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+  })
 
-  await page.reload()
-  await expect(page.getByLabel('Journal entry')).toHaveValue('Quiet day. Long walk by the lake.')
-  await page.goto('/')
-  await expect(page.getByLabel('Water today')).toContainText('2')
-})
-
-test('an expense added from quick add shows on the Money page in rupees', async ({ page }) => {
-  await quickAdd(page, 'Expense')
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Amount (INR)').fill('249.50')
-  await dialog.getByRole('button', { name: 'Food', exact: true }).click()
-  await dialog.locator('button[type="submit"]').click()
-  await expect(dialog).toBeHidden()
-
-  await goTo(page, 'Money')
-  await expect(page.getByText('₹249.50').first()).toBeVisible()
-})
-
-test('deleting a task and pressing Undo brings back the same task', async ({ page }) => {
-  await page.getByLabel('Add a task for today').fill('Water the plants')
-  await page.getByLabel('Add a task for today').press('Enter')
-  await expect(page.getByText('Water the plants')).toBeVisible()
-
-  await goTo(page, 'Tasks')
-  const ids = () =>
-    page.evaluate(
-      () =>
-        new Promise<string[]>((resolve) => {
-          const req = indexedDB.open('daily-tracker')
-          req.onsuccess = () => {
-            const all = req.result.transaction('tasks').objectStore('tasks').getAll()
-            all.onsuccess = () => resolve((all.result as { id: string }[]).map((r) => r.id))
-          }
-        }),
+  test('water and journal entries persist across reloads', async ({ page }) => {
+    const add = page.getByRole('button', { name: 'Add a glass' })
+    await add.click()
+    await add.click()
+    await expect(page.getByRole('progressbar', { name: 'Water today' })).toHaveAttribute(
+      'aria-valuenow',
+      '2',
     )
-  const before = await ids()
-  await page
-    .getByRole('button', { name: /delete/i })
-    .filter({ visible: true })
-    .first()
-    .click()
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByText('Water the plants')).toBeVisible()
-  expect(await ids()).toEqual(before) // restored in place, no duplicate row
-})
 
-test('journal markdown cannot run scripts', async ({ page }) => {
-  let dialogs = 0
-  page.on('dialog', async (d) => {
-    dialogs++
-    await d.dismiss()
+    await goTo(page, 'Journal')
+    await page.getByLabel('Journal entry').first().fill('Quiet day. Long walk by the lake.')
+    await expect(page.getByText('Saved', { exact: false }).first()).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByLabel('Journal entry').first()).toHaveValue(
+      'Quiet day. Long walk by the lake.',
+    )
+    await page.goto('/')
+    await expect(page.getByRole('progressbar', { name: 'Water today' })).toHaveAttribute(
+      'aria-valuenow',
+      '2',
+    )
   })
-  await goTo(page, 'Journal')
-  await page
-    .getByLabel('Journal entry')
-    .fill('<img src=x onerror="alert(1)"> <script>alert(2)</script> [x](javascript:alert(3))')
-  await page.getByRole('tab', { name: /preview/i }).click()
-  await page.waitForTimeout(500)
-  expect(dialogs).toBe(0)
-  expect(await page.locator('main [onerror], main script').count()).toBe(0)
-  const hrefs = await page
-    .locator('main a')
-    .evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))
-  expect(hrefs.some((h) => h.toLowerCase().startsWith('javascript:'))).toBe(false)
-})
 
-test('export, wipe, then import restores the data', async ({ page }) => {
-  await page.getByLabel('Add a task for today').fill('Backup me')
-  await page.getByLabel('Add a task for today').press('Enter')
-  await expect(page.getByText('Backup me')).toBeVisible()
-
-  await goTo(page, 'Settings')
-  const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: /Download backup \(JSON\)/ }).click()
-  const file = await (await downloadPromise).path()
-
-  await page.getByRole('button', { name: /delete all local data/i }).click()
-  await page.getByLabel('Type DELETE to confirm').fill('DELETE')
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /delete/i })
-    .last()
-    .click()
-  await page.goto('/')
-  await expect(page.getByText('Backup me')).toHaveCount(0)
-
-  await goTo(page, 'Settings')
-  await page.getByLabel('Restore from a backup').setInputFiles(file)
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /import|restore/i })
-    .last()
-    .click()
-  await page.goto('/')
-  await expect(page.getByText('Backup me')).toBeVisible()
-})
-
-test('a malformed backup is rejected with a readable message', async ({ page }) => {
-  await goTo(page, 'Settings')
-  await page.getByLabel('Restore from a backup').setInputFiles({
-    name: 'bad.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from('{"app":"daily-tracker","version":1,"tables":{"expenses":[{"id":1}]}}'),
+  test('Water +1 from quick add saves instantly', async ({ page }) => {
+    await quickAdd(page, 'Water +1')
+    await expect(page.getByRole('dialog', { name: 'Quick add' })).toBeHidden()
+    await expect(page.getByRole('progressbar', { name: 'Water today' })).toHaveAttribute(
+      'aria-valuenow',
+      '1',
+    )
   })
-  await expect(page.getByText(/Expenses, entry 1/)).toBeVisible()
-  await expect(page.getByRole('dialog')).toHaveCount(0) // no import preview for a bad file
+
+  test('an expense added from quick add shows on the Money page in rupees', async ({ page }) => {
+    await quickAdd(page, 'Spent money')
+    const dialog = page.getByRole('dialog', { name: 'Quick add' })
+    await dialog.getByLabel('Amount (INR)').fill('249.50')
+    await dialog.getByRole('button', { name: 'Food', exact: true }).click()
+    await dialog.locator('button[type="submit"]').click()
+    await expect(dialog).toBeHidden()
+
+    await goTo(page, 'Money')
+    await expect(page.getByText('₹249.50').first()).toBeVisible()
+  })
+
+  test('deleting a task and pressing Undo brings back the same task', async ({ page }) => {
+    await page.getByLabel('Add a task for today').fill('Water the plants')
+    await page.getByLabel('Add a task for today').press('Enter')
+    await expect(page.getByText('Water the plants')).toBeVisible()
+
+    await goTo(page, 'Tasks')
+    const ids = () =>
+      page.evaluate(
+        () =>
+          new Promise<string[]>((resolve) => {
+            const req = indexedDB.open('daily-tracker')
+            req.onsuccess = () => {
+              const all = req.result.transaction('tasks').objectStore('tasks').getAll()
+              all.onsuccess = () => resolve((all.result as { id: string }[]).map((r) => r.id))
+            }
+          }),
+      )
+    const before = await ids()
+    await page.getByRole('button', { name: 'Delete Water the plants' }).click()
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(page.getByText('Water the plants')).toBeVisible()
+    expect(await ids()).toEqual(before) // restored in place, no duplicate row
+  })
+
+  test('journal markdown cannot run scripts', async ({ page }) => {
+    let dialogs = 0
+    page.on('dialog', async (d) => {
+      dialogs++
+      await d.dismiss()
+    })
+    await goTo(page, 'Journal')
+    await page
+      .getByLabel('Journal entry')
+      .first()
+      .fill('<img src=x onerror="alert(1)"> <script>alert(2)</script> [x](javascript:alert(3))')
+    await page.getByRole('tab', { name: /preview/i }).click()
+    await page.waitForTimeout(500)
+    expect(dialogs).toBe(0)
+    expect(await page.locator('main [onerror], main script').count()).toBe(0)
+    const hrefs = await page
+      .locator('main a')
+      .evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))
+    expect(hrefs.some((h) => h.toLowerCase().startsWith('javascript:'))).toBe(false)
+  })
+
+  test('export, wipe, then import restores the data', async ({ page }) => {
+    await page.getByLabel('Add a task for today').fill('Backup me')
+    await page.getByLabel('Add a task for today').press('Enter')
+    await expect(page.getByText('Backup me')).toBeVisible()
+
+    await goTo(page, await settingsLabel(page), 'Me')
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: /Download backup \(JSON\)/ }).click()
+    const file = await (await downloadPromise).path()
+
+    await page.getByRole('button', { name: /delete all local data/i }).click()
+    await page.getByLabel('Type DELETE to confirm').fill('DELETE')
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /delete/i })
+      .last()
+      .click()
+    await page.goto('/')
+    await skipFirstRun(page)
+    await expect(page.getByText('Backup me')).toHaveCount(0)
+
+    await goTo(page, await settingsLabel(page), 'Me')
+    await page.getByLabel('Restore from a backup').setInputFiles(file)
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /import|restore/i })
+      .last()
+      .click()
+    await page.goto('/')
+    await expect(page.getByText('Backup me')).toBeVisible()
+  })
+
+  test('a malformed backup is rejected with a readable message', async ({ page }) => {
+    await goTo(page, await settingsLabel(page), 'Me')
+    await page.getByLabel('Restore from a backup').setInputFiles({
+      name: 'bad.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"app":"daily-tracker","version":1,"tables":{"expenses":[{"id":1}]}}'),
+    })
+    await expect(page.getByText(/Expenses, entry 1/)).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0) // no import preview for a bad file
+  })
+
+  test('the old /health address lands on Trends', async ({ page }) => {
+    await page.goto('/health')
+    await expect(page).toHaveURL(/\/insights/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Trends' })).toBeVisible()
+  })
 })
 
 test.describe('offline (real service worker)', () => {
@@ -169,7 +239,8 @@ test.describe('offline (real service worker)', () => {
     page,
     context,
   }) => {
-    // Wait until the service worker controls the page and has precached the app.
+    await page.goto('/')
+    await skipFirstRun(page)
     // A first-install worker activates without claiming open pages, so the next load is controlled.
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
     await page.reload()
@@ -178,8 +249,11 @@ test.describe('offline (real service worker)', () => {
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await page.getByRole('button', { name: 'Add a glass' }).click()
-    await expect(page.getByLabel('Water today')).toContainText('1')
-    await goTo(page, 'Insights') // lazy-loaded chunk must come from the precache
+    await expect(page.getByRole('progressbar', { name: 'Water today' })).toHaveAttribute(
+      'aria-valuenow',
+      '1',
+    )
+    await goTo(page, 'Trends') // lazy-loaded chunk must come from the precache
     await goTo(page, 'Journal')
     await context.setOffline(false)
   })
@@ -188,8 +262,9 @@ test.describe('offline (real service worker)', () => {
 for (const path of [
   '/',
   '/habits',
+  '/habits/new',
   '/insights',
-  '/health',
+  '/insights?view=sleep',
   '/money',
   '/tasks',
   '/journal',
