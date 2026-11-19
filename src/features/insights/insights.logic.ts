@@ -255,9 +255,7 @@ export function bestWeekday(scores: Record<DateKey, number>): BestWeekday | null
     if (current === null || current === undefined || avg > current) bestDay = i
   }
   const average = averages[bestDay]
-  return average === null || average === undefined
-    ? null
-    : { weekday: bestDay, average, averages }
+  return average === null || average === undefined ? null : { weekday: bestDay, average, averages }
 }
 
 // ---- Plain-language review ----
@@ -271,7 +269,9 @@ export function weeklyReview(stats: PeriodStats, settings: InsightSettings): str
     const base = `You slept ${oneDecimal(stats.avgSleep)} h on average`
     if (diff === 0) lines.push(`${base}, right on your goal.`)
     else
-      lines.push(`${base}, ${oneDecimal(Math.abs(diff))} h ${diff < 0 ? 'under' : 'over'} your goal.`)
+      lines.push(
+        `${base}, ${oneDecimal(Math.abs(diff))} h ${diff < 0 ? 'under' : 'over'} your goal.`,
+      )
   }
   if (stats.avgMood !== null) {
     lines.push(`Your mood averaged ${oneDecimal(stats.avgMood)} out of 5.`)

@@ -29,7 +29,11 @@ export function BestDayOfWeekCard() {
     const order = [0, 1, 2, 3, 4, 5, 6].map((i) => (i + settings.weekStartsOn) % 7)
     return order.map((wd) => {
       const avg = best.averages[wd]
-      return { weekday: wd, short: NAMES[wd]?.slice(0, 3) ?? '', score: avg === null ? null : Math.round((avg ?? 0) * 100) }
+      return {
+        weekday: wd,
+        short: NAMES[wd]?.slice(0, 3) ?? '',
+        score: avg === null ? null : Math.round((avg ?? 0) * 100),
+      }
     })
   }, [best, settings.weekStartsOn])
 
@@ -39,7 +43,11 @@ export function BestDayOfWeekCard() {
 
   return (
     <Card className="h-full">
-      <CardHeader level={3} title="Best day of the week" subtitle="Average day score, last 90 days" />
+      <CardHeader
+        level={3}
+        title="Best day of the week"
+        subtitle="Average day score, last 90 days"
+      />
       {best === undefined ? (
         <Skeleton className="h-44 w-full" />
       ) : best === null ? (
@@ -69,11 +77,7 @@ export function BestDayOfWeekCard() {
                     color: 'var(--ink)',
                   }}
                 />
-                <Bar
-                  dataKey="score"
-                  radius={[4, 4, 0, 0]}
-                  isAnimationActive={!reducedMotion()}
-                >
+                <Bar dataKey="score" radius={[4, 4, 0, 0]} isAnimationActive={!reducedMotion()}>
                   {rows.map((r) => (
                     <Cell
                       key={r.weekday}

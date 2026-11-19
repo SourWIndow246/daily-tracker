@@ -162,9 +162,9 @@ describe('periodStats', () => {
       habits: [habit('a')],
       habitLogs: [log('a', '2026-03-01'), log('a', '2026-03-02')],
     })
-    expect(
-      periodStats({ from: '2026-03-01', to: '2026-03-04' }, d, settings).habitCompletion,
-    ).toBe(0.5)
+    expect(periodStats({ from: '2026-03-01', to: '2026-03-04' }, d, settings).habitCompletion).toBe(
+      0.5,
+    )
   })
   it('works across a year boundary', () => {
     const d = data({ workouts: [workout('2025-12-31'), workout('2026-01-01')] })

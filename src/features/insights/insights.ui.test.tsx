@@ -96,10 +96,10 @@ describe('YearHeatmap', () => {
         />
       </MemoryRouter>,
     )
+    expect(screen.getByRole('button', { name: /mood 80%, sleep 50% of goal/ })).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /mood 80%, sleep 50% of goal/ }),
+      screen.getByRole('button', { name: /Tue, 3 Mar,? 2026: nothing logged/ }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Tue, 3 Mar,? 2026: nothing logged/ })).toBeInTheDocument()
     expect(screen.getByText('1 day with something logged.')).toBeInTheDocument()
   })
 })

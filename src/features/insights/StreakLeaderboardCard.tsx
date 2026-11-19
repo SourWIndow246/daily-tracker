@@ -21,7 +21,11 @@ export function StreakLeaderboardCard() {
   )
   return (
     <Card className="h-full">
-      <CardHeader level={3} title="Longest streaks" subtitle="Habits you are keeping up right now" />
+      <CardHeader
+        level={3}
+        title="Longest streaks"
+        subtitle="Habits you are keeping up right now"
+      />
       {streaks === null ? (
         <Skeleton className="h-24 w-full" />
       ) : streaks.length === 0 ? (

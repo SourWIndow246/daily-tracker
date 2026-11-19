@@ -32,7 +32,12 @@ const TODAY = '2026-03-04' // Wednesday
 
 describe('topStreaks', () => {
   it('counts consecutive daily completions ending today', () => {
-    const r = topStreaks([habit('a')], [log('a', TODAY), log('a', '2026-03-03'), log('a', '2026-03-02')], TODAY, 1)
+    const r = topStreaks(
+      [habit('a')],
+      [log('a', TODAY), log('a', '2026-03-03'), log('a', '2026-03-02')],
+      TODAY,
+      1,
+    )
     expect(r).toEqual([{ habit: expect.objectContaining({ id: 'a' }), streak: 3, unit: 'day' }])
   })
   it('keeps a streak alive when today is not done yet', () => {
@@ -66,7 +71,12 @@ describe('topStreaks', () => {
       log('w', '2026-03-03'),
     ]
     expect(topStreaks([h], logs, TODAY, 1)[0]).toEqual({ habit: h, streak: 2, unit: 'week' })
-    const short = topStreaks([h], [log('w', '2026-02-23'), log('w', '2026-02-24'), log('w', '2026-03-02')], TODAY, 1)
+    const short = topStreaks(
+      [h],
+      [log('w', '2026-02-23'), log('w', '2026-02-24'), log('w', '2026-03-02')],
+      TODAY,
+      1,
+    )
     expect(short[0]?.streak).toBe(1)
   })
   it('sorts by streak length and returns at most the limit', () => {
@@ -83,7 +93,12 @@ describe('topStreaks', () => {
     expect(r.map((x) => x.habit.id)).toEqual(['c', 'b'])
   })
   it('crosses month and year ends', () => {
-    const r = topStreaks([habit('a')], [log('a', '2026-01-01'), log('a', '2025-12-31')], '2026-01-01', 1)
+    const r = topStreaks(
+      [habit('a')],
+      [log('a', '2026-01-01'), log('a', '2025-12-31')],
+      '2026-01-01',
+      1,
+    )
     expect(r[0]?.streak).toBe(2)
   })
 })

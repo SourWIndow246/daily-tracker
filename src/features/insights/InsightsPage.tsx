@@ -54,7 +54,11 @@ export default function InsightsPage() {
   return (
     <>
       <PageHeader title="Insights" subtitle="How your days add up" />
-      <div role="group" aria-label="Date range" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
+      <div
+        role="group"
+        aria-label="Date range"
+        className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4"
+      >
         {RANGE_PRESETS.map((p) => (
           <Chip
             key={p.id}
