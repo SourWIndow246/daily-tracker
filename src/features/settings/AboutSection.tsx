@@ -1,3 +1,4 @@
+import { isNative } from '@/core/platform'
 import { Button } from '@/ui/Button'
 import { Card, CardHeader } from '@/ui/Card'
 import { useInstallPrompt } from './useInstallPrompt'
@@ -8,12 +9,16 @@ const APP_VERSION = '0.1.0'
 /** Install help plus version information. */
 export function AboutSection() {
   const { canInstall, installed, showIosHint, install } = useInstallPrompt()
+  const native = isNative()
   return (
     <Card>
       <CardHeader title="Install and about" />
       <div className="flex flex-col gap-3">
-        {installed && <p className="text-ink-muted">Daily Tracker is installed on this device.</p>}
-        {canInstall && (
+        {native && <p className="text-ink-muted">You are using the Daily Tracker Android app.</p>}
+        {!native && installed && (
+          <p className="text-ink-muted">Daily Tracker is installed on this device.</p>
+        )}
+        {!native && canInstall && (
           <div className="flex flex-col items-start gap-2">
             <p className="text-ink-muted">
               Add it to your home screen to open it like any other app.
@@ -21,7 +26,7 @@ export function AboutSection() {
             <Button onClick={() => void install()}>Install app</Button>
           </div>
         )}
-        {showIosHint && (
+        {!native && showIosHint && (
           <p className="text-ink-muted">
             To install on iPhone or iPad, tap Share, then Add to Home Screen.
           </p>

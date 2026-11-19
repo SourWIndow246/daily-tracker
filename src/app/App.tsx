@@ -1,14 +1,17 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { MotionConfig } from 'motion/react'
+import { isNative } from '@/core/platform'
 import { ToastProvider } from '@/ui/Toast'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Layout } from './Layout'
+import { NativeEvents } from './NativeEvents'
 import { NotFound } from './NotFound'
 import { ThemeProvider } from './ThemeProvider'
 import { UpdatePrompt } from './UpdatePrompt'
 import { registry } from './registry'
 
 export function App() {
+  const native = isNative()
   return (
     // "user" honours prefers-reduced-motion: transforms and layout animations are skipped.
     <MotionConfig reducedMotion="user">
@@ -16,6 +19,7 @@ export function App() {
         <ToastProvider>
           <ErrorBoundary>
             <BrowserRouter>
+              {native && <NativeEvents />}
               <Routes>
                 <Route element={<Layout />}>
                   {registry.routes.map((r) => (
@@ -26,7 +30,8 @@ export function App() {
               </Routes>
             </BrowserRouter>
           </ErrorBoundary>
-          <UpdatePrompt />
+          {/* The app ships its own files, so it has no service worker to update. */}
+          {!native && <UpdatePrompt />}
         </ToastProvider>
       </ThemeProvider>
     </MotionConfig>

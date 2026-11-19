@@ -7,7 +7,9 @@ import { Card, CardHeader } from '@/ui/Card'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
+import { isNative } from '@/core/platform'
 import { wipeLocalData } from './dataTransfer'
+import { SignInCode } from './SignInCode'
 
 const emailSchema = z.email('Enter a valid email address.')
 
@@ -34,6 +36,7 @@ export function AccountSection() {
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const native = isNative()
 
   async function sendLink(e: FormEvent) {
     e.preventDefault()
@@ -95,7 +98,15 @@ export function AccountSection() {
           subtitle="Sign in to keep your phone and laptop in step. You can keep using the app without it."
         />
         <form onSubmit={(e) => void sendLink(e)} className="flex flex-col gap-3" noValidate>
-          <Field label="Email" error={formError} hint="We email you a one-time link. No password.">
+          <Field
+            label="Email"
+            error={formError}
+            hint={
+              native
+                ? 'We email you a code. No password.'
+                : 'We email you a one-time link, or a code you can type. No password.'
+            }
+          >
             {(p) => (
               <TextInput
                 {...p}
@@ -108,14 +119,10 @@ export function AccountSection() {
             )}
           </Field>
           <Button type="submit" disabled={busy} className="self-start">
-            {busy ? 'Sending' : 'Email me a sign-in link'}
+            {busy ? 'Sending' : native ? 'Email me a sign-in code' : 'Email me a sign-in link'}
           </Button>
-          {sentTo && (
-            <p role="status" className="text-sm text-ink-muted">
-              Link sent to {sentTo}. Open it on this device to finish signing in.
-            </p>
-          )}
         </form>
+        {sentTo && <SignInCode email={sentTo} />}
       </Card>
     )
   }

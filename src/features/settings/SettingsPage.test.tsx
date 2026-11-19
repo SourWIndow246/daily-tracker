@@ -6,7 +6,11 @@ import { db } from '@/core/db'
 import { create } from '@/core/repo'
 import { getSettings, setSettings } from '@/core/settings'
 import { startSync, syncNow } from '@/core/sync'
-import { createMemoryBackend, type MemoryBackend } from '@/core/sync/memoryAdapter'
+import {
+  createMemoryBackend,
+  MEMORY_VALID_CODE,
+  type MemoryBackend,
+} from '@/core/sync/memoryAdapter'
 import { setSyncStatus } from '@/core/syncStatus'
 import { ToastProvider } from '@/ui/Toast'
 import { buildExport } from './dataTransfer'
@@ -114,6 +118,47 @@ describe('account', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+  })
+
+  describe('sign in with an emailed code', () => {
+    /** A device whose signIn only "sends the email": the user is signed in by the code instead. */
+    function emailOnlyDevice() {
+      const device = backend.device()
+      return { ...device, signIn: () => Promise.resolve() }
+    }
+    async function sendCode() {
+      stopSync?.()
+      stopSync = startSync(emailOnlyDevice())
+      const user = userEvent.setup()
+      renderPage()
+      await user.type(screen.getByLabelText('Email'), 'me@example.com')
+      await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
+      const codeField = await screen.findByLabelText(/enter the code from the email/i)
+      return { user, codeField }
+    }
+
+    it('shows the code field after the link is sent, and signs in with a good code', async () => {
+      const { user, codeField } = await sendCode()
+      expect(screen.getByText(/Link sent to me@example.com/)).toBeInTheDocument()
+      await user.type(codeField, MEMORY_VALID_CODE)
+      await user.click(screen.getByRole('button', { name: 'Sign in with code' }))
+      expect(await screen.findByText('Signed in as me@example.com')).toBeInTheDocument()
+    })
+
+    it('says so when the code is malformed, without calling the server', async () => {
+      const { user, codeField } = await sendCode()
+      await user.type(codeField, '123')
+      await user.click(screen.getByRole('button', { name: 'Sign in with code' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(/6 to 10 digit/i)
+    })
+
+    it('explains a wrong or expired code and stays signed out', async () => {
+      const { user, codeField } = await sendCode()
+      await user.type(codeField, '999999')
+      await user.click(screen.getByRole('button', { name: 'Sign in with code' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(/wrong or has expired/i)
+      expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument()
+    })
   })
 
   async function signedInPage() {
@@ -301,5 +346,23 @@ describe('install', () => {
     )
     renderPage()
     expect(screen.getByText(/Add to Home Screen/)).toBeInTheDocument()
+  })
+})
+
+describe('inside the Android app', () => {
+  afterEach(() => {
+    delete (window as Window & { Capacitor?: unknown }).Capacitor
+  })
+
+  it('hides install help and asks for the emailed code instead of a link', async () => {
+    ;(window as Window & { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true }
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone)')
+    stopSync?.()
+    stopSync = startSync(backend.device())
+    renderPage()
+    expect(screen.getByText(/using the Daily Tracker Android app/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Add to Home Screen/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Email me a sign-in code' })).toBeInTheDocument()
   })
 })

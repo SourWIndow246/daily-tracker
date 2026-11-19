@@ -31,6 +31,15 @@ describe('createSupabaseAdapter (environment gate)', () => {
     ).toBeNull()
   })
 
+  it('still builds an adapter when the public site URL is unusable', () => {
+    const adapter = createSupabaseAdapter({
+      VITE_SUPABASE_URL: 'https://abc.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'sb_publishable_abc',
+      VITE_PUBLIC_SITE_URL: 'javascript:alert(1)',
+    })
+    expect(adapter).not.toBeNull()
+  })
+
   it('builds an adapter for a valid https URL and publishable key', () => {
     const adapter = createSupabaseAdapter({
       VITE_SUPABASE_URL: 'https://abc.supabase.co',
@@ -79,6 +88,7 @@ function fakeClient(pages: Record<string, unknown>[][] = [[]]) {
     getSession: () =>
       Promise.resolve({ data: { session: { user: { id: 'u1', email: 'me@example.com' } } } }),
     signInWithOtp: vi.fn(() => Promise.resolve({ error: null })),
+    verifyOtp: vi.fn((): Promise<{ error: Error | null }> => Promise.resolve({ error: null })),
     signOut: vi.fn(() => Promise.resolve({ error: null })),
     onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: () => {} } } })),
   }
@@ -171,6 +181,33 @@ describe('supabase adapter transport', () => {
       email: 'me@example.com',
       options: { emailRedirectTo: window.location.origin },
     })
+  })
+
+  it('sends the magic link to the configured public site URL when there is one', async () => {
+    const { client, auth } = fakeClient()
+    await supabaseAdapterFromClient(client, { siteUrl: 'https://daily.example' }).signIn('a@b.co')
+    expect(auth.signInWithOtp).toHaveBeenCalledWith({
+      email: 'a@b.co',
+      options: { emailRedirectTo: 'https://daily.example' },
+    })
+  })
+
+  it('verifies an emailed code as an email OTP', async () => {
+    const { client, auth } = fakeClient()
+    await supabaseAdapterFromClient(client).verifyCode('me@example.com', '123456')
+    expect(auth.verifyOtp).toHaveBeenCalledWith({
+      email: 'me@example.com',
+      token: '123456',
+      type: 'email',
+    })
+  })
+
+  it('throws when the code is refused', async () => {
+    const { client, auth } = fakeClient()
+    auth.verifyOtp.mockResolvedValueOnce({ error: new Error('Token has expired or is invalid') })
+    await expect(
+      supabaseAdapterFromClient(client).verifyCode('me@example.com', '000000'),
+    ).rejects.toThrow(/expired or is invalid/)
   })
 
   it('throws the server error so the controller can show it', async () => {

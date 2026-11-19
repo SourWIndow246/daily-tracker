@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
+import { DEFAULT_REMINDERS } from './reminders'
 import { settingsSchema } from './schema'
 import type { Settings } from './types'
 
@@ -14,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   waterGoal: 8,
   sleepGoalHours: 8,
   lastPulledAt: 0,
+  reminders: DEFAULT_REMINDERS,
 }
 
 async function readStored(): Promise<Partial<Settings>> {

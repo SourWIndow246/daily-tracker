@@ -31,6 +31,9 @@ export interface MemoryBackend {
   device(): MemoryAdapter
 }
 
+/** The only code the in-memory backend accepts. */
+export const MEMORY_VALID_CODE = '123456'
+
 export interface MemoryAdapter extends SyncAdapter {
   /** Test helper: the user this device is signed in as. */
   currentUser(): SyncUser | null
@@ -78,6 +81,14 @@ export function createMemoryBackend(): MemoryBackend {
         currentUser: () => user,
         // The real flow emails a magic link; here "clicking it" is instant.
         signIn(email) {
+          user = { id: `user:${email}`, email }
+          emit()
+          return Promise.resolve()
+        },
+        verifyCode(email, code) {
+          if (code !== MEMORY_VALID_CODE) {
+            return Promise.reject(new Error('Token has expired or is invalid'))
+          }
           user = { id: `user:${email}`, email }
           emit()
           return Promise.resolve()

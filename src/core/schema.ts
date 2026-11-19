@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { NewRow, RowOf, Settings, TableName } from './types'
+import type { NewRow, Reminder, RowOf, Settings, TableName } from './types'
 
 // The app ships under a CSP without 'unsafe-eval'. Zod's JIT probes `Function('')` to see whether eval is
 // allowed, which the browser reports as a violation; turning JIT off skips the probe. Our schemas are
@@ -118,6 +118,15 @@ export const rowSchemas = {
   journal: baseRowSchema.extend(newRowSchemas.journal.shape),
 } satisfies { [T in TableName]: z.ZodType<RowOf<T>> }
 
+// ---- Reminders (device-local, part of settings) ----
+export const reminderSchema = z.object({
+  id: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  label: z.string().trim().min(1).max(40),
+  body: z.string().max(120),
+  time: timeSchema,
+  enabled: z.boolean(),
+}) satisfies z.ZodType<Reminder>
+
 // ---- Settings (partial; every field optional) ----
 export const settingsSchema = z
   .object({
@@ -128,5 +137,6 @@ export const settingsSchema = z
     waterGoal: z.number().int().min(1).max(50),
     sleepGoalHours: z.number().min(1).max(24),
     lastPulledAt: z.number().min(0),
+    reminders: z.array(reminderSchema).max(3),
   })
   .partial() satisfies z.ZodType<Partial<Settings>>

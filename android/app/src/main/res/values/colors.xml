@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand: paper background, teal accent (matches the web app's tokens). -->
+    <color name="paper">#FAF7F2</color>
+    <color name="accent">#0F766E</color>
+</resources>

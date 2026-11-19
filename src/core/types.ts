@@ -85,6 +85,17 @@ export type TableName =
   | 'tasks'
   | 'journal'
 
+/** A daily local notification. Device-local: never synced or exported. */
+export interface Reminder {
+  /** Stable notification id (1 to 3). */
+  id: 1 | 2 | 3
+  label: string
+  body: string
+  /** 24h local time, "HH:mm". */
+  time: string
+  enabled: boolean
+}
+
 export interface Settings {
   name: string
   theme: 'light' | 'dark' | 'system'
@@ -93,6 +104,8 @@ export interface Settings {
   waterGoal: number
   sleepGoalHours: number
   lastPulledAt: number // sync cursor
+  /** Android app only; lives in this device's settings, not in the synced tables. */
+  reminders: Reminder[]
 }
 
 // ---- Generic helpers used by repo.ts and feature code ----
