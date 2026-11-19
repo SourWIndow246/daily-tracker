@@ -30,9 +30,10 @@ function shell(path: string) {
 }
 
 describe('Layout', () => {
-  it('renders the active page and marks the current nav link', () => {
+  it('renders the active page and marks the current nav link', async () => {
     shell('/habits')
-    expect(screen.getByRole('heading', { level: 1, name: 'Habits' })).toBeInTheDocument()
+    // Feature pages are lazy-loaded, so the heading arrives asynchronously.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Habits' })).toBeInTheDocument()
     const current = screen.getAllByRole('link', { current: 'page' })
     expect(current.length).toBeGreaterThan(0)
     for (const link of current) expect(link).toHaveTextContent('Habits')

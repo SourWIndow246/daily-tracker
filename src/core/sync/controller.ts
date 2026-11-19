@@ -1,0 +1,162 @@
+import { syncBus } from '../syncBus'
+import { setSyncStatus } from '../syncStatus'
+import { syncOnce } from './engine'
+import type { SyncAdapter } from './types'
+
+export interface ControllerOptions {
+  /** `null` means sync is not configured: the app stays local-only and this controller does nothing. */
+  adapter: SyncAdapter | null
+  /** Quiet period after a local write before pushing. */
+  debounceMs?: number
+  /** Poll interval while the tab is visible. */
+  intervalMs?: number
+  backoffBaseMs?: number
+  backoffMaxMs?: number
+}
+
+export interface SyncController {
+  /** Run a pass now (the "Sync now" button). Joins a pass already in flight; ignores backoff. */
+  syncNow(): Promise<void>
+  /** Remove every listener and timer. */
+  stop(): void
+}
+
+const browserOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false
+const tabHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+
+function messageOf(e: unknown): string {
+  if (e instanceof Error) return e.message
+  if (typeof e === 'object' && e !== null && 'message' in e && typeof e.message === 'string') {
+    return e.message
+  }
+  return 'Sync failed'
+}
+
+/**
+ * Decides WHEN to run `syncOnce`: at start, when the connection returns, when the tab becomes
+ * visible, every minute while visible, and shortly after local writes. One pass at a time; failures
+ * retry with exponential backoff. Drives `syncStatus` for the indicator.
+ */
+export function createSyncController(opts: ControllerOptions): SyncController {
+  const { adapter } = opts
+  const debounceMs = opts.debounceMs ?? 2000
+  const intervalMs = opts.intervalMs ?? 60_000
+  const backoffBase = opts.backoffBaseMs ?? 2000
+  const backoffMax = opts.backoffMaxMs ?? 5 * 60_000
+
+  if (!adapter) {
+    setSyncStatus({ status: 'signed-out', error: null })
+    return { syncNow: () => Promise.resolve(), stop: () => {} }
+  }
+  // Narrowed copy for the closures below.
+  const transport: SyncAdapter = adapter
+
+  let stopped = false
+  let inFlight: Promise<void> | null = null
+  let again = false
+  let failures = 0
+  let retryAt = 0
+  let debounceTimer: ReturnType<typeof setTimeout> | undefined
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+  async function pass(): Promise<void> {
+    if (!browserOnline()) {
+      setSyncStatus({ status: 'offline' })
+      return
+    }
+    try {
+      // Cheap local read; avoids flashing "Syncing" on every poll while signed out.
+      if (!(await transport.getUser())) {
+        setSyncStatus({ status: 'signed-out', error: null })
+        return
+      }
+      setSyncStatus({ status: 'syncing', error: null })
+      const res = await syncOnce(transport)
+      failures = 0
+      retryAt = 0
+      if (res.signedIn) setSyncStatus({ status: 'idle', lastSyncedAt: Date.now(), error: null })
+      else setSyncStatus({ status: 'signed-out', error: null })
+    } catch (e) {
+      failures++
+      const delay = Math.min(backoffMax, backoffBase * 2 ** (failures - 1))
+      retryAt = Date.now() + delay
+      clearTimeout(retryTimer)
+      if (!stopped) retryTimer = setTimeout(() => void run(false), delay)
+      setSyncStatus(
+        browserOnline()
+          ? { status: 'error', error: messageOf(e) }
+          : { status: 'offline', error: null },
+      )
+    }
+  }
+
+  function run(manual: boolean): Promise<void> {
+    if (stopped) return Promise.resolve()
+    if (inFlight) {
+      again = true // something changed mid-pass: go once more when it ends
+      return inFlight
+    }
+    if (!manual && Date.now() < retryAt) return Promise.resolve() // backing off; the retry timer will come
+    inFlight = (async () => {
+      try {
+        do {
+          again = false
+          await pass()
+        } while (again && failures === 0 && !stopped)
+      } finally {
+        inFlight = null
+      }
+    })()
+    return inFlight
+  }
+
+  const trigger = () => void run(false)
+
+  const onWrite = () => {
+    clearTimeout(debounceTimer)
+    debounceTimer = setTimeout(trigger, debounceMs)
+  }
+  const onOnline = () => {
+    retryAt = 0
+    failures = 0
+    trigger()
+  }
+  const onOffline = () => setSyncStatus({ status: 'offline' })
+  const onVisible = () => {
+    if (!tabHidden()) trigger()
+  }
+
+  const unsubBus = syncBus.subscribe(onWrite)
+  const unsubAuth = transport.onAuthChange((user) => {
+    if (user) {
+      retryAt = 0
+      failures = 0
+      trigger()
+    } else {
+      setSyncStatus({ status: 'signed-out', error: null })
+    }
+  })
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
+  document.addEventListener('visibilitychange', onVisible)
+  const interval = setInterval(() => {
+    if (!tabHidden()) trigger()
+  }, intervalMs)
+
+  trigger()
+
+  return {
+    syncNow: () => run(true),
+    stop() {
+      stopped = true
+      unsubBus()
+      unsubAuth()
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+      document.removeEventListener('visibilitychange', onVisible)
+      clearInterval(interval)
+      clearTimeout(debounceTimer)
+      clearTimeout(retryTimer)
+    },
+  }
+}

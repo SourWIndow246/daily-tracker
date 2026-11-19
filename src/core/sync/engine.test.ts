@@ -1,0 +1,264 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db, tableOf } from '../db'
+import { create, remove, update, upsertForDate } from '../repo'
+import { getSettings } from '../settings'
+import type { NewRow } from '../types'
+import { dedupeDailyRows, syncOnce } from './engine'
+import { createMemoryBackend, type MemoryBackend } from './memoryAdapter'
+
+const habit = (name = 'Read'): NewRow<'habits'> => ({
+  name,
+  icon: 'BookOpen',
+  color: 'teal',
+  schedule: { kind: 'daily' },
+  archived: false,
+  order: 0,
+})
+
+// ---- Two "devices" share the one fake IndexedDB by swapping its contents in and out. ----
+type Snapshot = Record<string, unknown[]>
+const snapshots = new Map<string, Snapshot>()
+
+async function dump(): Promise<Snapshot> {
+  const out: Snapshot = {}
+  for (const t of db.tables) out[t.name] = await t.toArray()
+  return out
+}
+async function load(snap: Snapshot): Promise<void> {
+  for (const t of db.tables) {
+    await t.clear()
+    await t.bulkPut(snap[t.name] ?? [])
+  }
+}
+let current = 'A'
+/** Switch the active device: park the current one's data, restore the other's. */
+async function useDevice(name: string): Promise<void> {
+  if (name === current) return
+  snapshots.set(current, await dump())
+  await load(snapshots.get(name) ?? {})
+  current = name
+}
+
+let backend: MemoryBackend
+beforeEach(async () => {
+  await Promise.all(db.tables.map((t) => t.clear()))
+  snapshots.clear()
+  current = 'A'
+  backend = createMemoryBackend()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+afterEach(() => vi.restoreAllMocks())
+
+const ME = 'user:me@example.com'
+
+async function signedIn(email = 'me@example.com') {
+  const adapter = backend.device()
+  await adapter.signIn(email)
+  return adapter
+}
+
+describe('syncOnce', () => {
+  it('stays local when nobody is signed in', async () => {
+    const adapter = backend.device()
+    await create('habits', habit())
+    const res = await syncOnce(adapter)
+    expect(res.signedIn).toBe(false)
+    expect(backend.pushCalls).toBe(0)
+    expect((await tableOf('habits').toArray())[0]?.dirty).toBe(1)
+  })
+
+  it('claims local rows on first sign-in, pushes them and clears dirty', async () => {
+    const row = await create('habits', habit())
+    const adapter = await signedIn()
+    const res = await syncOnce(adapter)
+    expect(res).toMatchObject({ signedIn: true, pushed: 1 })
+    const local = await tableOf('habits').get(row.id)
+    expect(local).toMatchObject({ userId: ME, dirty: 0 })
+    expect(backend.rows(ME, 'habits')).toHaveLength(1)
+  })
+
+  it('the newer edit wins when two devices change the same row', async () => {
+    const now = vi.spyOn(Date, 'now')
+    const a = await signedIn()
+    now.mockReturnValue(1_000)
+    const row = await create('habits', habit('Read'))
+    await syncOnce(a)
+    const b = await signedIn()
+
+    await useDevice('B')
+    await syncOnce(b)
+    now.mockReturnValue(3_000)
+    await update('habits', row.id, { name: 'From B' }) // newer
+    await syncOnce(b)
+
+    await useDevice('A')
+    now.mockReturnValue(2_000)
+    await update('habits', row.id, { name: 'From A' }) // older, but synced later
+    await syncOnce(a)
+    expect((await tableOf('habits').get(row.id))?.name).toBe('From B')
+
+    await useDevice('B')
+    await syncOnce(b)
+    expect((await tableOf('habits').get(row.id))?.name).toBe('From B')
+    expect(backend.rows(ME, 'habits')[0]?.name).toBe('From B')
+  })
+
+  it('queues writes while offline and delivers them on reconnect', async () => {
+    const adapter = await signedIn()
+    backend.online = false
+    await create('habits', habit('One'))
+    await create('habits', habit('Two'))
+    await expect(syncOnce(adapter)).rejects.toThrow('Network request failed')
+    expect(await tableOf('habits').where('dirty').equals(1).count()).toBe(2)
+
+    backend.online = true
+    const res = await syncOnce(adapter)
+    expect(res.pushed).toBe(2)
+    expect(await tableOf('habits').where('dirty').equals(1).count()).toBe(0)
+    expect(backend.rows(ME, 'habits')).toHaveLength(2)
+  })
+
+  it('propagates a soft delete to the other device', async () => {
+    const a = await signedIn()
+    const row = await create('habits', habit())
+    await syncOnce(a)
+    const b = await signedIn()
+    await useDevice('B')
+    await syncOnce(b)
+    expect((await tableOf('habits').get(row.id))?.deletedAt).toBeNull()
+
+    await useDevice('A')
+    await remove('habits', row.id)
+    await syncOnce(a)
+    await useDevice('B')
+    await syncOnce(b)
+    expect((await tableOf('habits').get(row.id))?.deletedAt).not.toBeNull()
+  })
+
+  it('keeps an edit made while the push was in flight', async () => {
+    const adapter = await signedIn()
+    const row = await create('habits', habit('Before'))
+    const stamp = row.updatedAt
+    backend.onPush = async () => {
+      backend.onPush = null
+      // Make sure the edit gets a later timestamp than the row being pushed.
+      vi.spyOn(Date, 'now').mockReturnValue(stamp + 10)
+      await update('habits', row.id, { name: 'During' })
+    }
+    await syncOnce(adapter)
+    const local = await tableOf('habits').get(row.id)
+    expect(local).toMatchObject({ name: 'During', dirty: 1 }) // not marked clean
+
+    await syncOnce(adapter)
+    expect(await tableOf('habits').get(row.id)).toMatchObject({ dirty: 0 })
+    expect(backend.rows(ME, 'habits')[0]?.name).toBe('During')
+  })
+
+  it('drops and logs a malformed remote row but keeps the good ones', async () => {
+    const adapter = await signedIn()
+    const base = { userId: ME, createdAt: 1, updatedAt: 5, deletedAt: null }
+    backend.inject(ME, 'expenses', {
+      ...base,
+      id: '0190a1a0-0000-7000-8000-000000000001',
+      date: '2026-01-02',
+      amount: 1.5, // not an integer
+      category: 'Food',
+    })
+    backend.inject(ME, 'expenses', {
+      ...base,
+      id: '0190a1a0-0000-7000-8000-000000000002',
+      date: '2026-01-02',
+      amount: 250,
+      category: 'Food',
+    })
+    const res = await syncOnce(adapter)
+    expect(res.invalid).toBe(1)
+    const rows = await tableOf('expenses').toArray()
+    expect(rows.map((r) => r.amount)).toEqual([250])
+    expect(console.warn).toHaveBeenCalled()
+  })
+
+  it('advances the cursor and picks up later changes from another device', async () => {
+    const a = await signedIn()
+    await create('habits', habit())
+    await syncOnce(a)
+    await syncOnce(a) // the first pass only pushes; the next one pulls our own rows back
+    const first = (await getSettings()).lastPulledAt
+    expect(first).toBeGreaterThan(0)
+
+    const b = await signedIn()
+    await useDevice('B')
+    await syncOnce(b)
+    await create('habits', habit('Later'))
+    await syncOnce(b)
+
+    await useDevice('A')
+    const res = await syncOnce(a)
+    expect(res.pulled).toBeGreaterThanOrEqual(1)
+    expect((await getSettings()).lastPulledAt).toBeGreaterThan(first)
+    expect(await tableOf('habits').count()).toBe(2)
+  })
+
+  it('does not push rows that belong to another account', async () => {
+    const row = await create('habits', habit())
+    await tableOf('habits').update(row.id, { userId: 'someone-else' })
+    const adapter = await signedIn()
+    const res = await syncOnce(adapter)
+    expect(res.pushed).toBe(0)
+    expect(backend.rows(ME, 'habits')).toHaveLength(0)
+    expect((await tableOf('habits').get(row.id))?.dirty).toBe(1)
+  })
+
+  it('restarts the pull cursor when a different account signs in', async () => {
+    const one = await signedIn('one@example.com')
+    await create('habits', habit())
+    await syncOnce(one)
+    await syncOnce(one)
+    expect((await getSettings()).lastPulledAt).toBeGreaterThan(0)
+    const two = await signedIn('two@example.com')
+    await syncOnce(two)
+    // Account two's server is empty, so the cursor restarts from zero instead of carrying over.
+    expect((await getSettings()).lastPulledAt).toBe(0)
+  })
+
+  it('skips rows that can never be valid on the server instead of blocking the queue', async () => {
+    const good = await create('habits', habit('Good'))
+    const bad = await create('habits', habit('Bad'))
+    await tableOf('habits').delete(bad.id)
+    await tableOf('habits').add({ ...bad, id: 'not-a-uuid' })
+    const adapter = await signedIn()
+    const res = await syncOnce(adapter)
+    expect(res.invalid).toBe(1)
+    expect(res.pushed).toBe(1)
+    expect(backend.rows(ME, 'habits').map((r) => r.id)).toEqual([good.id])
+  })
+})
+
+describe('dedupeDailyRows', () => {
+  it('leaves one live row when two devices logged the same day', async () => {
+    const a = await signedIn()
+    await upsertForDate('waterLogs', '2026-03-01', { date: '2026-03-01', glasses: 3 })
+    await syncOnce(a)
+    const b = await signedIn()
+    await useDevice('B')
+    // B never saw A's row: it logged the same day on its own, a moment later.
+    await upsertForDate('waterLogs', '2026-03-01', { date: '2026-03-01', glasses: 5 })
+    await syncOnce(b)
+    await useDevice('A')
+    await syncOnce(a)
+    const live = (await tableOf('waterLogs').toArray()).filter((r) => r.deletedAt === null)
+    expect(live).toHaveLength(1)
+  })
+
+  it('keeps the newest row and returns how many it retired', async () => {
+    const t = tableOf('waterLogs')
+    const base = { userId: null, createdAt: 1, deletedAt: null, dirty: 0 as const, date: 'd' }
+    await t.bulkAdd([
+      { ...base, id: 'a', updatedAt: 1, glasses: 1 },
+      { ...base, id: 'b', updatedAt: 2, glasses: 2 },
+    ])
+    expect(await dedupeDailyRows('waterLogs')).toBe(1)
+    expect((await t.get('b'))?.deletedAt).toBeNull()
+    expect((await t.get('a'))?.deletedAt).not.toBeNull()
+  })
+})

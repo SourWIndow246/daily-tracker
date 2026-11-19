@@ -1,0 +1,143 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../db'
+import { create } from '../repo'
+import { getSyncStatus, setSyncStatus } from '../syncStatus'
+import { createSyncController, type SyncController } from './controller'
+import { createMemoryBackend, type MemoryAdapter, type MemoryBackend } from './memoryAdapter'
+import type { SyncAdapter } from './types'
+
+const FAST = { debounceMs: 15, intervalMs: 10_000, backoffBaseMs: 20, backoffMaxMs: 80 }
+const habit = {
+  name: 'Read',
+  icon: 'BookOpen',
+  color: 'teal' as const,
+  schedule: { kind: 'daily' as const },
+  archived: false,
+  order: 0,
+}
+
+let backend: MemoryBackend
+let adapter: MemoryAdapter
+let controller: SyncController | null = null
+
+beforeEach(async () => {
+  await Promise.all(db.tables.map((t) => t.clear()))
+  setSyncStatus({ status: 'signed-out', lastSyncedAt: null, error: null })
+  backend = createMemoryBackend()
+  adapter = backend.device()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+afterEach(() => {
+  controller?.stop()
+  controller = null
+  vi.restoreAllMocks()
+})
+
+const start = (a: SyncAdapter | null = adapter) =>
+  (controller = createSyncController({ adapter: a, ...FAST }))
+
+describe('createSyncController', () => {
+  it('stays local-only without an adapter and never errors', async () => {
+    const c = start(null)
+    await c.syncNow()
+    expect(getSyncStatus()).toMatchObject({ status: 'signed-out', error: null })
+  })
+
+  it('reports signed-out while nobody is signed in', async () => {
+    const c = start()
+    await c.syncNow()
+    expect(getSyncStatus().status).toBe('signed-out')
+  })
+
+  it('syncs at start when signed in and records the time', async () => {
+    await adapter.signIn('me@example.com')
+    await create('habits', habit)
+    start()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'))
+    expect(getSyncStatus().lastSyncedAt).not.toBeNull()
+    expect(backend.rows('user:me@example.com', 'habits')).toHaveLength(1)
+  })
+
+  it('batches a burst of writes into one push after the debounce', async () => {
+    await adapter.signIn('me@example.com')
+    start()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'))
+    await create('habits', { ...habit, name: 'One' })
+    await create('habits', { ...habit, name: 'Two' })
+    await create('habits', { ...habit, name: 'Three' })
+    await vi.waitFor(() => expect(backend.rows('user:me@example.com', 'habits')).toHaveLength(3))
+    expect(backend.pushCalls).toBe(1)
+  })
+
+  it('never runs two passes at once', async () => {
+    await adapter.signIn('me@example.com')
+    let active = 0
+    let overlapped = false
+    const slow: SyncAdapter = {
+      ...adapter,
+      pull: async (t, since) => {
+        active++
+        if (active > 1) overlapped = true
+        await new Promise((r) => setTimeout(r, 10))
+        const res = await adapter.pull(t, since)
+        active--
+        return res
+      },
+    }
+    const c = start(slow)
+    await Promise.all([c.syncNow(), c.syncNow(), c.syncNow()])
+    expect(overlapped).toBe(false)
+  })
+
+  it('shows an error, backs off, then recovers on its own', async () => {
+    await adapter.signIn('me@example.com')
+    await create('habits', habit)
+    backend.online = false
+    start()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('error'))
+    expect(getSyncStatus().error).toMatch(/network/i)
+    backend.online = true
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'), { timeout: 2000 })
+    expect(getSyncStatus().error).toBeNull()
+  })
+
+  it('reports offline and makes no calls while the browser is offline', async () => {
+    await adapter.signIn('me@example.com')
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const spy = vi.spyOn(adapter, 'getUser')
+    const c = start()
+    await c.syncNow()
+    expect(getSyncStatus().status).toBe('offline')
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('syncs again when the browser comes back online', async () => {
+    await adapter.signIn('me@example.com')
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    start()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('offline'))
+    await create('habits', habit)
+    online.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'))
+    expect(backend.rows('user:me@example.com', 'habits')).toHaveLength(1)
+  })
+
+  it('goes back to signed-out when the user signs out', async () => {
+    await adapter.signIn('me@example.com')
+    start()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'))
+    await adapter.signOut()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('signed-out'))
+  })
+
+  it('stops reacting to writes after stop()', async () => {
+    await adapter.signIn('me@example.com')
+    const c = start()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'))
+    c.stop()
+    await create('habits', habit)
+    await new Promise((r) => setTimeout(r, 80))
+    expect(backend.pushCalls).toBe(0)
+  })
+})

@@ -1,0 +1,31 @@
+import type { RowOf, TableName } from '../types'
+
+export interface SyncUser {
+  id: string
+  email: string | null
+}
+
+/** What `pull` returns: raw (unvalidated) rows plus the server cursor to resume from. */
+export interface PullResult {
+  rows: unknown[]
+  /** Highest server cursor among `rows`; equals `since` when nothing came back. */
+  cursor: number
+}
+
+/**
+ * The transport the engine talks to. Rows travel in the app's own (camelCase) shape without `dirty`;
+ * the adapter alone knows about column names and the network.
+ */
+export interface SyncAdapter {
+  signIn(email: string): Promise<void>
+  signOut(): Promise<void>
+  getUser(): Promise<SyncUser | null>
+  /** Fires on sign-in and sign-out (also when a magic link is opened). Returns an unsubscribe. */
+  onAuthChange(cb: (user: SyncUser | null) => void): () => void
+  /** Upsert rows. Must be idempotent; the server keeps the row with the newer `updatedAt`. */
+  push<T extends TableName>(table: T, rows: RowOf<T>[]): Promise<void>
+  /** Rows changed on the server at or after `since` (inclusive: callers merge idempotently). */
+  pull(table: TableName, since: number): Promise<PullResult>
+  /** Remove every row of the signed-in user from the server. */
+  deleteAll(): Promise<void>
+}

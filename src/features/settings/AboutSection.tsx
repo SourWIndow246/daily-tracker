@@ -1,0 +1,37 @@
+import { Button } from '@/ui/Button'
+import { Card, CardHeader } from '@/ui/Card'
+import { useInstallPrompt } from './useInstallPrompt'
+
+// Kept in step with package.json by hand until the build exposes it (see the report's requests).
+const APP_VERSION = '0.1.0'
+
+/** Install help plus version information. */
+export function AboutSection() {
+  const { canInstall, installed, showIosHint, install } = useInstallPrompt()
+  return (
+    <Card>
+      <CardHeader title="Install and about" />
+      <div className="flex flex-col gap-3">
+        {installed && <p className="text-ink-muted">Daily Tracker is installed on this device.</p>}
+        {canInstall && (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-ink-muted">
+              Add it to your home screen to open it like any other app.
+            </p>
+            <Button onClick={() => void install()}>Install app</Button>
+          </div>
+        )}
+        {showIosHint && (
+          <p className="text-ink-muted">
+            To install on iPhone or iPad, tap Share, then Add to Home Screen.
+          </p>
+        )}
+        <p className="text-sm text-ink-muted">
+          Daily Tracker version <span className="tabular">{APP_VERSION}</span>. Your data is stored
+          on this device and only leaves it if you turn on sync. The project README explains how
+          everything works.
+        </p>
+      </div>
+    </Card>
+  )
+}

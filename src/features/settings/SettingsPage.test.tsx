@@ -1,0 +1,223 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ThemeProvider } from '@/app/ThemeProvider'
+import { db } from '@/core/db'
+import { create } from '@/core/repo'
+import { getSettings, setSettings } from '@/core/settings'
+import { startSync } from '@/core/sync'
+import { createMemoryBackend, type MemoryBackend } from '@/core/sync/memoryAdapter'
+import { setSyncStatus } from '@/core/syncStatus'
+import { ToastProvider } from '@/ui/Toast'
+import { buildExport } from './dataTransfer'
+import { SettingsPage } from './SettingsPage'
+
+let stopSync: (() => void) | null = null
+let backend: MemoryBackend
+
+function renderPage() {
+  return render(
+    <ThemeProvider>
+      <ToastProvider>
+        <SettingsPage />
+      </ToastProvider>
+    </ThemeProvider>,
+  )
+}
+
+beforeEach(async () => {
+  await Promise.all(db.tables.map((t) => t.clear()))
+  setSyncStatus({ status: 'signed-out', lastSyncedAt: null, error: null })
+  delete document.documentElement.dataset.accent
+  delete document.documentElement.dataset.theme
+  backend = createMemoryBackend()
+  stopSync = startSync(null)
+})
+afterEach(() => {
+  stopSync?.()
+  stopSync = null
+  vi.restoreAllMocks()
+})
+
+describe('preferences', () => {
+  it('saves the name when you leave the field and keeps it after a reload', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const input = screen.getByLabelText('Your name')
+    await user.type(input, '  Asha ')
+    await user.tab()
+    await waitFor(async () => expect((await getSettings()).name).toBe('Asha'))
+  })
+
+  it('shows stored settings when the page opens', async () => {
+    await setSettings({ name: 'Ravi', waterGoal: 12 })
+    renderPage()
+    await waitFor(() => expect(screen.getByLabelText('Your name')).toHaveValue('Ravi'))
+    expect(screen.getByText('12 glasses')).toBeInTheDocument()
+  })
+
+  it('changing the accent updates the live accent immediately', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('radio', { name: 'Violet' }))
+    await waitFor(() => expect(document.documentElement.dataset.accent).toBe('violet'))
+    expect(screen.getByRole('radio', { name: 'Violet' })).toBeChecked()
+    expect((await getSettings()).accent).toBe('violet')
+  })
+
+  it('changes theme and week start', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('radio', { name: 'Dark' }))
+    await user.click(screen.getByRole('radio', { name: 'Sunday' }))
+    await waitFor(async () => {
+      const s = await getSettings()
+      expect(s).toMatchObject({ theme: 'dark', weekStartsOn: 0 })
+    })
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('steps the goals within their limits', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'Increase glasses per day' }))
+    await user.click(screen.getByRole('button', { name: 'Increase hours of sleep' }))
+    await waitFor(async () => {
+      expect(await getSettings()).toMatchObject({ waterGoal: 9, sleepGoalHours: 8.5 })
+    })
+  })
+})
+
+describe('account', () => {
+  it('explains local-only mode when sync is not configured', () => {
+    renderPage()
+    expect(screen.getByText(/Sync is not set up/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+  })
+
+  it('rejects a bad email, then signs in and offers sync now and sign out', async () => {
+    stopSync?.()
+    stopSync = startSync(backend.device())
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.type(screen.getByLabelText('Email'), 'not-an-email')
+    await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/valid email/i)
+
+    await user.clear(screen.getByLabelText('Email'))
+    await user.type(screen.getByLabelText('Email'), 'me@example.com')
+    await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
+
+    expect(await screen.findByText('Signed in as me@example.com')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+  })
+})
+
+describe('data', () => {
+  const upload = (text: string, name = 'backup.json') =>
+    userEvent.upload(
+      screen.getByLabelText(/Restore from a backup/),
+      new File([text], name, { type: 'application/json' }),
+    )
+
+  it('restores from a backup after previewing it', async () => {
+    const user = userEvent.setup()
+    await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
+    const backup = JSON.stringify(await buildExport())
+    await Promise.all(db.tables.map((t) => t.clear()))
+
+    renderPage()
+    await upload(backup)
+    const sheet = await screen.findByRole('dialog', { name: 'Import this backup?' })
+    expect(within(sheet).getByText('Tasks')).toBeInTheDocument()
+    expect(await db.tasks.count()).toBe(0) // nothing written yet
+
+    await user.click(within(sheet).getByRole('button', { name: 'Import' }))
+    await waitFor(async () => expect(await db.tasks.count()).toBe(1))
+    expect(await screen.findByText(/Imported 1 entry/)).toBeInTheDocument()
+  })
+
+  it('shows a readable message for a malformed backup and writes nothing', async () => {
+    renderPage()
+    await upload('{"app":"daily-tracker","version":1,"tables":{"expenses":[{"id":"x"}]}}')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Expenses, entry 1/)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await db.expenses.count()).toBe(0)
+  })
+
+  it('only deletes after DELETE is typed', async () => {
+    const user = userEvent.setup()
+    await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'Delete all local data' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Delete all local data?' })
+    const confirm = within(sheet).getByRole('button', { name: 'Delete everything' })
+    expect(confirm).toBeDisabled()
+    expect(within(sheet).queryByRole('checkbox')).not.toBeInTheDocument() // signed out: no cloud option
+
+    await user.type(within(sheet).getByLabelText('Type DELETE to confirm'), 'delete')
+    expect(confirm).toBeDisabled() // case matters
+    await user.clear(within(sheet).getByLabelText('Type DELETE to confirm'))
+    await user.type(within(sheet).getByLabelText('Type DELETE to confirm'), 'DELETE')
+    await user.click(confirm)
+    await waitFor(async () => expect(await db.tasks.count()).toBe(0))
+  })
+
+  it('leaves the cloud copy alone unless its box is ticked', async () => {
+    const device = backend.device()
+    stopSync?.()
+    stopSync = startSync(device)
+    await device.signIn('me@example.com')
+    await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
+    const row = (await db.tasks.toArray())[0]
+    if (!row) throw new Error('seed failed')
+    await device.push('tasks', [{ ...row, userId: 'user:me@example.com' }])
+
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'Delete all local data' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Delete all local data?' })
+    await user.type(within(sheet).getByLabelText('Type DELETE to confirm'), 'DELETE')
+    await user.click(within(sheet).getByRole('button', { name: 'Delete everything' }))
+    await waitFor(async () => expect(await db.tasks.count()).toBe(0))
+    expect(backend.rows('user:me@example.com', 'tasks')).toHaveLength(1)
+
+    // Second time, with the box ticked.
+    await user.click(screen.getByRole('button', { name: 'Delete all local data' }))
+    const again = await screen.findByRole('dialog', { name: 'Delete all local data?' })
+    await user.click(within(again).getByRole('checkbox'))
+    await user.type(within(again).getByLabelText('Type DELETE to confirm'), 'DELETE')
+    await user.click(within(again).getByRole('button', { name: 'Delete everything' }))
+    await waitFor(() => expect(backend.rows('user:me@example.com', 'tasks')).toHaveLength(0))
+  })
+})
+
+describe('install', () => {
+  it('offers an install button once the browser allows it', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument()
+
+    const prompt = vi.fn(() => Promise.resolve())
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt,
+      userChoice: Promise.resolve({ outcome: 'accepted' as const }),
+    })
+    window.dispatchEvent(event)
+    await user.click(await screen.findByRole('button', { name: 'Install app' }))
+    expect(prompt).toHaveBeenCalledOnce()
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('shows the Add to Home Screen hint on iOS', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)',
+    )
+    renderPage()
+    expect(screen.getByText(/Add to Home Screen/)).toBeInTheDocument()
+  })
+})

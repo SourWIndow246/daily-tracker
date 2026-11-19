@@ -1,0 +1,186 @@
+/**
+ * Sync engine: one `syncOnce()` pass reconciles the local Dexie tables with a SyncAdapter.
+ *
+ * Why this module writes to Dexie directly instead of going through `repo.ts`:
+ * `repo` marks every write `dirty = 1` and calls `syncBus.notify()`. Rows that arrive from the
+ * server, or that we have just confirmed as pushed, must NOT be marked dirty, and notifying the bus
+ * from here would schedule another sync that pulls the same rows again, forever. So pulled rows and
+ * "clear dirty" updates go straight to the tables, inside transactions so they cannot interleave
+ * with a user's own write.
+ *
+ * Order per pass: pull + merge (last-write-wins), then push what is still dirty. Merging first means
+ * a local edit that lost to a newer remote one is never pushed over it; the server also refuses an
+ * older `updatedAt`, which covers the race between our pull and our push.
+ */
+import { db, tableOf } from '../db'
+import { rowSchemas } from '../schema'
+import { getSettings, setSettings } from '../settings'
+import { TABLE_NAMES, type DailyTable, type RowOf, type TableName } from '../types'
+import type { SyncAdapter } from './types'
+import { fromWire } from './wire'
+
+const PUSH_CHUNK = 200
+const DAILY_TABLES: readonly DailyTable[] = ['moodLogs', 'sleepLogs', 'waterLogs', 'journal']
+const USER_KEY = 'sync.userId'
+/**
+ * Pull this far behind the cursor. Server cursors are wall-clock stamps taken inside a transaction, so
+ * two transactions can commit out of order; re-reading a short window makes that harmless (merging is
+ * idempotent).
+ */
+const CURSOR_OVERLAP_MS = 10_000
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export interface SyncOutcome {
+  /** False when nobody is signed in: nothing was synced. */
+  signedIn: boolean
+  pushed: number
+  pulled: number
+  /** Rows that failed validation (remote rows dropped, local rows held back from the push). */
+  invalid: number
+}
+
+const isDaily = (t: TableName): t is DailyTable => (DAILY_TABLES as readonly string[]).includes(t)
+
+export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
+  const user = await adapter.getUser()
+  if (!user) return { signedIn: false, pushed: 0, pulled: 0, invalid: 0 }
+
+  await adoptUser(user.id)
+  for (const table of TABLE_NAMES) await claimRows(table, user.id)
+
+  const since = (await getSettings()).lastPulledAt
+  let cursor = since
+  let pulled = 0
+  let invalid = 0
+
+  for (const table of TABLE_NAMES) {
+    const res = await adapter.pull(table, Math.max(0, since - CURSOR_OVERLAP_MS))
+    cursor = Math.max(cursor, res.cursor)
+    const valid: RowOf<TableName>[] = []
+    for (const raw of res.rows) {
+      const row = parseRemote(table, raw)
+      if (row) valid.push(row)
+      else invalid++
+    }
+    pulled += await mergeRemote(table, valid)
+    if (isDaily(table)) await dedupeDailyRows(table)
+  }
+
+  let pushed = 0
+  for (const table of TABLE_NAMES) {
+    const res = await pushDirty(adapter, table, user.id)
+    pushed += res.pushed
+    invalid += res.invalid
+  }
+
+  // Only now, with every table pulled, is it safe to move the cursor.
+  if (cursor !== since) await setSettings({ lastPulledAt: cursor })
+  return { signedIn: true, pushed, pulled, invalid }
+}
+
+/** A different account on this device must not inherit the previous account's pull cursor. */
+async function adoptUser(userId: string): Promise<void> {
+  const stored = await db.meta.get(USER_KEY)
+  if (stored?.value === userId) return
+  await db.meta.put({ key: USER_KEY, value: userId })
+  if (stored !== undefined) await setSettings({ lastPulledAt: 0 })
+}
+
+/** Rows made before sign-in (userId null) now belong to this user and are queued for upload. */
+async function claimRows(table: TableName, userId: string): Promise<void> {
+  await tableOf(table)
+    .filter((r) => r.userId === null)
+    // Dexie's modify() takes a loose key/value spec; the shape is fixed right here.
+    .modify({ userId, dirty: 1 } as never)
+}
+
+function parseRemote(table: TableName, raw: unknown): RowOf<TableName> | null {
+  const wire = fromWire(raw)
+  const parsed = wire ? rowSchemas[table].safeParse({ ...wire, dirty: 0 }) : null
+  if (parsed?.success) return parsed.data as RowOf<TableName>
+  const id = wire?.id
+  console.warn(`[sync] dropped invalid ${table} row`, typeof id === 'string' ? id : '(no id)')
+  return null
+}
+
+/** Last-write-wins on updatedAt; a tie goes to the remote copy. Returns how many rows changed. */
+async function mergeRemote(table: TableName, remote: RowOf<TableName>[]): Promise<number> {
+  if (remote.length === 0) return 0
+  const t = tableOf(table)
+  return db.transaction('rw', t, async () => {
+    const locals = await t.bulkGet(remote.map((r) => r.id))
+    const winners = remote.filter((r, i) => {
+      const local = locals[i]
+      return !local || r.updatedAt >= local.updatedAt
+    })
+    // Sound: winners are RowOf<TableName> values for this very table.
+    await t.bulkPut(winners as never[])
+    return winners.length
+  })
+}
+
+/**
+ * Two devices can each create the single row for a day before they have met. Keep the newest live
+ * row, soft-delete the rest (and queue those deletions). Returns how many rows were retired.
+ */
+export async function dedupeDailyRows(table: DailyTable): Promise<number> {
+  const t = tableOf(table)
+  return db.transaction('rw', t, async () => {
+    const live = await t.filter((r) => r.deletedAt === null).toArray()
+    const byDate = new Map<string, typeof live>()
+    for (const r of live) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r])
+    const now = Date.now()
+    let retired = 0
+    for (const group of byDate.values()) {
+      if (group.length < 2) continue
+      const [, ...losers] = [...group].sort(
+        (a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : -1),
+      )
+      for (const row of losers) {
+        await t.update(row.id, { deletedAt: now, updatedAt: now, dirty: 1 } as never)
+        retired++
+      }
+    }
+    return retired
+  })
+}
+
+async function pushDirty(
+  adapter: SyncAdapter,
+  table: TableName,
+  userId: string,
+): Promise<{ pushed: number; invalid: number }> {
+  const t = tableOf(table)
+  // Only this account's rows; another account's stay queued locally until that account signs in.
+  const dirty = (await t.where('dirty').equals(1).toArray()).filter((r) => r.userId === userId)
+  const sendable: RowOf<TableName>[] = []
+  let invalid = 0
+  for (const row of dirty) {
+    // A non-uuid id would be refused by Postgres on every attempt and block everything behind it.
+    if (UUID.test(row.id) && rowSchemas[table].safeParse(row).success) sendable.push(row)
+    else {
+      invalid++
+      console.warn(`[sync] holding back invalid ${table} row`, row.id)
+    }
+  }
+
+  for (let i = 0; i < sendable.length; i += PUSH_CHUNK) {
+    const chunk = sendable.slice(i, i + PUSH_CHUNK)
+    await adapter.push(table, chunk)
+    await markClean(table, chunk)
+  }
+  return { pushed: sendable.length, invalid }
+}
+
+/** Clear `dirty` only on rows untouched since we read them: an edit made mid-push stays queued. */
+async function markClean(table: TableName, sent: RowOf<TableName>[]): Promise<void> {
+  const t = tableOf(table)
+  await db.transaction('rw', t, async () => {
+    for (const row of sent) {
+      const now = await t.get(row.id)
+      if (now && now.dirty === 1 && now.updatedAt === row.updatedAt) {
+        await t.update(row.id, { dirty: 0 } as never)
+      }
+    }
+  })
+}
