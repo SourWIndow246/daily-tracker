@@ -1,0 +1,238 @@
+import { useState, type FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import * as RadioGroup from '@radix-ui/react-radio-group'
+import { CATEGORY_COLORS, catBg } from '@/ui/colors'
+import { cn } from '@/ui/cn'
+import { create, remove, update } from '@/core/repo'
+import type { CategoryColor, Habit } from '@/core/types'
+import { Button } from '@/ui/Button'
+import { Field } from '@/ui/Field'
+import { NumberStepper } from '@/ui/NumberStepper'
+import { PageHeader } from '@/ui/PageHeader'
+import { Sheet } from '@/ui/Sheet'
+import { Skeleton } from '@/ui/Skeleton'
+import { TextInput } from '@/ui/TextInput'
+import { useToast } from '@/ui/Toast'
+import { EmptyState } from '@/ui/EmptyState'
+import { LinkButton } from './LinkButton'
+import { useHabits } from './habits.data'
+import { HABIT_ICONS, HABIT_ICON_NAMES } from './icons'
+
+const optionClass = (selected: boolean) =>
+  cn(
+    'flex size-11 items-center justify-center rounded-md border transition-colors',
+    selected
+      ? 'border-accent bg-accent/10 text-ink'
+      : 'border-line bg-surface text-ink-muted hover:bg-surface-2',
+  )
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+interface FormProps {
+  habit?: Habit
+  nextOrder: number
+}
+
+function HabitFormBody({ habit, nextOrder }: FormProps) {
+  const navigate = useNavigate()
+  const { toast } = useToast()
+  const [name, setName] = useState(habit?.name ?? '')
+  const [icon, setIcon] = useState(habit?.icon ?? 'Target')
+  const [color, setColor] = useState<CategoryColor>(habit?.color ?? 'teal')
+  const [kind, setKind] = useState<'daily' | 'weekly'>(habit?.schedule.kind ?? 'daily')
+  const [times, setTimes] = useState(
+    habit?.schedule.kind === 'weekly' ? habit.schedule.timesPerWeek : 3,
+  )
+  const [error, setError] = useState<string>()
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) {
+      setError('Give your habit a name.')
+      return
+    }
+    const schedule =
+      kind === 'daily'
+        ? ({ kind: 'daily' } as const)
+        : ({ kind: 'weekly', timesPerWeek: times } as const)
+    const data = { name: name.trim(), icon, color, schedule }
+    if (habit) await update('habits', habit.id, data)
+    else await create('habits', { ...data, archived: false, order: nextOrder })
+    toast({ message: habit ? 'Habit saved' : 'Habit added', tone: 'success' })
+    void navigate('/habits')
+  }
+
+  async function toggleArchive() {
+    if (!habit) return
+    await update('habits', habit.id, { archived: !habit.archived })
+    toast(habit.archived ? 'Habit restored' : 'Habit archived')
+    void navigate('/habits')
+  }
+
+  async function doDelete() {
+    if (!habit) return
+    await remove('habits', habit.id)
+    setConfirmDelete(false)
+    toast('Habit deleted')
+    void navigate('/habits')
+  }
+
+  return (
+    <>
+      <PageHeader title={habit ? 'Edit habit' : 'New habit'} />
+      <form onSubmit={(e) => void submit(e)} className="flex max-w-xl flex-col gap-5" noValidate>
+        <Field label="Name" error={error}>
+          {(p) => (
+            <TextInput
+              {...p}
+              value={name}
+              maxLength={80}
+              placeholder="e.g. Read for 20 minutes"
+              onChange={(e) => {
+                setName(e.target.value)
+                setError(undefined)
+              }}
+            />
+          )}
+        </Field>
+
+        <div className="flex flex-col gap-1.5">
+          <span id="icon-label" className="text-sm font-medium">
+            Icon
+          </span>
+          <RadioGroup.Root
+            aria-labelledby="icon-label"
+            value={icon}
+            onValueChange={setIcon}
+            className="flex flex-wrap gap-2"
+          >
+            {HABIT_ICON_NAMES.map((n) => {
+              const Icon = HABIT_ICONS[n]
+              return (
+                <RadioGroup.Item
+                  key={n}
+                  value={n}
+                  aria-label={n}
+                  className={optionClass(icon === n)}
+                >
+                  {Icon && <Icon aria-hidden="true" className="size-5" />}
+                </RadioGroup.Item>
+              )
+            })}
+          </RadioGroup.Root>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span id="color-label" className="text-sm font-medium">
+            Colour
+          </span>
+          <RadioGroup.Root
+            aria-labelledby="color-label"
+            value={color}
+            onValueChange={(v) => setColor(v as CategoryColor)}
+            className="flex flex-wrap gap-2"
+          >
+            {CATEGORY_COLORS.map((c) => (
+              <RadioGroup.Item
+                key={c}
+                value={c}
+                aria-label={cap(c)}
+                className={optionClass(color === c)}
+              >
+                <span className={cn('size-6 rounded-full', catBg[c])} />
+                <RadioGroup.Indicator className="sr-only">selected</RadioGroup.Indicator>
+              </RadioGroup.Item>
+            ))}
+          </RadioGroup.Root>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span id="schedule-label" className="text-sm font-medium">
+            How often
+          </span>
+          <RadioGroup.Root
+            aria-labelledby="schedule-label"
+            value={kind}
+            onValueChange={(v) => setKind(v === 'weekly' ? 'weekly' : 'daily')}
+            className="flex flex-wrap gap-2"
+          >
+            {(['daily', 'weekly'] as const).map((k) => (
+              <RadioGroup.Item
+                key={k}
+                value={k}
+                className={cn(optionClass(kind === k), 'w-auto px-4 text-sm')}
+              >
+                {k === 'daily' ? 'Every day' : 'X times a week'}
+              </RadioGroup.Item>
+            ))}
+          </RadioGroup.Root>
+          {kind === 'weekly' && (
+            <NumberStepper
+              label="times per week"
+              value={times}
+              min={1}
+              max={7}
+              format={(n) => `${n} a week`}
+              onChange={setTimes}
+              className="mt-2"
+            />
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit">Save</Button>
+          <LinkButton to="/habits" variant="secondary">
+            Cancel
+          </LinkButton>
+        </div>
+      </form>
+
+      {habit && (
+        <div className="mt-8 flex max-w-xl flex-wrap gap-2 border-t border-line pt-4">
+          <Button variant="secondary" onClick={() => void toggleArchive()}>
+            {habit.archived ? 'Restore habit' : 'Archive habit'}
+          </Button>
+          <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+            Delete habit
+          </Button>
+        </div>
+      )}
+
+      <Sheet
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="Delete this habit?"
+        description="Its history goes with it. Archive it instead to keep the history."
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button variant="danger" onClick={() => void doDelete()}>
+            Yes, delete
+          </Button>
+          <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
+            Keep it
+          </Button>
+        </div>
+      </Sheet>
+    </>
+  )
+}
+
+/** Create (`/habits/new`) or edit (`/habits/:id`) a habit. */
+export function HabitForm() {
+  const { id } = useParams()
+  const habits = useHabits()
+  if (!habits) return <Skeleton className="h-64 w-full" />
+  const nextOrder = habits.reduce((m, h) => Math.max(m, h.order + 1), 0)
+  if (!id) return <HabitFormBody nextOrder={nextOrder} />
+  const habit = habits.find((h) => h.id === id)
+  if (!habit) {
+    return (
+      <EmptyState
+        title="Couldn't find that habit"
+        action={<LinkButton to="/habits">Back to habits</LinkButton>}
+      />
+    )
+  }
+  return <HabitFormBody key={habit.id} habit={habit} nextOrder={nextOrder} />
+}

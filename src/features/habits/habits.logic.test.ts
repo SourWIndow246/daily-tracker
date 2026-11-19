@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest'
+import type { Habit, HabitLog } from '@/core/types'
+import { toKey } from '@/core/dates'
+import {
+  bestStreak,
+  completionRate,
+  currentStreak,
+  isDueOn,
+  streakUnit,
+} from './habits.logic'
+
+const CREATED = new Date(2026, 0, 1).getTime()
+
+function habit(over: Partial<Habit> = {}): Habit {
+  return {
+    id: 'h1',
+    userId: null,
+    createdAt: CREATED,
+    updatedAt: CREATED,
+    deletedAt: null,
+    dirty: 0,
+    name: 'Read',
+    icon: 'BookOpen',
+    color: 'teal',
+    schedule: { kind: 'daily' },
+    archived: false,
+    order: 0,
+    ...over,
+  }
+}
+
+let n = 0
+function log(date: string, over: Partial<HabitLog> = {}): HabitLog {
+  n += 1
+  return {
+    id: `l${n}`,
+    userId: null,
+    createdAt: CREATED,
+    updatedAt: CREATED,
+    deletedAt: null,
+    dirty: 0,
+    habitId: 'h1',
+    date,
+    done: true,
+    ...over,
+  }
+}
+const logs = (...dates: string[]) => dates.map((d) => log(d))
+
+// 2026-03-04 is a Wednesday.
+const WED = '2026-03-04'
+const weekly = (timesPerWeek: number) => habit({ schedule: { kind: 'weekly', timesPerWeek } })
+
+describe('currentStreak (daily)', () => {
+  it('is 0 with no logs', () => {
+    expect(currentStreak(habit(), [], WED, 1)).toBe(0)
+  })
+  it('counts consecutive days ending today', () => {
+    expect(currentStreak(habit(), logs('2026-03-02', '2026-03-03', WED), WED, 1)).toBe(3)
+  })
+  it('does not break when today is not yet done', () => {
+    expect(currentStreak(habit(), logs('2026-03-02', '2026-03-03'), WED, 1)).toBe(2)
+  })
+  it('is 0 when the last done day was two days ago', () => {
+    expect(currentStreak(habit(), logs('2026-03-02'), WED, 1)).toBe(0)
+  })
+  it('stops at a gap', () => {
+    expect(currentStreak(habit(), logs('2026-03-01', '2026-03-03', WED), WED, 1)).toBe(2)
+  })
+  it('ignores not-done, soft-deleted and other-habit logs', () => {
+    const l = [
+      log('2026-03-03', { done: false }),
+      log(WED, { deletedAt: 5 }),
+      log(WED, { habitId: 'other' }),
+    ]
+    expect(currentStreak(habit(), l, WED, 1)).toBe(0)
+  })
+  it('counts duplicate logs for one day once', () => {
+    expect(currentStreak(habit(), logs(WED, WED), WED, 1)).toBe(1)
+  })
+})
+
+describe('currentStreak (weekly)', () => {
+  // Weeks (Mon start): Feb 23, Mar 2 (current). 2x per week.
+  it('counts consecutive weeks that meet the target', () => {
+    const l = logs('2026-02-23', '2026-02-25', '2026-03-02', '2026-03-03')
+    expect(currentStreak(weekly(2), l, WED, 1)).toBe(2)
+  })
+  it('keeps the streak alive while the current week is still short', () => {
+    const l = logs('2026-02-23', '2026-02-25', '2026-03-02')
+    expect(currentStreak(weekly(2), l, WED, 1)).toBe(1)
+  })
+  it('breaks when the previous week missed the target', () => {
+    const l = logs('2026-02-23', '2026-03-02', '2026-03-03')
+    expect(currentStreak(weekly(2), l, WED, 1)).toBe(1)
+  })
+  it('respects weekStartsOn (Sunday start puts Sun Mar 1 in the current week)', () => {
+    const l = logs('2026-03-01', '2026-03-03')
+    expect(currentStreak(weekly(2), l, WED, 0)).toBe(1)
+    expect(currentStreak(weekly(2), l, WED, 1)).toBe(0)
+  })
+})
+
+describe('bestStreak', () => {
+  it('is 0 with no logs', () => {
+    expect(bestStreak(habit(), [], 1)).toBe(0)
+  })
+  it('finds the longest daily run, not the latest', () => {
+    const l = logs('2026-01-01', '2026-01-02', '2026-01-03', '2026-01-05', '2026-01-06')
+    expect(bestStreak(habit(), l, 1)).toBe(3)
+  })
+  it('finds the longest weekly run', () => {
+    const l = logs(
+      '2026-01-05', '2026-01-06',
+      '2026-01-12', '2026-01-13',
+      '2026-01-19',
+      '2026-01-26', '2026-01-27',
+    )
+    expect(bestStreak(weekly(2), l, 1)).toBe(2)
+  })
+})
+
+describe('completionRate', () => {
+  it('is done days over days in range (daily)', () => {
+    const l = logs('2026-03-01', '2026-03-03')
+    expect(completionRate(habit(), l, '2026-03-01', '2026-03-04')).toBe(0.5)
+  })
+  it('ignores days before the habit existed', () => {
+    const h = habit({ createdAt: new Date(2026, 2, 3).getTime() })
+    const l = logs('2026-03-03', '2026-03-04')
+    expect(completionRate(h, l, '2026-03-01', '2026-03-04')).toBe(1)
+  })
+  it('is 0 when the range ends before creation or is empty', () => {
+    expect(completionRate(habit(), [], '2025-01-01', '2025-01-10')).toBe(0)
+    expect(completionRate(habit(), [], '2026-03-05', '2026-03-01')).toBe(0)
+  })
+  it('weekly: counts done days against the weekly target, capped per week', () => {
+    // Range = exactly one Mon-Sun week, target 4, 2 done -> 0.5; extra done are capped.
+    const l = logs('2026-03-02', '2026-03-03')
+    expect(completionRate(weekly(4), l, '2026-03-02', '2026-03-08')).toBe(0.5)
+    const many = logs('2026-03-02', '2026-03-03', '2026-03-04')
+    expect(completionRate(weekly(2), many, '2026-03-02', '2026-03-08')).toBe(1)
+  })
+})
+
+describe('isDueOn', () => {
+  it('daily habits are due every day', () => {
+    expect(isDueOn(habit(), WED, [])).toBe(true)
+  })
+  it('archived habits are never due', () => {
+    expect(isDueOn(habit({ archived: true }), WED, [])).toBe(false)
+  })
+  it('weekly habits are due until the target is met', () => {
+    expect(isDueOn(weekly(2), WED, logs('2026-03-02'))).toBe(true)
+    expect(isDueOn(weekly(2), WED, logs('2026-03-02', '2026-03-03'))).toBe(false)
+  })
+  it('weekly habits stay visible on a day that is done', () => {
+    expect(isDueOn(weekly(1), WED, logs(WED))).toBe(true)
+  })
+  it('is not due before the habit existed, unless that day has a done log', () => {
+    const h = habit({ createdAt: new Date(2026, 2, 4).getTime() })
+    expect(isDueOn(h, '2026-03-03', [])).toBe(false)
+    expect(isDueOn(h, '2026-03-03', logs('2026-03-03'))).toBe(true)
+  })
+})
+
+describe('streakUnit', () => {
+  it('is days for daily and weeks for weekly', () => {
+    expect(streakUnit(habit())).toBe('day')
+    expect(streakUnit(weekly(3))).toBe('week')
+  })
+})
+
+describe('toKey sanity', () => {
+  it('createdAt maps to local date', () => {
+    expect(toKey(new Date(CREATED))).toBe('2026-01-01')
+  })
+})
