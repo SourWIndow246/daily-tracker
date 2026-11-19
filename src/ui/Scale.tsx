@@ -22,7 +22,10 @@ export interface ScaleProps {
 
 const ALL: readonly ScaleValue[] = [1, 2, 3, 4, 5]
 
-/** 1-5 picker as an accessible radiogroup (arrow keys move, Tab leaves). The fill slides. */
+/**
+ * 1-5 picker as an accessible radiogroup (arrow keys move, Tab leaves). With no value nothing is
+ * filled, so an empty day reads as unlogged; the fill slides between options once chosen.
+ */
 export function Scale({
   value,
   onChange,
@@ -49,8 +52,9 @@ export function Scale({
             key={n}
             value={String(n)}
             aria-label={name ? `${n}, ${name}` : String(n)}
+            data-selected={selected}
             className={cn(
-              'tabular relative isolate flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-md border text-base font-medium',
+              'press tabular relative isolate flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-md border text-base font-medium',
               'transition-[color,background-color,border-color,box-shadow,translate] duration-150',
               selected
                 ? 'border-accent text-accent-ink'

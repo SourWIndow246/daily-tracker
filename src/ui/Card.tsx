@@ -1,22 +1,114 @@
-import type { ComponentProps, ReactNode } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { ChevronDown } from 'lucide-react'
+import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { cn } from './cn'
+import { IconButton } from './IconButton'
+import { CAN_ANIMATE, EASE_OUT, spring } from './motionTokens'
 
 export interface CardProps extends ComponentProps<'section'> {
   /** Adds a touch press-in; use when the whole card is a tap target. */
   interactive?: boolean
+  /** Lets the card fold down to its `summary` (e.g. a done Today card). */
+  collapsible?: boolean
+  /** Initial state when uncontrolled. Default true. */
+  defaultOpen?: boolean
+  /** Controlled open state. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** Shown instead of the children while collapsed, e.g. a <SummaryRow>. */
+  summary?: ReactNode
+  /** Accessible names for the toggle. */
+  expandLabel?: string
+  collapseLabel?: string
 }
 
 /** Layered paper: hairline border, soft elevation, a gentle lift on hover. */
-export function Card({ className, interactive, ...rest }: CardProps) {
+export function Card({
+  className,
+  interactive,
+  collapsible,
+  defaultOpen = true,
+  open,
+  onOpenChange,
+  summary,
+  expandLabel = 'Expand',
+  collapseLabel = 'Collapse',
+  children,
+  ...rest
+}: CardProps) {
+  const [inner, setInner] = useState(defaultOpen)
+  const reduce = useReducedMotion()
+  const bodyId = useId()
+  const classes = cn(
+    'card shadow-1 rounded-lg border border-line bg-surface p-4',
+    interactive && 'card-press',
+    className,
+  )
+  if (!collapsible) {
+    return (
+      <section className={classes} {...rest}>
+        {children}
+      </section>
+    )
+  }
+  const isOpen = open ?? inner
+  const toggle = () => {
+    setInner(!isOpen)
+    onOpenChange?.(!isOpen)
+  }
+  const t = reduce ? { duration: 0 } : spring.gentle
+  const panel = isOpen ? (
+    <motion.div
+      key="open"
+      id={bodyId}
+      initial={CAN_ANIMATE ? { height: 0, opacity: 0 } : false}
+      animate={{ height: 'auto', opacity: 1 }}
+      exit={{ height: 0, opacity: 0, transition: { duration: 0.18, ease: EASE_OUT } }}
+      transition={t}
+      className="overflow-hidden"
+    >
+      {children}
+      <div className="mt-2 flex justify-end">
+        <IconButton
+          icon={ChevronDown}
+          label={collapseLabel}
+          aria-expanded
+          aria-controls={bodyId}
+          onClick={toggle}
+          className="rotate-180"
+        />
+      </div>
+    </motion.div>
+  ) : (
+    <motion.div
+      key="closed"
+      id={bodyId}
+      initial={CAN_ANIMATE ? { opacity: 0, y: reduce ? 0 : 6 } : false}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, transition: { duration: 0.12 } }}
+      transition={t}
+      className="flex items-center gap-2"
+    >
+      <div className="min-w-0 flex-1">{summary}</div>
+      <IconButton
+        icon={ChevronDown}
+        label={expandLabel}
+        aria-expanded={false}
+        aria-controls={bodyId}
+        onClick={toggle}
+      />
+    </motion.div>
+  )
   return (
-    <section
-      className={cn(
-        'card shadow-1 rounded-lg border border-line bg-surface p-4',
-        interactive && 'card-press',
-        className,
+    <section className={classes} {...rest}>
+      {CAN_ANIMATE ? (
+        <AnimatePresence initial={false} mode="wait">
+          {panel}
+        </AnimatePresence>
+      ) : (
+        panel
       )}
-      {...rest}
-    />
+    </section>
   )
 }
 

@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { animate, motion, useDragControls, useMotionValue } from 'motion/react'
 import { X } from 'lucide-react'
 import { IconButton } from './IconButton'
+import { EASE_IN } from './motionTokens'
 
 export interface SheetProps {
   open: boolean
@@ -10,6 +11,11 @@ export interface SheetProps {
   title: string
   description?: string
   children: ReactNode
+  /**
+   * Viewport point (e.g. the tapped button's centre) the dialog grows from on desktop,
+   * for a shared-element feel. Ignored on phones, where the sheet rises from the bottom.
+   */
+  origin?: { x: number; y: number }
 }
 
 const DISMISS_OFFSET = 110
@@ -17,9 +23,9 @@ const DISMISS_VELOCITY = 600
 
 /**
  * Bottom sheet below md (drag the handle or header down to dismiss), centred dialog from md up.
- * Focus is trapped and Escape closes. Enter and exit are CSS keyframes (see globals.css).
+ * Focus is trapped and Escape closes. Enter and exit are CSS keyframes (see globals.css); pass `origin` to grow the desktop dialog from a tapped control.
  */
-export function Sheet({ open, onOpenChange, title, description, children }: SheetProps) {
+export function Sheet({ open, onOpenChange, title, description, children, origin }: SheetProps) {
   const y = useMotionValue(0)
   const controls = useDragControls()
   const [dragged, setDragged] = useState(false)
@@ -41,7 +47,12 @@ export function Sheet({ open, onOpenChange, title, description, children }: Shee
         <Dialog.Content asChild {...(description ? {} : { 'aria-describedby': undefined })}>
           <motion.div
             data-dragged={dragged}
-            style={{ y }}
+            style={{
+              y,
+              ...(origin
+                ? ({ '--sheet-origin': `${origin.x}px ${origin.y}px` } as CSSProperties)
+                : null),
+            }}
             drag="y"
             dragControls={controls}
             dragListener={false}
@@ -50,7 +61,7 @@ export function Sheet({ open, onOpenChange, title, description, children }: Shee
             onDragEnd={(_, info) => {
               if (info.offset.y > DISMISS_OFFSET || info.velocity.y > DISMISS_VELOCITY) {
                 setDragged(true)
-                void animate(y, window.innerHeight, { duration: 0.18, ease: 'easeIn' }).then(() =>
+                void animate(y, window.innerHeight, { duration: 0.2, ease: EASE_IN }).then(() =>
                   onOpenChange(false),
                 )
               }

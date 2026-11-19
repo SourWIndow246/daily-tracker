@@ -34,6 +34,20 @@
   html {
     background: var(--bg);
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+    scroll-padding-top: 1rem;
+  }
+  button,
+  [role='button'],
+  [role='tab'],
+  [role='radio'],
+  [role='switch'],
+  a,
+  summary,
+  label {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
   body {
     margin: 0;
@@ -77,6 +91,15 @@
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+    transition: outline-offset 120ms var(--ease-out);
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline-offset: 0;
   }
   ::selection {
     background: color-mix(in srgb, var(--accent) 30%, transparent);
@@ -119,6 +142,45 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Press feedback for anything tappable that is not a Button (rows, tiles, tabs, chips). */
+.press {
+  transition: scale 100ms var(--ease-out);
+}
+.press:active:not(:disabled) {
+  scale: var(--press-scale, 0.97);
+}
+
+/* Tab panels fade up when they mount (Radix unmounts the inactive panel). */
+.tab-panel[data-state='active'] {
+  animation: panel-in 200ms var(--ease-out);
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/*
+ * Smooth theme switch: add class "theme-fade" to <html> just before changing data-theme and
+ * remove it ~300ms later, so colours cross-fade instead of flashing.
+ */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 250ms var(--ease-out),
+    border-color 250ms var(--ease-out),
+    color 250ms var(--ease-out),
+    fill 250ms var(--ease-out),
+    stroke 250ms var(--ease-out) !important;
+}
+
 /* Sheet animation: slide up on small screens, fade on desktop */
 @keyframes sheet-in {
   from {
@@ -134,6 +196,26 @@
   }
   to {
     transform: translateY(100%);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes dialog-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.97;
   }
 }
 @keyframes fade-in {
@@ -171,17 +253,20 @@
   animation: fade-out 140ms ease-in;
 }
 .sheet-content[data-state='open'] {
-  animation: sheet-in 240ms var(--ease-out);
+  animation: sheet-in 320ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 .sheet-content[data-state='closed'] {
-  animation: sheet-out 160ms ease-in;
+  animation: sheet-out 200ms cubic-bezier(0.4, 0, 1, 1);
 }
 @media (min-width: 768px) {
+  .sheet-content {
+    transform-origin: var(--sheet-origin, 50% 50%);
+  }
   .sheet-content[data-state='open'] {
-    animation: fade-in 180ms var(--ease-out);
+    animation: dialog-in 220ms var(--ease-out);
   }
   .sheet-content[data-state='closed'] {
-    animation: fade-out 140ms ease-in;
+    animation: dialog-out 140ms cubic-bezier(0.4, 0, 1, 1);
   }
 }
 .pop {
@@ -324,6 +409,12 @@
   .card:hover,
   .card-press:active {
     transform: none;
+  }
+  .press:active:not(:disabled) {
+    scale: 1;
+  }
+  .tab-panel[data-state='active'] {
+    animation-name: fade-in;
   }
   *,
   *::before,

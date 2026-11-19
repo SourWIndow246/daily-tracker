@@ -54,7 +54,7 @@ export function TabsTrigger({
     <RadixTabs.Trigger
       value={value}
       className={cn(
-        'relative isolate min-h-11 flex-1 rounded-sm px-3 text-sm font-medium text-ink-muted transition-colors duration-150',
+        'press relative isolate min-h-11 flex-1 rounded-sm px-3 text-sm font-medium text-ink-muted transition-colors duration-150',
         'data-[state=active]:text-ink',
         className,
       )}
@@ -74,5 +74,5 @@ export function TabsTrigger({
 }
 
 export function TabsContent({ className, ...rest }: ComponentProps<typeof RadixTabs.Content>) {
-  return <RadixTabs.Content className={cn('mt-4', className)} {...rest} />
+  return <RadixTabs.Content className={cn('tab-panel mt-4', className)} {...rest} />
 }

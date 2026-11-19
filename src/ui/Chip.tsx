@@ -54,9 +54,9 @@ export function Chip({
       type={type}
       aria-pressed={selected}
       className={cn(
-        'relative isolate inline-flex items-center border',
+        'press relative isolate inline-flex items-center border',
         size === 'sm'
-          ? 'min-h-9 gap-1.5 rounded-md px-2.5 text-[13px]'
+          ? "min-h-9 gap-1.5 rounded-md px-2.5 text-[13px] after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
           : 'min-h-11 gap-2 rounded-lg px-3 text-sm',
         'transition-[color,background-color,border-color,box-shadow,translate] duration-150',
         selected

@@ -22,6 +22,8 @@ export interface ToastOptions {
 
 interface ToastItem extends ToastOptions {
   id: number
+  /** Resolved auto-dismiss time in ms (0 = stays). */
+  ms: number
 }
 
 interface ToastApi {
@@ -58,8 +60,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (options: ToastOptions | string) => {
       const opts = typeof options === 'string' ? { message: options } : options
       const id = nextId.current++
-      setItems((prev) => [...prev.slice(-2), { ...opts, id }])
       const duration = opts.duration ?? (opts.action ? 8000 : 4000)
+      setItems((prev) => [...prev.slice(-2), { ...opts, id, ms: duration }])
       if (duration > 0)
         timers.current.set(
           id,
@@ -106,7 +108,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               transition={spring.snappy}
               role={item.tone === 'error' ? 'alert' : undefined}
               className={cn(
-                'shadow-3 pointer-events-auto flex min-h-11 w-full max-w-md items-center gap-3 rounded-md border px-4 py-2 text-sm',
+                'shadow-3 pointer-events-auto relative flex min-h-11 w-full overflow-hidden max-w-md items-center gap-3 rounded-md border px-4 py-2 text-sm',
                 'bg-ink text-bg border-ink',
                 item.tone === 'error' && 'border-danger',
               )}
@@ -115,7 +117,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               {item.action && (
                 <button
                   type="button"
-                  className="min-h-11 shrink-0 rounded-sm px-2 font-medium underline underline-offset-2"
+                  className="press min-h-11 shrink-0 rounded-md bg-bg/15 px-3 font-semibold text-bg hover:bg-bg/25"
                   onClick={() => {
                     item.action?.onClick()
                     dismiss(item.id)
@@ -123,6 +125,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 >
                   {item.action.label}
                 </button>
+              )}
+              {CAN_ANIMATE && item.ms > 0 && (
+                <motion.span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-bg/40"
+                  initial={{ scaleX: 1 }}
+                  animate={{ scaleX: 0 }}
+                  transition={{ duration: item.ms / 1000, ease: 'linear' }}
+                />
               )}
             </motion.div>
           )),
