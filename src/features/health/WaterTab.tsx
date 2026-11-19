@@ -77,9 +77,8 @@ export function WaterTab({ days }: { days: number }) {
           `${r.glasses} ${r.glasses === 1 ? 'glass' : 'glasses'}${r.glasses >= waterGoal ? ', goal met' : ''}`
         }
         onEdit={setEditing}
-        onDelete={del}
       />
-      {editing && <WaterEdit row={editing} onClose={() => setEditing(null)} />}
+      {editing && <WaterEdit row={editing} onClose={() => setEditing(null)} onDelete={del} />}
     </div>
   )
 }

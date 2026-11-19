@@ -9,10 +9,12 @@ import { plural } from '@/ui/plural'
 import { Skeleton } from '@/ui/Skeleton'
 import { Stat } from '@/ui/Stat'
 import { ChartFigure, TrendChartLazy } from './ChartFigure'
-import { MOOD_LABELS } from './constants'
+import { MIN_TREND_DAYS, MOOD_LABELS } from './constants'
 import { MoodEdit } from './EditSheets'
 import { averageMood, describeImpact, tagMoodImpact } from './health.logic'
 import { HistoryList } from './HistoryList'
+import { StatNumber } from './StatNumber'
+import { UnlockProgress } from './UnlockProgress'
 import { useDeleteWithUndo } from './useDeleteWithUndo'
 import { byDateAsc, dayLabel, useLastDays } from './range'
 
@@ -54,23 +56,31 @@ export function MoodTab({ days }: { days: number }) {
       <Card>
         <CardHeader title="Mood over time" level={3} />
         <div className="mb-3 flex gap-6">
-          <Stat label="Average" value={avg === null ? '-' : avg.toFixed(1)} hint="out of 5" />
+          <Stat
+            label="Average"
+            value={avg === null ? '-' : <StatNumber value={avg} decimals={1} />}
+            hint="out of 5"
+          />
           <Stat label="Days logged" value={rows.length} />
         </div>
-        <ChartFigure
-          summary={`Average mood ${avg?.toFixed(1)} out of 5 across ${plural(rows.length, 'logged day')}.`}
-          tableLabel="Mood by day"
-          columns={['Day', 'Mood (1 to 5)']}
-          rows={sorted.map((r) => [dayLabel(r.date), `${r.mood}, ${MOOD_LABELS[r.mood - 1]}`])}
-        >
-          <TrendChartLazy
-            kind="line"
-            color="teal"
-            name="Mood"
-            domain={[1, 5]}
-            data={sorted.map((r) => ({ x: dayLabel(r.date), y: r.mood }))}
-          />
-        </ChartFigure>
+        {rows.length < MIN_TREND_DAYS ? (
+          <UnlockProgress count={rows.length} what="your mood trend" />
+        ) : (
+          <ChartFigure
+            summary={`Average mood ${avg?.toFixed(1)} out of 5 across ${plural(rows.length, 'logged day')}.`}
+            tableLabel="Mood by day"
+            columns={['Day', 'Mood (1 to 5)']}
+            rows={sorted.map((r) => [dayLabel(r.date), `${r.mood}, ${MOOD_LABELS[r.mood - 1]}`])}
+          >
+            <TrendChartLazy
+              kind="line"
+              color="teal"
+              name="Mood"
+              domain={[1, 5]}
+              data={sorted.map((r) => ({ x: dayLabel(r.date), y: r.mood }))}
+            />
+          </ChartFigure>
+        )}
       </Card>
       <Card>
         <CardHeader title="What shifts your mood" level={3} />
@@ -92,9 +102,8 @@ export function MoodTab({ days }: { days: number }) {
           `${MOOD_LABELS[r.mood - 1]}, energy ${r.energy} of 5${r.tags.length ? `, ${r.tags.join(', ')}` : ''}`
         }
         onEdit={setEditing}
-        onDelete={del}
       />
-      {editing && <MoodEdit row={editing} onClose={() => setEditing(null)} />}
+      {editing && <MoodEdit row={editing} onClose={() => setEditing(null)} onDelete={del} />}
     </div>
   )
 }

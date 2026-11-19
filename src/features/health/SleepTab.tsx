@@ -13,6 +13,7 @@ import { SLEEP_QUALITY_LABELS } from './constants'
 import { SleepEdit } from './EditSheets'
 import { avgSleep, sleepDebt } from './health.logic'
 import { HistoryList } from './HistoryList'
+import { StatNumber } from './StatNumber'
 import { useDeleteWithUndo } from './useDeleteWithUndo'
 import { byDateAsc, dayLabel, useLastDays } from './range'
 
@@ -57,8 +58,16 @@ export function SleepTab({ days }: { days: number }) {
       <Card>
         <CardHeader title="Hours slept" level={3} />
         <div className="mb-3 flex gap-6">
-          <Stat label="Average" value={h(avg)} hint={`goal ${h(sleepGoalHours)}`} />
-          <Stat label="Sleep debt" value={h(debt)} hint="short of goal" />
+          <Stat
+            label="Average"
+            value={<StatNumber value={avg} decimals={1} suffix=" h" />}
+            hint={`goal ${h(sleepGoalHours)}`}
+          />
+          <Stat
+            label="Sleep debt"
+            value={<StatNumber value={debt} decimals={1} suffix=" h" />}
+            hint="short of goal"
+          />
         </div>
         <ChartFigure
           summary={`You averaged ${h(avg)} a night against a ${h(sleepGoalHours)} goal, ${h(debt)} short in total.`}
@@ -82,9 +91,8 @@ export function SleepTab({ days }: { days: number }) {
           `${h(r.hours)}, ${r.bedTime} to ${r.wakeTime}, ${SLEEP_QUALITY_LABELS[r.quality - 1]?.toLowerCase()}`
         }
         onEdit={setEditing}
-        onDelete={del}
       />
-      {editing && <SleepEdit row={editing} onClose={() => setEditing(null)} />}
+      {editing && <SleepEdit row={editing} onClose={() => setEditing(null)} onDelete={del} />}
     </div>
   )
 }

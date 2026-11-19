@@ -1,3 +1,4 @@
+import { success } from '@/core/haptics'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type SaveStatus = 'idle' | 'saved' | 'error'
@@ -24,6 +25,7 @@ export function useAutosave<T>(save: (value: T) => Promise<unknown>, delay = 400
     if (!p) return
     try {
       await saveRef.current(p.value)
+      success()
       if (mounted.current) setStatus('saved')
     } catch {
       if (mounted.current) setStatus('error')

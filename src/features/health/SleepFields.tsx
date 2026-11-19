@@ -1,4 +1,5 @@
 import { hoursBetween } from '@/core/dates'
+import { select } from '@/core/haptics'
 import { Field } from '@/ui/Field'
 import { Scale, type ScaleValue } from '@/ui/Scale'
 import { TextInput } from '@/ui/TextInput'
@@ -8,7 +9,7 @@ import { goalSummary } from './health.logic'
 export interface SleepDraft {
   bedTime: string
   wakeTime: string
-  quality: number
+  quality: number | null
 }
 
 const fmtHours = (h: number) => `${Number(h.toFixed(2))} h`
@@ -17,9 +18,11 @@ interface Props {
   value: SleepDraft
   onChange: (next: SleepDraft) => void
   goalHours: number
+  /** Only true for saved data. Suggested times never get a goal verdict. */
+  confirmed?: boolean
 }
 
-export function SleepFields({ value, onChange, goalHours }: Props) {
+export function SleepFields({ value, onChange, goalHours, confirmed = true }: Props) {
   const valid = /^\d{2}:\d{2}$/.test(value.bedTime) && /^\d{2}:\d{2}$/.test(value.wakeTime)
   const hours = valid ? hoursBetween(value.bedTime, value.wakeTime) : null
   return (
@@ -52,7 +55,9 @@ export function SleepFields({ value, onChange, goalHours }: Props) {
         ) : (
           <>
             <span className="tabular font-display text-2xl font-semibold">{fmtHours(hours)}</span>
-            <span className="ml-2 text-ink-muted">{goalSummary(hours, goalHours)}</span>
+            <span className="ml-2 text-ink-muted">
+              {confirmed ? goalSummary(hours, goalHours) : 'Adjust the times if they are off.'}
+            </span>
           </>
         )}
       </p>
@@ -62,7 +67,10 @@ export function SleepFields({ value, onChange, goalHours }: Props) {
           label="Sleep quality"
           value={value.quality}
           labels={SLEEP_QUALITY_LABELS}
-          onChange={(q: ScaleValue) => onChange({ ...value, quality: q })}
+          onChange={(q: ScaleValue) => {
+            select()
+            onChange({ ...value, quality: q })
+          }}
         />
       </div>
     </div>

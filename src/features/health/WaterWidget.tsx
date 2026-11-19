@@ -1,28 +1,41 @@
 import { useState } from 'react'
-import { Minus, Plus } from 'lucide-react'
-import { upsertForDate, useForDate } from '@/core/repo'
+import { Droplets, Minus, Plus } from 'lucide-react'
+import { tap } from '@/core/haptics'
+import { useForDate } from '@/core/repo'
 import { useSettings } from '@/core/settings'
 import type { DateKey } from '@/core/types'
 import { Card } from '@/ui/Card'
-import { ProgressRing } from '@/ui/ProgressRing'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { Skeleton } from '@/ui/Skeleton'
 import { TickNumber } from '@/ui/TickNumber'
+import { setGlasses } from './water.actions'
 
 const btn =
-  'shadow-1 inline-flex size-14 items-center justify-center rounded-full border border-line bg-surface-2 text-ink transition-[background-color,box-shadow,scale] duration-150 hover:bg-line hover:shadow-2 active:scale-95 active:shadow-inset disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none'
+  'shadow-1 inline-flex size-11 items-center justify-center rounded-full border border-line bg-surface-2 text-ink transition-[background-color,box-shadow,scale] duration-150 hover:bg-line hover:shadow-2 active:scale-95 active:shadow-inset disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none'
 
 function WaterCard({ date, initial }: { date: DateKey; initial: number }) {
   const { waterGoal } = useSettings()
-  const [glasses, setGlasses] = useState(initial)
+  const [glasses, setLocal] = useState(initial)
   const set = (next: number) => {
     const n = Math.max(0, next)
-    setGlasses(n)
-    void upsertForDate('waterLogs', date, { date, glasses: n })
+    tap()
+    setLocal(n)
+    void setGlasses(date, n)
   }
   return (
     <Card>
-      <h2 className="mb-3 text-lg leading-snug">Water</h2>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <Droplets aria-hidden="true" className="size-5 shrink-0 text-accent" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm text-ink-muted">Water</h2>
+          <p className="tabular text-sm font-medium text-ink" aria-live="polite">
+            <TickNumber value={glasses} className="font-display text-xl font-semibold" /> of{' '}
+            {waterGoal} glasses
+            <span className="ml-2 font-normal text-ink-muted">
+              {glasses >= waterGoal ? 'Goal reached' : `${waterGoal - glasses} to go`}
+            </span>
+          </p>
+        </div>
         <button
           type="button"
           className={btn}
@@ -30,31 +43,30 @@ function WaterCard({ date, initial }: { date: DateKey; initial: number }) {
           disabled={glasses <= 0}
           onClick={() => set(glasses - 1)}
         >
-          <Minus aria-hidden="true" className="size-6" />
+          <Minus aria-hidden="true" className="size-5" />
         </button>
-        <ProgressRing value={glasses} max={waterGoal} label="Water today" size={96}>
-          <span aria-live="polite">
-            <TickNumber value={glasses} />/{waterGoal}
-          </span>
-        </ProgressRing>
         <button
           type="button"
           className={btn}
           aria-label="Add a glass"
           onClick={() => set(glasses + 1)}
         >
-          <Plus aria-hidden="true" className="size-6" />
+          <Plus aria-hidden="true" className="size-5" />
         </button>
       </div>
-      <p className="mt-2 text-center text-sm text-ink-muted">
-        {glasses >= waterGoal ? 'Goal reached' : `${waterGoal - glasses} to go`}
-      </p>
+      <ProgressBar
+        value={glasses}
+        max={waterGoal}
+        label="Water today"
+        color="sky"
+        className="mt-3"
+      />
     </Card>
   )
 }
 
 export function WaterWidget({ date }: { date: DateKey }) {
   const row = useForDate('waterLogs', date)
-  if (row === undefined) return <Skeleton className="h-44 w-full" />
+  if (row === undefined) return <Skeleton className="h-24 w-full" />
   return <WaterCard key={date} date={date} initial={row?.glasses ?? 0} />
 }

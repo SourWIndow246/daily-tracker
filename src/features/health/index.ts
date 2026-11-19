@@ -1,25 +1,21 @@
-import { createElement, lazy, Suspense } from 'react'
-import { Dumbbell, HeartPulse } from 'lucide-react'
+import { createElement } from 'react'
+import { Navigate } from 'react-router'
+import { Droplets, Dumbbell, HeartPulse, Smile } from 'lucide-react'
 import type { FeatureModule } from '@/app/feature'
-import { Skeleton } from '@/ui/Skeleton'
-import { MoodTrendCard, SleepVsMoodCard, WorkoutWeekCard } from './InsightCards'
+import { MoodQuickAdd } from './MoodQuickAdd'
 import { MoodWidget } from './MoodWidget'
 import { SleepWidget } from './SleepWidget'
 import { WaterWidget } from './WaterWidget'
 import { WorkoutQuickAdd } from './WorkoutQuickAdd'
-
-const HealthPage = lazy(() => import('./HealthPage'))
+import { quickAddWater } from './water.actions'
 
 export const module: FeatureModule = {
   id: 'health',
   routes: [
     {
+      // Health charts now live in Trends; old links and bookmarks land on the Mood view.
       path: '/health',
-      element: createElement(
-        Suspense,
-        { fallback: createElement(Skeleton, { className: 'h-64 w-full' }) },
-        createElement(HealthPage),
-      ),
+      element: createElement(Navigate, { to: '/insights?view=mood', replace: true }),
     },
   ],
   nav: { label: 'Health', icon: HeartPulse, path: '/health', order: 7, mobileTab: false },
@@ -29,11 +25,8 @@ export const module: FeatureModule = {
     { id: 'health-water', order: 40, size: 'sm', Component: WaterWidget },
   ],
   quickAdd: [
+    { id: 'health-water', label: 'Water +1', icon: Droplets, run: quickAddWater },
+    { id: 'health-mood', label: 'Log mood', icon: Smile, Component: MoodQuickAdd },
     { id: 'health-workout', label: 'Log workout', icon: Dumbbell, Component: WorkoutQuickAdd },
-  ],
-  insightCards: [
-    { id: 'health-mood-trend', order: 10, Component: MoodTrendCard },
-    { id: 'health-sleep-mood', order: 20, Component: SleepVsMoodCard },
-    { id: 'health-workout-week', order: 40, Component: WorkoutWeekCard },
   ],
 }

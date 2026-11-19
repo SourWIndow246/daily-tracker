@@ -63,9 +63,8 @@ export function WorkoutsTab({ days, onLog }: { days: number; onLog: () => void }
           `${r.type}, ${r.minutes} min, ${INTENSITY_LABELS[r.intensity - 1]?.toLowerCase()}${r.note ? `: ${r.note}` : ''}`
         }
         onEdit={setEditing}
-        onDelete={del}
       />
-      {editing && <WorkoutEdit row={editing} onClose={() => setEditing(null)} />}
+      {editing && <WorkoutEdit row={editing} onClose={() => setEditing(null)} onDelete={del} />}
     </div>
   )
 }

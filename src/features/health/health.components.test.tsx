@@ -5,6 +5,7 @@ import { db } from '@/core/db'
 import { ToastProvider } from '@/ui/Toast'
 import { MoodWidget } from './MoodWidget'
 import { SleepWidget } from './SleepWidget'
+import { quickAddWater } from './water.actions'
 import { WaterWidget } from './WaterWidget'
 import { WorkoutQuickAdd } from './WorkoutQuickAdd'
 import { validateWorkout } from './workoutForm'
@@ -17,40 +18,69 @@ beforeEach(async () => {
 })
 
 describe('MoodWidget', () => {
-  it('saves one row per day however often it is changed', async () => {
+  it('shows nothing selected and writes nothing until the user picks', async () => {
+    wrap(<MoodWidget date={DATE} />)
+    const moodGroup = await screen.findByRole('radiogroup', { name: 'Mood' })
+    const energyGroup = screen.getByRole('radiogroup', { name: 'Energy' })
+    const radios = [
+      ...within(moodGroup).getAllByRole('radio'),
+      ...within(energyGroup).getAllByRole('radio'),
+    ]
+    for (const r of radios) expect(r).not.toBeChecked()
+    await new Promise((r) => setTimeout(r, 500))
+    expect(await db.moodLogs.count()).toBe(0)
+  })
+
+  it('saves one row per day however often it changes, then collapses to a summary', async () => {
     const user = userEvent.setup()
     wrap(<MoodWidget date={DATE} />)
     const moodGroup = await screen.findByRole('radiogroup', { name: 'Mood' })
     await user.click(within(moodGroup).getByRole('radio', { name: /^4, Good/ }))
+    expect(await screen.findByText('Pick your energy to save.')).toBeInTheDocument()
+    const energy = screen.getByRole('radiogroup', { name: 'Energy' })
+    await user.click(within(energy).getByRole('radio', { name: /^4, Good/ }))
     await user.click(within(moodGroup).getByRole('radio', { name: /^2, Low/ }))
+    await user.click(screen.getByRole('button', { name: 'Add tags or a note' }))
     await user.click(screen.getByRole('button', { name: 'outdoors' }))
-    await waitFor(async () => expect((await db.moodLogs.toArray()).length).toBe(1))
     await waitFor(async () => {
       const [row] = await db.moodLogs.toArray()
       expect(row?.mood).toBe(2)
+      expect(row?.energy).toBe(4)
       expect(row?.tags).toEqual(['outdoors'])
     })
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect(await db.moodLogs.count()).toBe(1)
-  })
-
-  it('does not write anything until a mood is chosen', async () => {
-    wrap(<MoodWidget date={DATE} />)
-    await screen.findByRole('radiogroup', { name: 'Mood' })
-    await new Promise((r) => setTimeout(r, 500))
-    expect(await db.moodLogs.count()).toBe(0)
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(await screen.findByText('Low · Energy 4')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit mood' })).toBeInTheDocument()
   })
 })
 
 describe('SleepWidget', () => {
-  it('computes overnight hours from the default 23:00-07:00', async () => {
+  it('says "Not logged yet" with no saved-looking value and writes nothing', async () => {
     wrap(<SleepWidget date={DATE} />)
-    expect(await screen.findByText('8 h')).toBeInTheDocument()
+    expect(await screen.findByText('Not logged yet')).toBeInTheDocument()
+    expect(screen.queryByText('8 h')).not.toBeInTheDocument()
+    expect(screen.queryByText(/right on your/i)).not.toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 500))
+    expect(await db.sleepLogs.count()).toBe(0)
   })
 
-  it('saves hours for an overnight sleep', async () => {
+  it('opens with suggested times, no goal verdict and no quality selected', async () => {
     const user = userEvent.setup()
     wrap(<SleepWidget date={DATE} />)
+    await user.click(await screen.findByRole('button', { name: 'Log last night' }))
+    expect(await screen.findByText('8 h')).toBeInTheDocument()
+    expect(screen.queryByText(/right on your/i)).not.toBeInTheDocument()
+    const quality = screen.getByRole('radiogroup', { name: 'Sleep quality' })
+    for (const r of within(quality).getAllByRole('radio')) expect(r).not.toBeChecked()
+    expect(await db.sleepLogs.count()).toBe(0)
+  })
+
+  it('saves hours for an overnight sleep once quality is picked', async () => {
+    const user = userEvent.setup()
+    wrap(<SleepWidget date={DATE} />)
+    await user.click(await screen.findByRole('button', { name: 'Log last night' }))
     await user.click(await screen.findByRole('radio', { name: /^4, Good/ }))
     await waitFor(async () => {
       const [row] = await db.sleepLogs.toArray()
@@ -62,10 +92,12 @@ describe('SleepWidget', () => {
 })
 
 describe('WaterWidget', () => {
-  it('adds glasses and never goes below zero', async () => {
+  it('shows 0 clearly, adds glasses and never goes below zero', async () => {
     const user = userEvent.setup()
     wrap(<WaterWidget date={DATE} />)
     const minus = await screen.findByRole('button', { name: 'Remove a glass' })
+    expect(screen.getByText(/of\s*8 glasses/)).toHaveTextContent(/0\s*of\s*8 glasses/)
+    expect(await db.waterLogs.count()).toBe(0)
     expect(minus).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Add a glass' }))
     await user.click(screen.getByRole('button', { name: 'Add a glass' }))
@@ -74,6 +106,14 @@ describe('WaterWidget', () => {
     await user.click(screen.getByRole('button', { name: 'Remove a glass' }))
     await waitFor(async () => expect((await db.waterLogs.toArray())[0]?.glasses).toBe(0))
     expect(screen.getByRole('button', { name: 'Remove a glass' })).toBeDisabled()
+    expect(await db.waterLogs.count()).toBe(1)
+  })
+})
+
+describe('quickAddWater', () => {
+  it('adds one glass per call and returns a toast message', async () => {
+    expect(await quickAddWater(DATE)).toBe('Water: 1 glass today')
+    expect(await quickAddWater(DATE)).toBe('Water: 2 glasses today')
     expect(await db.waterLogs.count()).toBe(1)
   })
 })
