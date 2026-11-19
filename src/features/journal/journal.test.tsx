@@ -7,7 +7,9 @@ import { db } from '@/core/db'
 import { upsertForDate } from '@/core/repo'
 import { JournalEditor } from './JournalEditor'
 import JournalPage from './JournalPage'
+import { ToastProvider } from '@/ui/Toast'
 import { JournalToday } from './JournalToday'
+import { QuickAddJournal } from './QuickAddJournal'
 import { dailyPrompt } from './logic'
 
 beforeEach(async () => {
@@ -131,22 +133,46 @@ describe('JournalPage', () => {
 })
 
 describe('JournalToday', () => {
-  it('prompts to write when empty', async () => {
+  it('is an inline writing card', async () => {
     render(
       <MemoryRouter>
         <JournalToday date={today} />
       </MemoryRouter>,
     )
-    expect(await screen.findByText('Write a line about today')).toBeInTheDocument()
+    expect(await screen.findByPlaceholderText('How was today?')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /journal/i })).toHaveAttribute('href', '/journal')
   })
-  it("shows the first two lines of today's entry", async () => {
-    await upsertForDate('journal', today, { date: today, body: 'One\nTwo\nThree' })
+
+  it("shows today's entry and autosaves edits to the same row", async () => {
+    await upsertForDate('journal', today, { date: today, body: 'One' })
+    const user = userEvent.setup()
     render(
       <MemoryRouter>
         <JournalToday date={today} />
       </MemoryRouter>,
     )
-    const el = await screen.findByText(/One/)
-    expect(el.textContent).toBe('One\nTwo')
+    const box = await screen.findByDisplayValue('One')
+    await user.type(box, ' two')
+    await waitFor(async () => expect((await db.journal.toArray())[0]?.body).toBe('One two'), {
+      timeout: 3000,
+    })
+    expect(await db.journal.count()).toBe(1)
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+  })
+})
+
+describe('QuickAddJournal', () => {
+  it('saves the entry on Save and closes', async () => {
+    let closed = false
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <QuickAddJournal date={today} onDone={() => (closed = true)} />
+      </ToastProvider>,
+    )
+    await user.type(await screen.findByLabelText('Journal entry'), 'Good day')
+    await user.click(screen.getByRole('button', { name: 'Save entry' }))
+    await waitFor(() => expect(closed).toBe(true))
+    expect((await db.journal.toArray())[0]?.body).toBe('Good day')
   })
 })

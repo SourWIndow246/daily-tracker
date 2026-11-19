@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { toKey } from '@/core/dates'
 import { create, useRows } from '@/core/repo'
 import type { DateKey } from '@/core/types'
 import { toggleTask } from './actions'
 import { Button } from '@/ui/Button'
-import { Card, CardHeader } from '@/ui/Card'
+import { AnimatedList } from '@/ui/AnimatedList'
+import { Card } from '@/ui/Card'
+import { SectionHeader } from '@/ui/SectionHeader'
 import { TextInput } from '@/ui/TextInput'
 import { bucket } from './logic'
 import { TaskRow } from './TaskRow'
@@ -30,6 +31,8 @@ export function TasksToday({ date }: { date: DateKey }) {
       (a, b) => Number(a.doneAt !== null) - Number(b.doneAt !== null) || b.priority - a.priority,
     )
 
+  const open = list.filter((t) => t.doneAt === null).length
+
   async function add(e: FormEvent) {
     e.preventDefault()
     const clean = title.trim()
@@ -40,30 +43,22 @@ export function TasksToday({ date }: { date: DateKey }) {
 
   return (
     <Card>
-      <CardHeader
-        level={3}
+      <SectionHeader
         title="Tasks"
-        action={
-          <Link to="/tasks" className="inline-flex min-h-11 items-center px-2 text-sm underline">
-            All tasks
-          </Link>
-        }
+        to="/tasks"
+        subtitle={list.length > 0 ? `${open} to do` : undefined}
       />
       {list.length === 0 ? (
-        <p className="mb-3 text-sm text-ink-muted">
-          Nothing due. Add something or enjoy the quiet.
-        </p>
+        <p className="my-3 text-sm text-ink-muted">No tasks for today</p>
       ) : (
-        <ul className="mb-3">
-          {list.map((t) => (
-            <TaskRow
-              key={t.id}
-              task={t}
-              bucket={bucket(t, date)}
-              onToggle={(x) => void toggleTask(x)}
-            />
-          ))}
-        </ul>
+        <AnimatedList
+          className="my-2 flex flex-col gap-1"
+          items={list}
+          getKey={(t) => t.id}
+          renderItem={(t) => (
+            <TaskRow task={t} bucket={bucket(t, date)} onToggle={(x) => void toggleTask(x)} />
+          )}
+        />
       )}
       <form onSubmit={(e) => void add(e)} className="flex gap-2">
         <TextInput

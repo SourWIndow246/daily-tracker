@@ -53,4 +53,13 @@ describe('SpendToday', () => {
     expect((await screen.findAllByText(/₹120\.50/)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/of ₹1,000\.00 this month/)).toBeInTheDocument()
   })
+
+  it('offers a real button-link to set a monthly budget when none exists', async () => {
+    wrap(<SpendToday date={todayKey()} />)
+    expect(await screen.findByRole('link', { name: 'Set a monthly budget' })).toHaveAttribute(
+      'href',
+      '/money/budgets',
+    )
+    expect(screen.getByRole('link', { name: /spend/i })).toHaveAttribute('href', '/money')
+  })
 })

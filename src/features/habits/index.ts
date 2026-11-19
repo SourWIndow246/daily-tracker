@@ -1,5 +1,5 @@
 import { createElement, lazy, type LazyExoticComponent, type ComponentType } from 'react'
-import { Plus, Repeat } from 'lucide-react'
+import { Repeat } from 'lucide-react'
 import type { FeatureModule } from '@/app/feature'
 import { HabitsToday } from './HabitsToday'
 
@@ -11,11 +11,6 @@ const HabitStatsPage = lazy(() =>
 
 const el = (C: LazyExoticComponent<ComponentType>) => createElement(C)
 
-/** Quick add: jump to the new-habit form, then close the sheet. */
-const NewHabitQuickAdd = lazy(() =>
-  import('./NewHabitQuickAdd').then((m) => ({ default: m.NewHabitQuickAdd })),
-)
-
 export const module: FeatureModule = {
   id: 'habits',
   routes: [
@@ -26,5 +21,4 @@ export const module: FeatureModule = {
   ],
   nav: { label: 'Habits', icon: Repeat, path: '/habits', order: 2, mobileTab: true },
   todayWidgets: [{ id: 'habits', order: 10, size: 'lg', Component: HabitsToday }],
-  quickAdd: [{ id: 'new-habit', label: 'New habit', icon: Plus, Component: NewHabitQuickAdd }],
 }

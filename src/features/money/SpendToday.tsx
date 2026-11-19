@@ -1,12 +1,16 @@
-import { Link } from 'react-router'
 import { monthRange } from '@/core/dates'
 import { useRows, useRowsInRange } from '@/core/repo'
 import { formatMoney } from '@/core/settings'
 import type { DateKey } from '@/core/types'
-import { Card, CardHeader } from '@/ui/Card'
+import { Card } from '@/ui/Card'
+import { CountUp } from '@/ui/CountUp'
+import { SectionHeader } from '@/ui/SectionHeader'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Stat } from '@/ui/Stat'
+import { LinkButton } from './LinkButton'
 import { monthTotal, sumBudgets } from './logic'
+
+const money = (n: number): string => formatMoney(Math.round(n))
 
 export function SpendToday({ date }: { date: DateKey }) {
   const { from, to } = monthRange(date)
@@ -20,16 +24,8 @@ export function SpendToday({ date }: { date: DateKey }) {
 
   return (
     <Card>
-      <CardHeader
-        level={3}
-        title="Spend"
-        action={
-          <Link to="/money" className="inline-flex min-h-11 items-center px-2 text-sm underline">
-            Details
-          </Link>
-        }
-      />
-      <Stat label="Today" value={formatMoney(today)} />
+      <SectionHeader title="Spend" to="/money" />
+      <Stat label="Today" value={<CountUp value={today} format={money} />} className="mt-2" />
       <div className="mt-3 flex flex-col gap-1.5">
         {limit > 0 ? (
           <>
@@ -40,12 +36,14 @@ export function SpendToday({ date }: { date: DateKey }) {
             </p>
           </>
         ) : (
-          <p className="text-sm text-ink-muted">
-            <span className="tabular">{formatMoney(month)}</span> this month.{' '}
-            <Link to="/money/budgets" className="underline">
-              Set a budget
-            </Link>
-          </p>
+          <>
+            <p className="text-sm text-ink-muted">
+              <span className="tabular">{formatMoney(month)}</span> this month
+            </p>
+            <LinkButton to="/money/budgets" className="self-start">
+              Set a monthly budget
+            </LinkButton>
+          </>
         )}
       </div>
     </Card>

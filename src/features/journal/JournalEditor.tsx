@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Lightbulb } from 'lucide-react'
-import { upsertForDate, useForDate } from '@/core/repo'
+import { useForDate } from '@/core/repo'
 import type { DateKey } from '@/core/types'
 import { Button } from '@/ui/Button'
 import { SafeMarkdown } from '@/ui/SafeMarkdown'
@@ -8,10 +8,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/Tabs'
 import { TextArea } from '@/ui/TextArea'
 import { dailyPrompt } from './logic'
-
-export const AUTOSAVE_MS = 800
-
-type SaveState = 'idle' | 'saving' | 'saved'
+import { useJournalAutosave } from './useJournalAutosave'
 
 function Editor({
   date,
@@ -22,38 +19,11 @@ function Editor({
   initialBody: string
   initialPrompt: string | undefined
 }) {
-  const [body, setBody] = useState(initialBody)
   const [prompt, setPrompt] = useState(initialPrompt)
   const [mode, setMode] = useState('edit')
-  const [state, setState] = useState<SaveState>('idle')
-  const saved = useRef(initialBody)
-  const latest = useRef({ body, prompt })
+  const { body, setBody, state } = useJournalAutosave(date, initialBody, prompt)
   const area = useRef<HTMLTextAreaElement>(null)
   const todaysPrompt = dailyPrompt(date)
-
-  useEffect(() => {
-    latest.current = { body, prompt }
-    if (body === saved.current) return
-    setState('saving')
-    const t = setTimeout(async () => {
-      saved.current = body
-      await upsertForDate('journal', date, { date, body, ...(prompt ? { prompt } : {}) })
-      setState('saved')
-    }, AUTOSAVE_MS)
-    return () => clearTimeout(t)
-  }, [body, prompt, date])
-
-  // Leaving the page (or switching day) must not lose the last few keystrokes.
-  useEffect(
-    () => () => {
-      const { body: b, prompt: p } = latest.current
-      if (b !== saved.current) {
-        saved.current = b
-        void upsertForDate('journal', date, { date, body: b, ...(p ? { prompt: p } : {}) })
-      }
-    },
-    [date],
-  )
 
   useLayoutEffect(() => {
     const el = area.current

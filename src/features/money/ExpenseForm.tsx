@@ -4,7 +4,7 @@ import { Chip } from '@/ui/Chip'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import type { DateKey } from '@/core/types'
-import { parseAmount, toAmountInput } from './logic'
+import { categoryColor, parseAmount, toAmountInput } from './logic'
 
 export interface ExpenseValues {
   amount: number
@@ -84,7 +84,12 @@ export function ExpenseForm({
         <legend className="mb-1.5 text-sm font-medium">Category</legend>
         <div className="flex flex-wrap gap-2">
           {options.map((c) => (
-            <Chip key={c} selected={category === c} onClick={() => setCategory(c)}>
+            <Chip
+              key={c}
+              color={categoryColor(c)}
+              selected={category === c}
+              onClick={() => setCategory(c)}
+            >
               {c}
             </Chip>
           ))}

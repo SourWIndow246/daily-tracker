@@ -16,6 +16,8 @@ export const module: FeatureModule = {
   ],
   nav: { label: 'Money', icon: Wallet, path: '/money', order: 5 },
   todayWidgets: [{ id: 'money-spend-today', order: 50, size: 'sm', Component: SpendToday }],
-  quickAdd: [{ id: 'money-expense', label: 'Expense', icon: Wallet, Component: QuickAddExpense }],
+  quickAdd: [
+    { id: 'money-expense', label: 'Spent money', icon: Wallet, Component: QuickAddExpense },
+  ],
   insightCards: [{ id: 'money-spend-by-category', order: 50, Component: SpendByCategoryCard }],
 }

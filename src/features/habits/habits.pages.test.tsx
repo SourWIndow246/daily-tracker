@@ -44,17 +44,29 @@ describe('HabitsPage', () => {
   it('shows an empty state with a create action', async () => {
     renderApp('/habits')
     expect(await screen.findByText(/no habits yet/i)).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: /new habit|add a habit/i }).length).toBeGreaterThan(
-      0,
-    )
+    expect(screen.getAllByRole('link', { name: /add (a )?habit/i }).length).toBeGreaterThan(0)
   })
 
-  it('reorders with the up/down buttons', async () => {
+  it('shows today progress and a check button, and hides reorder arrows by default', async () => {
+    const h = await newHabit('Alpha', 0)
+    await newHabit('Beta', 1)
+    const user = userEvent.setup()
+    renderApp('/habits')
+    expect(await screen.findByText('0 of 2 done today')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /move alpha/i })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /alpha, mark done today/i }))
+    expect(await screen.findByText('1 of 2 done today')).toBeInTheDocument()
+    const logs = await db.habitLogs.where('habitId').equals(h.id).toArray()
+    expect(logs[0]?.done).toBe(true)
+  })
+
+  it('reorders with the up/down buttons in Edit order mode', async () => {
     const a = await newHabit('Alpha', 0)
     const b = await newHabit('Beta', 1)
     const user = userEvent.setup()
     renderApp('/habits')
     await screen.findByText('Alpha')
+    await user.click(screen.getByRole('button', { name: /edit order/i }))
     expect(screen.getByRole('button', { name: /move alpha up/i })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: /move beta up/i }))
     await waitFor(async () => {
@@ -126,6 +138,34 @@ describe('HabitForm', () => {
   })
 })
 
+describe('HabitForm return path', () => {
+  it('goes back to Today after saving when opened from there', async () => {
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={[{ pathname: '/habits/new', state: { from: '/' } }]}>
+          <Routes>
+            <Route path="/" element={<p>Today screen</p>} />
+            <Route path="/habits" element={<p>Habits screen</p>} />
+            <Route path="/habits/new" element={<HabitForm />} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>,
+    )
+    await user.type(await screen.findByLabelText(/name/i), 'Stretch')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(await screen.findByText('Today screen')).toBeInTheDocument()
+    expect(await screen.findByText('Habit added')).toBeInTheDocument()
+  })
+
+  it('suggests an icon from the name until one is picked', async () => {
+    const user = userEvent.setup()
+    renderApp('/habits/new')
+    await user.type(await screen.findByLabelText(/name/i), 'Read daily')
+    expect(screen.getByRole('radio', { name: 'BookOpen' })).toBeChecked()
+  })
+})
+
 describe('HabitStatsPage', () => {
   it('shows streaks and completion for the habit', async () => {
     const h = await newHabit('Read', 0)
@@ -145,27 +185,5 @@ describe('HabitStatsPage', () => {
   it('handles a missing habit', async () => {
     renderApp('/habits/nope/stats')
     expect(await screen.findByText(/couldn.t find that habit/i)).toBeInTheDocument()
-  })
-})
-
-describe('NewHabitQuickAdd', () => {
-  it('creates a daily habit and closes', async () => {
-    const { NewHabitQuickAdd } = await import('./NewHabitQuickAdd')
-    let closed = false
-    const user = userEvent.setup()
-    render(
-      <ToastProvider>
-        <MemoryRouter>
-          <NewHabitQuickAdd date={todayKey()} onDone={() => (closed = true)} />
-        </MemoryRouter>
-      </ToastProvider>,
-    )
-    await user.type(screen.getByLabelText(/habit name/i), 'Stretch')
-    await user.click(screen.getByRole('button', { name: /add habit/i }))
-    await waitFor(() => expect(closed).toBe(true))
-    expect(await db.habits.toCollection().first()).toMatchObject({
-      name: 'Stretch',
-      schedule: { kind: 'daily' },
-    })
   })
 })

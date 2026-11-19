@@ -1,3 +1,4 @@
+import * as haptics from '@/core/haptics'
 import { create, useRows } from '@/core/repo'
 import { formatMoney } from '@/core/settings'
 import type { DateKey } from '@/core/types'
@@ -23,6 +24,7 @@ export function QuickAddExpense({ date, onDone }: { date: DateKey; onDone: () =>
           category: v.category,
           ...(v.note ? { note: v.note } : {}),
         })
+        haptics.success()
         toast(`Added ${formatMoney(v.amount)} to ${v.category}`)
         onDone()
       }}

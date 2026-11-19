@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
 import { create, remove, update, useRows } from '@/core/repo'
 import { formatMoney } from '@/core/settings'
@@ -11,6 +10,7 @@ import { PageHeader } from '@/ui/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
+import { LinkButton } from './LinkButton'
 import { allCategories, parseAmount, toAmountInput } from './logic'
 
 function BudgetsForm({ budgets, categories }: { budgets: Budget[]; categories: string[] }) {
@@ -91,13 +91,10 @@ export default function BudgetsPage() {
         title="Budgets"
         subtitle="Monthly limits per category. Leave a category blank for no limit."
         action={
-          <Link
-            to="/money"
-            className="inline-flex min-h-11 items-center gap-1 px-2 text-sm underline"
-          >
+          <LinkButton to="/money">
             <ArrowLeft aria-hidden="true" className="size-4" />
             Money
-          </Link>
+          </LinkButton>
         }
       />
       {budgets && expenses ? (

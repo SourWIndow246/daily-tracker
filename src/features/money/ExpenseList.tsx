@@ -2,8 +2,10 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { fromKey } from '@/core/dates'
 import { formatMoney } from '@/core/settings'
 import type { Expense } from '@/core/types'
+import { AnimatedList } from '@/ui/AnimatedList'
+import { ColorDot } from '@/ui/ColorDot'
 import { IconButton } from '@/ui/IconButton'
-import { groupByDay } from './logic'
+import { categoryColor, groupByDay } from './logic'
 
 const dayFmt = new Intl.DateTimeFormat('en-IN', {
   weekday: 'short',
@@ -28,9 +30,14 @@ export function ExpenseList({
             <span>{dayFmt.format(fromKey(g.date))}</span>
             <span className="tabular">{formatMoney(g.total)}</span>
           </h3>
-          <ul className="divide-y divide-line shadow-1 rounded-lg border border-line bg-surface">
-            {g.items.map((e) => (
-              <li key={e.id} className="flex items-center gap-2 py-1 pl-4 pr-1">
+          <AnimatedList
+            className="shadow-1 overflow-hidden rounded-lg border border-line bg-surface"
+            itemClassName="border-b border-line last:border-b-0"
+            items={g.items}
+            getKey={(e) => e.id}
+            renderItem={(e) => (
+              <div className="flex min-h-14 items-center gap-3 py-1 pl-4 pr-1">
+                <ColorDot color={categoryColor(e.category)} size="md" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate">{e.note || e.category}</p>
                   {e.note && <p className="text-sm text-ink-muted">{e.category}</p>}
@@ -46,9 +53,9 @@ export function ExpenseList({
                   label={`Delete ${e.note || e.category} expense`}
                   onClick={() => onDelete(e)}
                 />
-              </li>
-            ))}
-          </ul>
+              </div>
+            )}
+          />
         </section>
       ))}
     </div>

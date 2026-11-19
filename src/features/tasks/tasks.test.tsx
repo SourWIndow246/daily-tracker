@@ -107,6 +107,16 @@ describe('TasksPage', () => {
     expect(await screen.findByText('Whenever')).toBeInTheDocument()
   })
 
+  it('moves a completed task into the Done section', async () => {
+    await create('tasks', { title: 'Pay rent', dueDate: todayKey(), priority: 2, doneAt: null })
+    wrap(<TasksPage />)
+    expect(await screen.findByRole('heading', { name: /^Today/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Pay rent/ }))
+    expect(await screen.findByRole('heading', { name: /^Done/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Today/ })).toBeNull()
+    expect(screen.getByRole('checkbox', { name: /Pay rent/ })).toBeChecked()
+  })
+
   it('offers to clear tasks done more than 30 days ago', async () => {
     await create('tasks', {
       title: 'Ancient',

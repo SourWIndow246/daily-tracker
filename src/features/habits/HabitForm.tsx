@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import { CATEGORY_COLORS, catBg } from '@/ui/colors'
 import { cn } from '@/ui/cn'
+import * as haptics from '@/core/haptics'
 import { create, remove, update } from '@/core/repo'
 import type { CategoryColor, Habit } from '@/core/types'
 import { Button } from '@/ui/Button'
@@ -16,6 +17,7 @@ import { useToast } from '@/ui/Toast'
 import { EmptyState } from '@/ui/EmptyState'
 import { LinkButton } from './LinkButton'
 import { useHabits } from './habits.data'
+import { suggestIcon } from './habits.logic'
 import { HABIT_ICONS, HABIT_ICON_NAMES } from './icons'
 
 const optionClass = (selected: boolean) =>
@@ -35,7 +37,14 @@ interface FormProps {
 
 function HabitFormBody({ habit, nextOrder }: FormProps) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { toast } = useToast()
+  // Saving or cancelling returns to where the form was opened from (Today or Habits).
+  const state: unknown = location.state
+  const from =
+    typeof state === 'object' && state !== null && 'from' in state && typeof state.from === 'string'
+      ? state.from
+      : '/habits'
   const [name, setName] = useState(habit?.name ?? '')
   const [icon, setIcon] = useState(habit?.icon ?? 'Target')
   const [color, setColor] = useState<CategoryColor>(habit?.color ?? 'teal')
@@ -43,6 +52,7 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
   const [times, setTimes] = useState(
     habit?.schedule.kind === 'weekly' ? habit.schedule.timesPerWeek : 3,
   )
+  const [iconTouched, setIconTouched] = useState(Boolean(habit))
   const [error, setError] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -59,23 +69,25 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
     const data = { name: name.trim(), icon, color, schedule }
     if (habit) await update('habits', habit.id, data)
     else await create('habits', { ...data, archived: false, order: nextOrder })
+    haptics.success()
     toast({ message: habit ? 'Habit saved' : 'Habit added', tone: 'success' })
-    void navigate('/habits')
+    void navigate(from)
   }
 
   async function toggleArchive() {
     if (!habit) return
     await update('habits', habit.id, { archived: !habit.archived })
     toast(habit.archived ? 'Habit restored' : 'Habit archived')
-    void navigate('/habits')
+    void navigate(from)
   }
 
   async function doDelete() {
     if (!habit) return
     await remove('habits', habit.id)
     setConfirmDelete(false)
+    haptics.warning()
     toast('Habit deleted')
-    void navigate('/habits')
+    void navigate(from)
   }
 
   return (
@@ -92,6 +104,8 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
               onChange={(e) => {
                 setName(e.target.value)
                 setError(undefined)
+                const hint = suggestIcon(e.target.value)
+                if (!iconTouched && hint) setIcon(hint)
               }}
             />
           )}
@@ -104,7 +118,10 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
           <RadioGroup.Root
             aria-labelledby="icon-label"
             value={icon}
-            onValueChange={setIcon}
+            onValueChange={(v) => {
+              setIcon(v)
+              setIconTouched(true)
+            }}
             className="flex flex-wrap gap-2"
           >
             {HABIT_ICON_NAMES.map((n) => {
@@ -182,7 +199,7 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
 
         <div className="flex flex-wrap gap-2">
           <Button type="submit">Save</Button>
-          <LinkButton to="/habits" variant="secondary">
+          <LinkButton to={from} variant="secondary">
             Cancel
           </LinkButton>
         </div>

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { weekRange } from '@/core/dates'
 import { useSettings } from '@/core/settings'
 import type { DateKey, Habit, HabitLog } from '@/core/types'
-import { currentStreak, isDueOn } from './habits.logic'
+import { currentStreak, isDueOn, recentDays, type RecentDay } from './habits.logic'
 import { useHabitLogs, useHabits } from './habits.data'
 
 export interface DueHabit {
@@ -32,5 +32,38 @@ export function useDueHabits(
         streak: currentStreak(h, logs, date, weekStartsOn),
       }))
     return { due, habits, logs }
+  }, [habits, logs, date, weekStartsOn])
+}
+
+export interface BoardHabit extends DueHabit {
+  /** Whether it is on the to-do list for the day (counts towards progress). */
+  due: boolean
+  /** Last 7 days ending at the viewed day. */
+  week: RecentDay[]
+}
+
+/** Every active habit with the day's state, streak and 7-day strip, plus archived ones. */
+export function useHabitBoard(
+  date: DateKey,
+): { active: BoardHabit[]; archived: Habit[]; logs: HabitLog[] } | undefined {
+  const { weekStartsOn } = useSettings()
+  const habits = useHabits()
+  const logs = useHabitLogs()
+  return useMemo(() => {
+    if (!habits || !logs) return undefined
+    const { from, to } = weekRange(date, weekStartsOn)
+    const active = habits
+      .filter((h) => !h.archived)
+      .map((h) => {
+        const week = logs.filter((l) => l.habitId === h.id && l.date >= from && l.date <= to)
+        return {
+          habit: h,
+          due: isDueOn(h, date, week),
+          done: logs.some((l) => l.habitId === h.id && l.date === date && l.done),
+          streak: currentStreak(h, logs, date, weekStartsOn),
+          week: recentDays(h.id, logs, date, 7),
+        }
+      })
+    return { active, archived: habits.filter((h) => h.archived), logs }
   }, [habits, logs, date, weekStartsOn])
 }

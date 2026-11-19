@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { ChevronLeft, ChevronRight, Plus, Wallet } from 'lucide-react'
 import { addDays, monthRange } from '@/core/dates'
+import * as haptics from '@/core/haptics'
 import { remove, restore, update, useRows, useRowsInRange } from '@/core/repo'
 import { formatMoney } from '@/core/settings'
 import type { Expense } from '@/core/types'
 import { useSelectedDate } from '@/app/selectedDate'
 import { Button } from '@/ui/Button'
 import { Card, CardHeader } from '@/ui/Card'
+import { CountUp } from '@/ui/CountUp'
 import { EmptyState } from '@/ui/EmptyState'
 import { IconButton } from '@/ui/IconButton'
 import { PageHeader } from '@/ui/PageHeader'
@@ -18,7 +19,10 @@ import { BudgetBars } from './BudgetBars'
 import { ExpenseForm } from './ExpenseForm'
 import { ExpenseList } from './ExpenseList'
 import { QuickAddExpense } from './QuickAddExpense'
+import { LinkButton } from './LinkButton'
 import { allCategories, totalsByCategory } from './logic'
+
+const money = (n: number): string => formatMoney(Math.round(n))
 
 const monthFmt = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' })
 
@@ -42,6 +46,7 @@ export default function MoneyPage() {
   const categories = allCategories(all ?? [], budgets ?? [])
 
   async function onDelete(e: Expense) {
+    haptics.warning()
     await remove('expenses', e.id)
     toast({
       message: 'Expense deleted',
@@ -83,20 +88,13 @@ export default function MoneyPage() {
 
       <div className="flex flex-col gap-4">
         <Card>
-          <Stat label="Spent this month" value={formatMoney(total)} />
+          <Stat label="Spent this month" value={<CountUp value={total} format={money} />} />
         </Card>
 
         <Card>
           <CardHeader
             title="Budgets"
-            action={
-              <Link
-                to="/money/budgets"
-                className="inline-flex min-h-11 items-center px-2 text-sm underline"
-              >
-                Set budgets
-              </Link>
-            }
+            action={<LinkButton to="/money/budgets">Set budgets</LinkButton>}
           />
           {budgets && budgets.length > 0 ? (
             <BudgetBars budgets={budgets} spentByCategory={spentBy} />

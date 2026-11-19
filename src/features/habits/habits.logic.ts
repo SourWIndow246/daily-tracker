@@ -137,3 +137,43 @@ export function isDueOn(
   if (habit.schedule.kind === 'daily') return true
   return done.size < habit.schedule.timesPerWeek
 }
+
+export interface RecentDay {
+  date: DateKey
+  done: boolean
+}
+
+/** The last `n` days ending at `date` (oldest first) with whether the habit was done each day. */
+export function recentDays(
+  habitId: string,
+  logs: readonly HabitLog[],
+  date: DateKey,
+  n = 7,
+): RecentDay[] {
+  const done = doneDates(habitId, logs)
+  return rangeKeys(addDays(date, -(n - 1)), date).map((d) => ({ date: d, done: done.has(d) }))
+}
+
+const ICON_HINTS: readonly (readonly [RegExp, string])[] = [
+  [/read|book|study/, 'BookOpen'],
+  [/run|walk|step|jog/, 'Footprints'],
+  [/gym|lift|workout|exercise|train/, 'Dumbbell'],
+  [/water|drink|hydrat/, 'Droplets'],
+  [/sleep|bed/, 'Bed'],
+  [/meditat|breath|calm/, 'Wind'],
+  [/bike|cycl/, 'Bike'],
+  [/journal|write|diary/, 'Pencil'],
+  [/vitamin|pill|medic/, 'Pill'],
+  [/music|guitar|piano|sing/, 'Music'],
+  [/code|program/, 'Code'],
+  [/coffee|tea/, 'Coffee'],
+  [/fruit|veg|apple|eat/, 'Apple'],
+  [/language|spanish|french|hindi|german/, 'Languages'],
+  [/stretch|yoga/, 'Heart'],
+]
+
+/** A fitting icon name for a habit name, or undefined when nothing obvious matches. */
+export function suggestIcon(name: string): string | undefined {
+  const n = name.toLowerCase()
+  return ICON_HINTS.find(([re]) => re.test(n))?.[1]
+}

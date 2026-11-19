@@ -3,6 +3,8 @@ import { ListChecks, Plus } from 'lucide-react'
 import { todayKey } from '@/core/dates'
 import { remove, restore, update, useRows } from '@/core/repo'
 import type { Task } from '@/core/types'
+import * as haptics from '@/core/haptics'
+import { AnimatedList } from '@/ui/AnimatedList'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { PageHeader } from '@/ui/PageHeader'
@@ -37,6 +39,7 @@ export default function TasksPage() {
   const clearable = groups.done.filter((t) => isClearable(t, now))
 
   async function onDelete(t: Task) {
+    haptics.warning()
     await remove('tasks', t.id)
     toast({
       message: 'Task deleted',
@@ -76,22 +79,25 @@ export default function TasksPage() {
         <div className="flex flex-col gap-5">
           {BUCKET_ORDER.filter((k) => groups[k].length > 0).map((k) => (
             <section key={k} aria-labelledby={`tasks-${k}`}>
-              <h2 id={`tasks-${k}`} className="mb-1 flex items-baseline gap-2 text-lg">
+              <h2 id={`tasks-${k}`} className="mb-2 flex items-baseline gap-2 text-lg">
                 {TITLES[k]}
                 <span className="tabular text-sm text-ink-muted">{groups[k].length}</span>
               </h2>
-              <ul className="divide-y divide-line shadow-1 rounded-lg border border-line bg-surface">
-                {groups[k].map((t) => (
+              <AnimatedList
+                className="shadow-1 overflow-hidden rounded-lg border border-line bg-surface"
+                itemClassName="border-b border-line last:border-b-0"
+                items={groups[k]}
+                getKey={(t) => t.id}
+                renderItem={(t) => (
                   <TaskRow
-                    key={t.id}
                     task={t}
                     bucket={k}
                     onToggle={(x) => void toggleTask(x)}
                     onEdit={setEditing}
                     onDelete={(x) => void onDelete(x)}
                   />
-                ))}
-              </ul>
+                )}
+              />
               {k === 'done' && clearable.length > 0 && (
                 <Button variant="ghost" className="mt-2" onClick={() => void clearOld()}>
                   Clear done older than 30 days ({clearable.length})

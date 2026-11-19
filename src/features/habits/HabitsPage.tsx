@@ -1,24 +1,33 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowDown, ArrowUp, BarChart3, Repeat, Undo2 } from 'lucide-react'
-import type { Habit } from '@/core/types'
+import { ArrowDown, ArrowUp, Pencil, Plus, Repeat, Undo2 } from 'lucide-react'
+import { useSelectedDate } from '@/app/selectedDate'
+import * as haptics from '@/core/haptics'
 import { update } from '@/core/repo'
-import { catBg } from '@/ui/colors'
-import { cn } from '@/ui/cn'
+import type { Habit } from '@/core/types'
+import { AnimatedList } from '@/ui/AnimatedList'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
+import { cn } from '@/ui/cn'
+import { catBg } from '@/ui/colors'
 import { EmptyState } from '@/ui/EmptyState'
 import { IconButton } from '@/ui/IconButton'
 import { PageHeader } from '@/ui/PageHeader'
-import { Stagger, StaggerItem } from '@/ui/Reveal'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { Skeleton } from '@/ui/Skeleton'
-import { LinkButton } from './LinkButton'
-import { moveHabit, useHabits } from './habits.data'
+import { HabitCheck } from './HabitCheck'
 import { HabitIcon } from './HabitIcon'
+import { LinkButton } from './LinkButton'
+import { StreakBadge } from './StreakBadge'
+import { WeekStrip } from './WeekStrip'
+import { moveHabit, useSetHabitDone } from './habits.data'
+import { useHabitBoard, type BoardHabit } from './habits.due'
+import { streakUnit } from './habits.logic'
 
 const scheduleText = (h: Habit): string =>
   h.schedule.kind === 'daily' ? 'Every day' : `${h.schedule.timesPerWeek} times a week`
 
-function HabitTile({ habit }: { habit: Habit }) {
+function ArchivedTile({ habit }: { habit: Habit }) {
   return (
     <>
       <span
@@ -38,12 +47,87 @@ function HabitTile({ habit }: { habit: Habit }) {
   )
 }
 
+interface RowProps {
+  row: BoardHabit
+  editOrder: boolean
+  index: number
+  count: number
+  onToggle: () => void
+  onMove: (dir: -1 | 1) => void
+}
+
+function HabitRow({ row, editOrder, index, count, onToggle, onMove }: RowProps) {
+  const { habit, done, streak, week } = row
+  return (
+    <div
+      className={cn(
+        'shadow-1 flex items-center gap-1 rounded-lg border border-line bg-surface pr-1 transition-opacity duration-200',
+        done && !editOrder && 'opacity-80',
+      )}
+    >
+      {!editOrder && (
+        <button
+          type="button"
+          aria-pressed={done}
+          aria-label={`${habit.name}, mark ${done ? 'not done' : 'done'} today`}
+          onClick={onToggle}
+          className="press flex min-h-14 shrink-0 items-center pl-3 pr-2"
+        >
+          <HabitCheck done={done} color={habit.color} />
+        </button>
+      )}
+      <Link
+        to={`/habits/${habit.id}/stats`}
+        className={cn('flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2', editOrder && 'pl-3')}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <HabitIcon name={habit.icon} className="size-4 shrink-0 text-ink-muted" />
+            <span className="truncate font-medium">{habit.name}</span>
+          </span>
+          <span className="mt-1 flex items-center gap-3 text-sm text-ink-muted">
+            <WeekStrip days={week} color={habit.color} />
+            {!row.due && !done ? <span>Done for the week</span> : null}
+          </span>
+        </span>
+        <StreakBadge streak={streak} unit={streakUnit(habit)} />
+      </Link>
+      {editOrder ? (
+        <>
+          <IconButton
+            icon={ArrowUp}
+            label={`Move ${habit.name} up`}
+            disabled={index === 0}
+            onClick={() => onMove(-1)}
+          />
+          <IconButton
+            icon={ArrowDown}
+            label={`Move ${habit.name} down`}
+            disabled={index === count - 1}
+            onClick={() => onMove(1)}
+          />
+        </>
+      ) : (
+        <Link
+          to={`/habits/${habit.id}`}
+          aria-label={`Edit ${habit.name}`}
+          title={`Edit ${habit.name}`}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink"
+        >
+          <Pencil aria-hidden="true" className="size-5" />
+        </Link>
+      )}
+    </div>
+  )
+}
+
 export function HabitsPage() {
-  const habits = useHabits()
+  const { date } = useSelectedDate()
+  const board = useHabitBoard(date)
+  const setDone = useSetHabitDone(board?.logs)
+  const [editOrder, setEditOrder] = useState(false)
 
-  const action = <LinkButton to="/habits/new">New habit</LinkButton>
-
-  if (!habits) {
+  if (!board) {
     return (
       <>
         <PageHeader title="Habits" />
@@ -52,12 +136,29 @@ export function HabitsPage() {
     )
   }
 
-  const active = habits.filter((h) => !h.archived)
-  const archived = habits.filter((h) => h.archived)
+  const { active, archived } = board
+  const dueRows = active.filter((r) => r.due)
+  const doneCount = dueRows.filter((r) => r.done).length
+  const habitsOnly = active.map((r) => r.habit)
+
+  const toggle = (r: BoardHabit) => {
+    if (!r.done && r.due && doneCount + 1 === dueRows.length) haptics.success()
+    else haptics.tap()
+    void setDone(r.habit.id, date, !r.done)
+  }
 
   return (
     <>
-      <PageHeader title="Habits" subtitle="Small things, done often." action={action} />
+      <PageHeader
+        title="Habits"
+        subtitle="Your habits"
+        action={
+          <LinkButton to="/habits/new">
+            <Plus aria-hidden="true" className="size-4" />
+            Add habit
+          </LinkButton>
+        }
+      />
       {active.length === 0 ? (
         <Card>
           <EmptyState
@@ -68,42 +169,44 @@ export function HabitsPage() {
           />
         </Card>
       ) : (
-        <Stagger as="ul" className="flex flex-col gap-2">
-          {active.map((h, i) => (
-            <StaggerItem
-              as="li"
-              key={h.id}
-              className="shadow-1 flex items-center gap-1 rounded-lg border border-line bg-surface pr-1"
-            >
-              <Link
-                to={`/habits/${h.id}`}
-                className="flex min-h-14 min-w-0 flex-1 items-center gap-3 p-2"
-              >
-                <HabitTile habit={h} />
-              </Link>
-              <Link
-                to={`/habits/${h.id}/stats`}
-                aria-label={`Stats for ${h.name}`}
-                title={`Stats for ${h.name}`}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink"
-              >
-                <BarChart3 aria-hidden="true" className="size-5" />
-              </Link>
-              <IconButton
-                icon={ArrowUp}
-                label={`Move ${h.name} up`}
-                disabled={i === 0}
-                onClick={() => void moveHabit(active, i, -1)}
+        <>
+          <div className="mb-4 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <p aria-live="polite" className="tabular text-sm font-medium">
+                {dueRows.length === 0
+                  ? 'Nothing due today'
+                  : `${doneCount} of ${dueRows.length} done today`}
+              </p>
+              {active.length > 1 && (
+                <Button
+                  variant={editOrder ? 'primary' : 'secondary'}
+                  aria-pressed={editOrder}
+                  onClick={() => setEditOrder((v) => !v)}
+                >
+                  {editOrder ? 'Done' : 'Edit order'}
+                </Button>
+              )}
+            </div>
+            {dueRows.length > 0 && (
+              <ProgressBar value={doneCount} max={dueRows.length} label="Habits done today" />
+            )}
+          </div>
+          <AnimatedList
+            className="flex flex-col gap-2"
+            items={active}
+            getKey={(r) => r.habit.id}
+            renderItem={(r) => (
+              <HabitRow
+                row={r}
+                editOrder={editOrder}
+                index={active.indexOf(r)}
+                count={active.length}
+                onToggle={() => toggle(r)}
+                onMove={(dir) => void moveHabit(habitsOnly, active.indexOf(r), dir)}
               />
-              <IconButton
-                icon={ArrowDown}
-                label={`Move ${h.name} down`}
-                disabled={i === active.length - 1}
-                onClick={() => void moveHabit(active, i, 1)}
-              />
-            </StaggerItem>
-          ))}
-        </Stagger>
+            )}
+          />
+        </>
       )}
 
       {archived.length > 0 && (
@@ -121,7 +224,7 @@ export function HabitsPage() {
                   to={`/habits/${h.id}/stats`}
                   className="flex min-w-0 flex-1 items-center gap-3"
                 >
-                  <HabitTile habit={h} />
+                  <ArchivedTile habit={h} />
                 </Link>
                 <Button
                   variant="secondary"

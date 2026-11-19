@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Habit, HabitLog } from '@/core/types'
 import { toKey } from '@/core/dates'
-import { bestStreak, completionRate, currentStreak, isDueOn, streakUnit } from './habits.logic'
+import {
+  bestStreak,
+  completionRate,
+  currentStreak,
+  isDueOn,
+  recentDays,
+  streakUnit,
+  suggestIcon,
+} from './habits.logic'
 
 const CREATED = new Date(2026, 0, 1).getTime()
 
@@ -171,5 +179,41 @@ describe('streakUnit', () => {
 describe('toKey sanity', () => {
   it('createdAt maps to local date', () => {
     expect(toKey(new Date(CREATED))).toBe('2026-01-01')
+  })
+})
+
+describe('recentDays', () => {
+  it('returns the last n days oldest first, flagging the done ones', () => {
+    const logs = [log('2026-03-09'), log('2026-03-07'), log('2026-03-05', { done: false })]
+    const days = recentDays('h1', logs, '2026-03-09', 7)
+    expect(days.map((d) => d.date)).toEqual([
+      '2026-03-03',
+      '2026-03-04',
+      '2026-03-05',
+      '2026-03-06',
+      '2026-03-07',
+      '2026-03-08',
+      '2026-03-09',
+    ])
+    expect(days.filter((d) => d.done).map((d) => d.date)).toEqual(['2026-03-07', '2026-03-09'])
+  })
+
+  it('ignores other habits and soft-deleted logs', () => {
+    const logs = [log('2026-03-09', { habitId: 'other' }), log('2026-03-08', { deletedAt: 1 })]
+    expect(recentDays('h1', logs, '2026-03-09', 3).every((d) => !d.done)).toBe(true)
+  })
+})
+
+describe('suggestIcon', () => {
+  it('matches keywords in the name', () => {
+    expect(suggestIcon('Read for 20 minutes')).toBe('BookOpen')
+    expect(suggestIcon('Morning RUN')).toBe('Footprints')
+    expect(suggestIcon('Drink water')).toBe('Droplets')
+    expect(suggestIcon('Gym')).toBe('Dumbbell')
+  })
+
+  it('returns undefined when nothing matches', () => {
+    expect(suggestIcon('Zzz qqq')).toBeUndefined()
+    expect(suggestIcon('')).toBeUndefined()
   })
 })

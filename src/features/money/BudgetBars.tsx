@@ -2,7 +2,8 @@ import { AlertTriangle, CheckCircle2, CircleAlert } from 'lucide-react'
 import { formatMoney } from '@/core/settings'
 import type { Budget } from '@/core/types'
 import { ProgressBar } from '@/ui/ProgressBar'
-import { budgetStatus, type BudgetStatus } from './logic'
+import { ColorDot } from '@/ui/ColorDot'
+import { budgetStatus, categoryColor, type BudgetStatus } from './logic'
 
 const STATUS: Record<BudgetStatus, { text: string; Icon: typeof CheckCircle2; cls: string }> = {
   ok: { text: 'On track', Icon: CheckCircle2, cls: 'text-ink-muted' },
@@ -26,7 +27,10 @@ export function BudgetBars({
         return (
           <li key={b.id} className="flex flex-col gap-1.5">
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="font-medium">{b.category}</span>
+              <span className="flex items-center gap-2 font-medium">
+                <ColorDot color={categoryColor(b.category)} />
+                {b.category}
+              </span>
               <span className="tabular text-ink-muted">
                 {formatMoney(spent)} of {formatMoney(b.monthlyLimit)}
               </span>
@@ -35,6 +39,7 @@ export function BudgetBars({
               value={spent}
               max={b.monthlyLimit}
               label={`${b.category} budget`}
+              color={categoryColor(b.category)}
               warnOver
             />
             <p className={`flex items-center gap-1.5 text-sm ${status.cls}`}>

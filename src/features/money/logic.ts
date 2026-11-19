@@ -1,5 +1,6 @@
 import { monthRange } from '@/core/dates'
-import type { Budget, DateKey, Expense } from '@/core/types'
+import type { Budget, CategoryColor, DateKey, Expense } from '@/core/types'
+import { CATEGORY_COLORS } from '@/ui/colors'
 
 export const DEFAULT_CATEGORIES = [
   'Food',
@@ -92,4 +93,17 @@ export function allCategories(
   for (const { category } of [...expenses, ...budgets])
     if (!out.includes(category)) out.push(category)
   return out
+}
+
+/** A stable colour per category: defaults get distinct ones, custom names hash into the palette. */
+export function categoryColor(category: string): CategoryColor {
+  const key = category.trim().toLowerCase()
+  const idx = DEFAULT_CATEGORIES.findIndex((c) => c.toLowerCase() === key)
+  let i = idx
+  if (i < 0) {
+    let h = 0
+    for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+    i = h
+  }
+  return CATEGORY_COLORS[i % CATEGORY_COLORS.length] ?? 'teal'
 }

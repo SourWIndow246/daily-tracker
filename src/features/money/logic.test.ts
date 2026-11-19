@@ -3,6 +3,7 @@ import type { Budget, Expense } from '@/core/types'
 import {
   allCategories,
   budgetStatus,
+  categoryColor,
   DEFAULT_CATEGORIES,
   groupByDay,
   monthTotal,
@@ -107,5 +108,17 @@ describe('allCategories', () => {
     expect(cats.slice(0, DEFAULT_CATEGORIES.length)).toEqual([...DEFAULT_CATEGORIES])
     expect(cats).toContain('Pets')
     expect(cats.filter((c) => c === 'Food')).toHaveLength(1)
+  })
+})
+
+describe('categoryColor', () => {
+  it('gives each default category its own colour', () => {
+    const colours = DEFAULT_CATEGORIES.map((c) => categoryColor(c))
+    expect(new Set(colours).size).toBe(DEFAULT_CATEGORIES.length)
+  })
+
+  it('is stable for custom categories, ignoring case', () => {
+    expect(categoryColor('Pets')).toBe(categoryColor('pets'))
+    expect(typeof categoryColor('Pets')).toBe('string')
   })
 })
