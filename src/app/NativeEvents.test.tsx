@@ -110,3 +110,13 @@ describe('NativeEvents', () => {
     await waitFor(() => expect(mocks.syncReminders).toHaveBeenCalled())
   })
 })
+
+describe('backAction with the tab layout', () => {
+  it('steps back from any tab page and only leaves the app from Today', () => {
+    for (const pathname of ['/insights', '/settings', '/tasks']) {
+      expect(backAction({ pathname, hasHistory: true })).toBe('back')
+      expect(backAction({ pathname, hasHistory: false })).toBe('home')
+    }
+    expect(backAction({ pathname: '/', hasHistory: false })).toBe('minimize')
+  })
+})

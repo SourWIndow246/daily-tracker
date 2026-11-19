@@ -46,7 +46,11 @@ export function SignInCode({ email }: { email: string }) {
       <Field
         label="Or enter the code from the email"
         error={error}
-        hint={native ? undefined : 'Handy if the link opens on another device.'}
+        hint={
+          native
+            ? 'The code is 6 to 10 digits.'
+            : 'The code is 6 to 10 digits. Handy if the link opens on another device.'
+        }
       >
         {(p) => (
           <TextInput

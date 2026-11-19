@@ -1,17 +1,15 @@
 import { Suspense, useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
-import { Ellipsis } from 'lucide-react'
-import { motion } from 'motion/react'
+import { NavLink, useLocation, useOutlet } from 'react-router'
+import { Plus } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { select, tap } from '@/core/haptics'
 import { cn } from '@/ui/cn'
-import { DURATION, EASE_OUT, RISE, spring } from '@/ui/motionTokens'
-import { Sheet } from '@/ui/Sheet'
+import { CAN_ANIMATE, DURATION, EASE_OUT, RISE, spring } from '@/ui/motionTokens'
 import { Skeleton } from '@/ui/Skeleton'
 import { ErrorBoundary } from './ErrorBoundary'
-import { QuickAddFab } from './QuickAddFab'
+import { QuickAddSheet } from './QuickAddSheet'
 import { SyncIndicator } from './SyncIndicator'
-import { registry } from './registry'
-
-type NavEntry = (typeof registry.nav)[number]
+import { registry, type NavEntry } from './registry'
 
 /** True once the page has scrolled, so sticky bars can show their hairline only then. */
 function useScrolled(threshold = 4): boolean {
@@ -25,41 +23,30 @@ function useScrolled(threshold = 4): boolean {
   return scrolled
 }
 
-function SidebarLink({
-  item,
-  onNavigate,
-  indicatorId,
-}: {
-  item: NavEntry
-  onNavigate?: () => void
-  /** When set, the active background slides between links that share this id. */
-  indicatorId?: string
-}) {
+function SidebarLink({ item }: { item: NavEntry }) {
   return (
     <NavLink
       to={item.path}
       end={item.path === '/'}
-      onClick={onNavigate}
       className={({ isActive }) =>
         cn(
           'relative isolate flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors duration-150',
           isActive ? 'text-ink' : 'text-ink-muted hover:bg-surface-2/70 hover:text-ink',
-          isActive && !indicatorId && 'bg-surface-2',
         )
       }
     >
       {({ isActive }) => (
         <>
-          {isActive && indicatorId && (
+          {isActive && (
             <motion.span
-              layoutId={indicatorId}
+              layoutId="sidebar-active"
               aria-hidden="true"
               className="absolute inset-0 -z-10 rounded-md border border-line bg-surface-2 shadow-1"
               transition={spring.snappy}
             />
           )}
           <item.icon aria-hidden="true" className={cn('size-5', isActive && 'text-accent')} />
-          {item.label}
+          {item.sidebarLabel}
         </>
       )}
     </NavLink>
@@ -68,10 +55,72 @@ function SidebarLink({
 
 const tabClass = 'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs'
 
+function Tab({ item, pathname }: { item: NavEntry; pathname: string }) {
+  const owned = item.alsoActiveOn.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  return (
+    <NavLink
+      to={item.path}
+      end={item.path === '/'}
+      onClick={() => {
+        if (pathname !== item.path) select()
+      }}
+      className={({ isActive }) =>
+        cn(
+          tabClass,
+          'transition-colors duration-150 active:scale-95',
+          isActive || owned ? 'font-semibold text-accent' : 'text-ink-muted',
+        )
+      }
+    >
+      {({ isActive }) => {
+        const on = isActive || owned
+        return (
+          <>
+            {on && (
+              <motion.span
+                layoutId="tab-indicator"
+                aria-hidden="true"
+                className="absolute inset-x-4 top-0 h-0.5 rounded-sm bg-accent"
+                transition={spring.snappy}
+              />
+            )}
+            <motion.span
+              aria-hidden="true"
+              className="flex"
+              animate={{ y: on ? -2 : 0 }}
+              transition={spring.snappy}
+            >
+              <item.icon aria-hidden="true" className="size-5" />
+            </motion.span>
+            {item.label}
+          </>
+        )
+      }}
+    </NavLink>
+  )
+}
+
 export function Layout() {
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [quickOpen, setQuickOpen] = useState(false)
   const location = useLocation()
+  const outlet = useOutlet()
   const scrolled = useScrolled()
+
+  // Ctrl/Cmd+K toggles quick-add from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setQuickOpen((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const tabs = registry.mobileTabs
+  const split = Math.ceil(tabs.length / 2)
+  const page = <Suspense fallback={<Skeleton className="h-40 w-full" />}>{outlet}</Suspense>
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -86,9 +135,23 @@ export function Layout() {
       <aside className="hidden border-r border-line bg-[var(--surface-glass)] backdrop-blur-md lg:block">
         <div className="sticky top-0 flex h-dvh flex-col p-4">
           <p className="mb-4 px-3 font-display text-2xl font-semibold">Daily</p>
+          <button
+            type="button"
+            onClick={() => {
+              tap()
+              setQuickOpen(true)
+            }}
+            className="mb-3 flex min-h-11 items-center gap-3 rounded-md bg-accent px-3 text-sm font-medium text-accent-ink shadow-1 transition-[filter,scale] hover:brightness-110 active:scale-[0.98]"
+          >
+            <Plus aria-hidden="true" className="size-5" />
+            <span className="flex-1 text-left">Quick add</span>
+            <kbd aria-hidden="true" className="text-xs opacity-80">
+              Ctrl K
+            </kbd>
+          </button>
           <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
             {registry.nav.map((item) => (
-              <SidebarLink key={item.path} item={item} indicatorId="sidebar-active" />
+              <SidebarLink key={item.path} item={item} />
             ))}
           </nav>
           <SyncIndicator className="px-3" />
@@ -113,81 +176,64 @@ export function Layout() {
           className="mx-auto w-full max-w-5xl px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none lg:px-8 lg:pt-8 lg:pb-12"
         >
           <ErrorBoundary resetKey={location.pathname}>
-            {/* Each route fades in and rises a few px. Keyed by pathname, not the query string. */}
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: RISE }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: DURATION.base, ease: EASE_OUT }}
-            >
-              <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-                <Outlet />
-              </Suspense>
-            </motion.div>
+            {/* Quick crossfade and rise per route (keyed by pathname, not the query string). The
+                exit is short so navigating never waits. Tests skip it: nothing may linger. */}
+            {CAN_ANIMATE ? (
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={location.pathname}
+                  initial={{ opacity: 0, y: RISE }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, transition: { duration: 0.1, ease: EASE_OUT } }}
+                  transition={{ duration: DURATION.base, ease: EASE_OUT }}
+                >
+                  {page}
+                </motion.div>
+              </AnimatePresence>
+            ) : (
+              <div key={location.pathname}>{page}</div>
+            )}
           </ErrorBoundary>
         </main>
       </div>
 
-      <QuickAddFab actions={registry.quickAdd} />
-
-      {/* Mobile bottom tab bar: up to four tabs plus More */}
+      {/* Phone tab bar: two tabs, the centre "+", two tabs. "+" opens quick-add; it is not a route. */}
       <nav
         aria-label="Tabs"
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-[var(--surface-glass)] pb-safe backdrop-blur-md lg:hidden"
       >
-        {registry.mobileTabs.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === '/'}
-            className={({ isActive }) =>
-              cn(
-                tabClass,
-                'transition-colors duration-150',
-                isActive ? 'font-semibold text-accent' : 'text-ink-muted',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                {isActive && (
-                  <motion.span
-                    layoutId="tab-indicator"
-                    aria-hidden="true"
-                    className="absolute inset-x-4 top-0 h-0.5 rounded-sm bg-accent"
-                    transition={spring.snappy}
-                  />
-                )}
-                <motion.span
-                  aria-hidden="true"
-                  className="flex"
-                  animate={{ y: isActive ? -2 : 0 }}
-                  transition={spring.snappy}
-                >
-                  <item.icon aria-hidden="true" className="size-5" />
-                </motion.span>
-                {item.label}
-              </>
-            )}
-          </NavLink>
+        {tabs.slice(0, split).map((item) => (
+          <Tab key={item.path} item={item} pathname={location.pathname} />
         ))}
-        <button
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          className={cn(tabClass, 'text-ink-muted')}
-        >
-          <Ellipsis aria-hidden="true" className="size-5" />
-          More
-        </button>
+        <div className="flex items-start justify-center">
+          <motion.button
+            type="button"
+            aria-label="Add to today"
+            aria-haspopup="dialog"
+            onClick={() => {
+              tap()
+              setQuickOpen(true)
+            }}
+            whileTap={{ scale: 0.92 }}
+            transition={spring.snappy}
+            className="shadow-2 -mt-4 flex size-14 items-center justify-center rounded-full bg-accent text-accent-ink"
+          >
+            <motion.span
+              aria-hidden="true"
+              className="flex"
+              animate={{ rotate: quickOpen ? 135 : 0 }}
+              transition={spring.snappy}
+            >
+              <Plus aria-hidden="true" className="size-6" />
+            </motion.span>
+          </motion.button>
+        </div>
+        {tabs.slice(split).map((item) => (
+          <Tab key={item.path} item={item} pathname={location.pathname} />
+        ))}
       </nav>
 
-      <Sheet open={moreOpen} onOpenChange={setMoreOpen} title="More">
-        <nav aria-label="More" className="flex flex-col gap-1">
-          {registry.overflowNav.map((item) => (
-            <SidebarLink key={item.path} item={item} onNavigate={() => setMoreOpen(false)} />
-          ))}
-        </nav>
-      </Sheet>
+      <QuickAddSheet actions={registry.quickAdd} open={quickOpen} onOpenChange={setQuickOpen} />
     </div>
   )
 }

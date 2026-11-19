@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/app/ThemeProvider'
 import { db } from '@/core/db'
@@ -23,7 +24,9 @@ function renderPage() {
   return render(
     <ThemeProvider>
       <ToastProvider>
-        <SettingsPage />
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
       </ToastProvider>
     </ThemeProvider>,
   )

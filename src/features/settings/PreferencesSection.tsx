@@ -14,7 +14,7 @@ import { Segmented } from './Segmented'
 const THEMES = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'Match device' },
+  { value: 'system', label: 'System' },
 ] as const
 
 const WEEK_START = [

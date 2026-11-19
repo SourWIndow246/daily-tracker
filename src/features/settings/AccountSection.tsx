@@ -94,7 +94,7 @@ export function AccountSection() {
     return (
       <Card>
         <CardHeader
-          title="Account and sync"
+          title="Sign in and sync"
           subtitle="Sign in to keep your phone and laptop in step. You can keep using the app without it."
         />
         <form onSubmit={(e) => void sendLink(e)} className="flex flex-col gap-3" noValidate>

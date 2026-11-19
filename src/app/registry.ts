@@ -1,4 +1,5 @@
 import type { FeatureModule } from './feature'
+import { NAV_OVERRIDES, QUICK_ADD_ORDER, type NavOverride, type NavPlacement } from './navConfig'
 import { module as habits } from '@/features/habits'
 import { module as health } from '@/features/health'
 import { module as insights } from '@/features/insights'
@@ -20,12 +21,55 @@ export const features: readonly FeatureModule[] = [
   settings,
 ]
 
-/** Mobile tab bar holds at most this many feature tabs; "More" is the fifth slot. */
+/** Phone tab bar holds at most this many feature tabs; the centre "+" is the fifth slot. */
 const MAX_MOBILE_TABS = 4
 
-type NavEntry = NonNullable<FeatureModule['nav']>
+type ModuleNav = NonNullable<FeatureModule['nav']>
 
-export function buildRegistry(modules: readonly FeatureModule[]) {
+/** A nav entry after navConfig overrides: what Layout and the Me page render. */
+export interface NavEntry extends Omit<ModuleNav, 'mobileTab'> {
+  id: string
+  placement: NavPlacement
+  /** Label for the laptop sidebar. */
+  sidebarLabel: string
+  alsoActiveOn: readonly string[]
+}
+
+function resolveNav(id: string, nav: ModuleNav, override: NavOverride | undefined): NavEntry {
+  const label = override?.label ?? nav.label
+  return {
+    id,
+    label,
+    sidebarLabel: override?.sidebarLabel ?? label,
+    icon: override?.icon ?? nav.icon,
+    path: nav.path,
+    order: override?.order ?? nav.order,
+    // Modules with no override keep their own `mobileTab` flag.
+    placement: override?.placement ?? (nav.mobileTab ? 'tab' : 'sidebar-only'),
+    alsoActiveOn: override?.alsoActiveOn ?? [],
+  }
+}
+
+/** Items with a known position sort by it; unknown ids keep registration order at the end. */
+export function orderByIds<T extends { id: string }>(
+  items: readonly T[],
+  order: readonly string[],
+): T[] {
+  const rank = (id: string) => {
+    const at = order.indexOf(id)
+    return at === -1 ? order.length : at
+  }
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => rank(a.item.id) - rank(b.item.id) || a.index - b.index)
+    .map((x) => x.item)
+}
+
+export function buildRegistry(
+  modules: readonly FeatureModule[],
+  overrides: Readonly<Record<string, NavOverride>> = NAV_OVERRIDES,
+  quickAddOrder: readonly string[] = QUICK_ADD_ORDER,
+) {
   const ids = new Set<string>()
   const paths = new Set<string>()
   for (const m of modules) {
@@ -37,16 +81,23 @@ export function buildRegistry(modules: readonly FeatureModule[]) {
     }
   }
   const nav: NavEntry[] = modules
-    .flatMap((m) => (m.nav ? [m.nav] : []))
+    .flatMap((m) => (m.nav ? [resolveNav(m.id, m.nav, overrides[m.id])] : []))
+    .filter((n) => n.placement !== 'hidden')
     .sort((a, b) => a.order - b.order)
-  const mobileTabs = nav.filter((n) => n.mobileTab).slice(0, MAX_MOBILE_TABS)
+  const mobileTabs = nav.filter((n) => n.placement === 'tab').slice(0, MAX_MOBILE_TABS)
   return {
     routes: modules.flatMap((m) => m.routes),
+    /** Everything shown in the laptop sidebar, in order. */
     nav,
     mobileTabs,
+    /** Entries linked from the Me page. */
+    meLinks: nav.filter((n) => n.placement === 'me'),
     overflowNav: nav.filter((n) => !mobileTabs.includes(n)),
     todayWidgets: modules.flatMap((m) => m.todayWidgets ?? []).sort((a, b) => a.order - b.order),
-    quickAdd: modules.flatMap((m) => m.quickAdd ?? []),
+    quickAdd: orderByIds(
+      modules.flatMap((m) => m.quickAdd ?? []),
+      quickAddOrder,
+    ),
     insightCards: modules.flatMap((m) => m.insightCards ?? []).sort((a, b) => a.order - b.order),
   }
 }

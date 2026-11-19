@@ -58,23 +58,50 @@ describe('buildRegistry', () => {
   })
 })
 
+describe('nav overrides', () => {
+  const nav = (path: string, order: number) => ({ label: path, icon: Sun, path, order })
+  it('applies label, order and placement from the override map', () => {
+    const r = buildRegistry(
+      [
+        mod('a', { nav: nav('/a', 1) }),
+        mod('b', { nav: nav('/b', 2) }),
+        mod('c', { nav: nav('/c', 3) }),
+        mod('d', { nav: nav('/d', 4) }),
+      ],
+      {
+        a: { placement: 'me', order: 9 },
+        b: { placement: 'tab', order: 2, label: 'Bee', sidebarLabel: 'Bee side' },
+        c: { placement: 'hidden', order: 3 },
+        d: { placement: 'tab', order: 1 },
+      },
+    )
+    expect(r.nav.map((n) => n.id)).toEqual(['d', 'b', 'a'])
+    expect(r.mobileTabs.map((n) => n.label)).toEqual(['/d', 'Bee'])
+    expect(r.nav.find((n) => n.id === 'b')?.sidebarLabel).toBe('Bee side')
+    expect(r.meLinks.map((n) => n.id)).toEqual(['a'])
+  })
+  it('orders quick-add by id list, unknown ids last in registration order', () => {
+    const q = (id: string) => ({ id, label: id, icon: Sun, Component: Dummy })
+    const r = buildRegistry([mod('x', { quickAdd: [q('z'), q('b'), q('y'), q('a')] })], {}, [
+      'a',
+      'b',
+    ])
+    expect(r.quickAdd.map((i) => i.id)).toEqual(['a', 'b', 'z', 'y'])
+  })
+})
+
 describe('registry (real stubs)', () => {
-  it('registers every feature with the nav entries from the briefs', () => {
-    expect(registry.nav.map((n) => [n.label, n.path, n.order])).toEqual([
-      ['Today', '/', 1],
-      ['Habits', '/habits', 2],
-      ['Insights', '/insights', 3],
-      ['Tasks', '/tasks', 4],
-      ['Money', '/money', 5],
-      ['Journal', '/journal', 6],
-      ['Health', '/health', 7],
-      ['Settings', '/settings', 9],
+  it('registers every feature, with Tasks, Money and Journal off the tab bar', () => {
+    expect(registry.nav.map((n) => [n.sidebarLabel, n.path])).toEqual([
+      ['Today', '/'],
+      ['Habits', '/habits'],
+      ['Tasks', '/tasks'],
+      ['Money', '/money'],
+      ['Journal', '/journal'],
+      ['Trends', '/insights'],
+      ['Settings', '/settings'],
     ])
-    expect(registry.mobileTabs.map((n) => n.label)).toEqual([
-      'Today',
-      'Habits',
-      'Insights',
-      'Journal',
-    ])
+    expect(registry.mobileTabs.map((n) => n.label)).toEqual(['Today', 'Habits', 'Trends', 'Me'])
+    expect(registry.meLinks.map((n) => n.label)).toEqual(['Tasks', 'Money', 'Journal'])
   })
 })

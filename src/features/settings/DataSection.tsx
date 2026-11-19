@@ -74,7 +74,7 @@ export function DataSection() {
   return (
     <Card>
       <CardHeader
-        title="Your data"
+        title="Backup and export"
         subtitle="Everything lives on this device first. Back it up whenever you like."
       />
       <div className="flex flex-col gap-6">
