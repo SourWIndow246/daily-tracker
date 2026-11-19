@@ -4,6 +4,7 @@
  *   startSync()        call once at app start (returns a cleanup function)
  *   useSyncSession()   { configured, user } for the settings page
  *   signIn / signOut / syncNow / deleteCloudData   actions for that page
+ *   pauseSync / resumeSync   hold sync still around destructive actions
  *
  * Sync status itself lives in `core/syncStatus` (read it with `useSyncStatus`).
  */
@@ -113,3 +114,10 @@ export const syncNow = (): Promise<void> =>
 /** Remove every row the signed-in user has on the server. Local data is untouched. */
 export const deleteCloudData = (): Promise<void> =>
   Promise.resolve().then(() => need().adapter.deleteAll())
+/**
+ * Stop syncing and wait until any pass in flight has finished. Pair every call with `resumeSync()`
+ * (in a `finally`). Safe when sync is not configured.
+ */
+export const pauseSync = (): Promise<void> =>
+  running ? running.controller.pause() : Promise.resolve()
+export const resumeSync = (): void => running?.controller.resume()

@@ -17,6 +17,13 @@ export interface ControllerOptions {
 export interface SyncController {
   /** Run a pass now (the "Sync now" button). Joins a pass already in flight; ignores backoff. */
   syncNow(): Promise<void>
+  /**
+   * Block new passes and wait for the one in flight to finish. Used around destructive actions
+   * (delete everything) so a pass cannot re-upload or re-download data mid-way. Calls nest.
+   */
+  pause(): Promise<void>
+  /** Undo one `pause()`; when none remain, sync catches up. */
+  resume(): void
   /** Remove every listener and timer. */
   stop(): void
 }
@@ -46,12 +53,18 @@ export function createSyncController(opts: ControllerOptions): SyncController {
 
   if (!adapter) {
     setSyncStatus({ status: 'signed-out', error: null })
-    return { syncNow: () => Promise.resolve(), stop: () => {} }
+    return {
+      syncNow: () => Promise.resolve(),
+      pause: () => Promise.resolve(),
+      resume: () => {},
+      stop: () => {},
+    }
   }
   // Narrowed copy for the closures below.
   const transport: SyncAdapter = adapter
 
   let stopped = false
+  let pauses = 0
   let inFlight: Promise<void> | null = null
   let again = false
   let failures = 0
@@ -91,7 +104,7 @@ export function createSyncController(opts: ControllerOptions): SyncController {
   }
 
   function run(manual: boolean): Promise<void> {
-    if (stopped) return Promise.resolve()
+    if (stopped || pauses > 0) return Promise.resolve()
     if (inFlight) {
       again = true // something changed mid-pass: go once more when it ends
       return inFlight
@@ -102,7 +115,7 @@ export function createSyncController(opts: ControllerOptions): SyncController {
         do {
           again = false
           await pass()
-        } while (again && failures === 0 && !stopped)
+        } while (again && failures === 0 && !stopped && pauses === 0)
       } finally {
         inFlight = null
       }
@@ -147,6 +160,15 @@ export function createSyncController(opts: ControllerOptions): SyncController {
 
   return {
     syncNow: () => run(true),
+    async pause() {
+      pauses++
+      clearTimeout(debounceTimer)
+      clearTimeout(retryTimer)
+      await inFlight
+    },
+    resume() {
+      if (pauses > 0 && --pauses === 0) trigger()
+    },
     stop() {
       stopped = true
       unsubBus()

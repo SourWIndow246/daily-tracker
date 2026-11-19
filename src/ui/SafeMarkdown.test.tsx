@@ -45,4 +45,21 @@ describe('SafeMarkdown', () => {
     expect(a).toHaveAttribute('target', '_blank')
     expect(a).toHaveAttribute('rel', 'noopener noreferrer')
   })
+
+  it.each([
+    ['video poster', '<video poster="https://t.test/p.png"></video>'],
+    ['audio src', '<audio src="https://t.test/a.mp3"></audio>'],
+    ['svg image href', '<svg><image href="https://t.test/p.png"/></svg>'],
+    ['picture srcset', '<picture><source srcset="https://t.test/p.png"><b>x</b></picture>'],
+    ['track src', '<video><track src="https://t.test/t.vtt"></video>'],
+    ['math', '<math><mi>x</mi></math>'],
+    ['embed', '<embed src="https://t.test/x">'],
+    ['object', '<object data="https://t.test/x"></object>'],
+    ['style attribute', '<p style="background:url(https://t.test/p.png)">x</p>'],
+  ])('leaves no remote-loading markup for %s', (_name, src) => {
+    const html = renderMarkdown(src)
+    expect(html).not.toMatch(/<(video|audio|svg|image|picture|source|track|math|embed|object)\b/i)
+    expect(html).not.toMatch(/\b(src|srcset|poster|style|data)\s*=/i)
+    expect(html).not.toContain('t.test')
+  })
 })

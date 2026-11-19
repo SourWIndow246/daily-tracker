@@ -72,6 +72,7 @@ export function WorkoutFields({ value, onChange, errors }: Props) {
         {(p) => (
           <TextInput
             {...p}
+            maxLength={5000}
             value={value.note ?? ''}
             onChange={(e) => onChange({ ...value, note: e.target.value })}
           />

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { deleteCloudData, useSyncSession } from '@/core/sync'
+import { deleteCloudData, pauseSync, resumeSync, useSyncSession } from '@/core/sync'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Sheet } from '@/ui/Sheet'
@@ -26,6 +26,8 @@ export function DeleteDataSheet({ open, onClose }: { open: boolean; onClose: () 
   async function run() {
     setBusy(true)
     setError(undefined)
+    // Hold sync still so a pass cannot re-download or re-upload data while it is being deleted.
+    await pauseSync()
     try {
       // Cloud first: if it fails we stop before touching anything, so nothing is half done.
       if (alsoCloud && user) await deleteCloudData()
@@ -41,6 +43,7 @@ export function DeleteDataSheet({ open, onClose }: { open: boolean; onClose: () 
           : 'Something went wrong and nothing was removed. Try again.',
       )
     } finally {
+      resumeSync()
       setBusy(false)
     }
   }
@@ -50,7 +53,7 @@ export function DeleteDataSheet({ open, onClose }: { open: boolean; onClose: () 
       open={open}
       onOpenChange={(o) => !o && close()}
       title="Delete all local data?"
-      description="This removes every habit, log, task, entry and setting from this device. It cannot be undone, so export a backup first if you might want it."
+      description="This removes every habit, log, task, entry and setting from this device. It cannot be undone, so export a backup first if you might want it. Other devices you are signed in on keep their own copy until you clear them too."
     >
       <div className="flex flex-col gap-4">
         {user && (
@@ -63,7 +66,8 @@ export function DeleteDataSheet({ open, onClose }: { open: boolean; onClose: () 
             />
             <span>
               Also delete my copy in the cloud. Without this, your cloud copy stays and will sync
-              back to this device the next time you sign in.
+              back to this device. Other signed-in devices keep their own local copy until you clear
+              them too.
             </span>
           </label>
         )}

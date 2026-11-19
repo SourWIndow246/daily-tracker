@@ -70,4 +70,42 @@ describe('wire mapping', () => {
     expect(PG_TABLE.habitLogs).toBe('habit_logs')
     expect(Object.keys(PG_TABLE)).toHaveLength(10)
   })
+
+  it('sends explicit null for a cleared optional column so the server forgets the old text', () => {
+    const base = {
+      id: 'x',
+      userId: 'u',
+      createdAt: 1,
+      updatedAt: 2,
+      deletedAt: null,
+      dirty: 1 as const,
+    }
+    const mood = { ...base, date: '2026-01-01', mood: 3 as const, energy: 3 as const, tags: [] }
+    expect(toWire('moodLogs', mood)).toHaveProperty('note', null)
+    expect(toWire('moodLogs', { ...mood, note: 'hi' })).toHaveProperty('note', 'hi')
+    const workout = { ...base, date: '2026-01-01', type: 'Run', minutes: 5, intensity: 1 as const }
+    expect(toWire('workouts', workout)).toHaveProperty('note', null)
+    const expense = { ...base, date: '2026-01-01', amount: 1, category: 'Food' }
+    expect(toWire('expenses', expense)).toHaveProperty('note', null)
+    const journal = { ...base, date: '2026-01-01', body: '' }
+    expect(toWire('journal', journal)).toHaveProperty('prompt', null)
+    // Tables without optional columns gain nothing.
+    expect(toWire('habits', habit)).not.toHaveProperty('note')
+  })
+
+  it('maps a null optional column back to an absent key (both directions agree)', () => {
+    const wire = toWire('journal', {
+      id: 'x',
+      userId: 'u',
+      createdAt: 1,
+      updatedAt: 2,
+      deletedAt: null,
+      dirty: 1,
+      date: '2026-01-01',
+      body: 'b',
+    })
+    const back = fromWire(wire)
+    expect(back).not.toBeNull()
+    expect('prompt' in (back ?? {})).toBe(false)
+  })
 })

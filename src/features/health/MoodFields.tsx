@@ -112,6 +112,7 @@ export function MoodFields({ value, onChange, knownTags }: Props) {
             <TextArea
               {...p}
               rows={2}
+              maxLength={5000}
               ref={noteRef}
               value={value.note}
               onChange={(e) => onChange({ ...value, note: e.target.value })}

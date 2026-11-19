@@ -1,9 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { TABLE_NAMES, type RowOf, type TableName } from '../types'
 import type { PullResult, SyncAdapter, SyncUser } from './types'
+import { isPlausibleCursor, keysetAfter } from './paging'
 import { PG_TABLE, toWire } from './wire'
 
-/** PostgREST returns at most 1000 rows per request, so pulls page in blocks of this size. */
+/** Rows requested per page. The server may return fewer (its own max-rows setting). */
 const PAGE = 1000
 
 interface SupabaseEnv {
@@ -102,21 +103,29 @@ export function supabaseAdapterFromClient(client: SupabaseClient): SyncAdapter {
     async pull(table, since): Promise<PullResult> {
       const rows: unknown[] = []
       let cursor = since
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await client
-          .from(PG_TABLE[table])
-          .select('*')
-          .gte('synced_at', since) // inclusive: rows sharing the last cursor are re-read, harmlessly
+      // Keyset paging on (synced_at, id): offsets shift when rows change mid-pull and would skip rows.
+      let after: { syncedAt: number; id: string } | null = null
+      for (;;) {
+        let q = client.from(PG_TABLE[table]).select('*')
+        // First page is inclusive of the cursor: rows sharing it are re-read, harmlessly.
+        q = after ? q.or(keysetAfter(after.syncedAt, after.id)) : q.gte('synced_at', since)
+        const { data, error } = await q
           .order('synced_at', { ascending: true })
           .order('id', { ascending: true })
-          .range(from, from + PAGE - 1)
+          .limit(PAGE)
         if (error) throw error
+        // A server may cap pages below PAGE, so only an empty page proves we are done.
+        if (data.length === 0) break
         for (const r of data) {
           rows.push(r)
-          const s = (r as { synced_at?: unknown }).synced_at
-          if (typeof s === 'number') cursor = Math.max(cursor, s)
+          const { synced_at: s } = r as { synced_at?: unknown }
+          if (isPlausibleCursor(s)) cursor = Math.max(cursor, s)
         }
-        if (data.length < PAGE) break
+        const last = data[data.length - 1] as { synced_at?: unknown; id?: unknown }
+        if (typeof last.synced_at !== 'number' || typeof last.id !== 'string') break
+        // No forward progress means the server ignored the filter: stop rather than loop forever.
+        if (after && after.syncedAt === last.synced_at && after.id === last.id) break
+        after = { syncedAt: last.synced_at, id: last.id }
       }
       return { rows, cursor }
     },

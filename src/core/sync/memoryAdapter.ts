@@ -21,6 +21,8 @@ export interface MemoryBackend {
   /** Runs after a push has been accepted but before it resolves: lets a test edit mid-sync. */
   onPush: (() => Promise<void> | void) | null
   pushCalls: number
+  /** Row ids the "database" refuses (like a CHECK violation). A batch containing one fails whole. */
+  rejectIds: Set<string>
   /** Plant a raw row exactly as given (e.g. a malformed one). */
   inject(userId: string, table: TableName, row: Record<string, unknown>): void
   /** Rows currently stored for a user. */
@@ -50,6 +52,7 @@ export function createMemoryBackend(): MemoryBackend {
     online: true,
     onPush: null,
     pushCalls: 0,
+    rejectIds: new Set(),
     inject(userId, table, row) {
       const id = String(row.id ?? `raw-${++clock}`)
       tableOf(userId, table).set(id, {
@@ -93,6 +96,10 @@ export function createMemoryBackend(): MemoryBackend {
           const u = need()
           backend.pushCalls++
           const t = tableOf(u.id, table)
+          // Like one SQL statement: a refused row fails the whole batch and stores nothing.
+          if (rows.some((r) => backend.rejectIds.has(r.id))) {
+            throw Object.assign(new Error('new row violates check constraint'), { code: '23514' })
+          }
           for (const row of rows) {
             if (row.userId !== u.id) throw new Error('Row violates row-level security')
             const existing = t.get(row.id)

@@ -140,4 +140,39 @@ describe('createSyncController', () => {
     await new Promise((r) => setTimeout(r, 80))
     expect(backend.pushCalls).toBe(0)
   })
+
+  it('pause() waits for the pass in flight and blocks new ones until resume()', async () => {
+    await adapter.signIn('me@example.com')
+    let pulls = 0
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    const slow: SyncAdapter = {
+      ...adapter,
+      pull: async (t, since) => {
+        pulls++
+        if (pulls === 1) await gate
+        return adapter.pull(t, since)
+      },
+    }
+    const c = start(slow)
+    await vi.waitFor(() => expect(pulls).toBe(1)) // a pass is now held open
+
+    let paused = false
+    const p = c.pause().then(() => (paused = true))
+    await new Promise((r) => setTimeout(r, 30))
+    expect(paused).toBe(false) // still waiting on the in-flight pass
+    release()
+    await p
+    expect(paused).toBe(true)
+
+    const before = pulls
+    await create('habits', habit) // would normally schedule a push
+    await c.syncNow() // manual syncs are blocked too
+    await new Promise((r) => setTimeout(r, 80))
+    expect(pulls).toBe(before)
+    expect(backend.pushCalls).toBe(0)
+
+    c.resume()
+    await vi.waitFor(() => expect(backend.rows('user:me@example.com', 'habits')).toHaveLength(1))
+  })
 })

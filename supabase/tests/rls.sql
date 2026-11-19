@@ -1,9 +1,11 @@
 -- Row-level-security proof: user B cannot read or write user A's rows; the anon role gets nothing.
 --
--- Run against a scratch or local project (for example `supabase db reset` then `supabase db query
--- --file supabase/tests/rls.sql`, or paste it into the SQL editor). It creates two throwaway users,
--- runs its checks, and ends with ROLLBACK, so it leaves no data behind. Any failed check raises an
--- exception and aborts the script; reaching the final NOTICE means every check passed.
+-- Run against a scratch or local project as the Supabase `postgres` role (it needs to insert into
+-- auth.users and to switch roles), for example:
+--   psql -v ON_ERROR_STOP=1 "$DB_URL" -f supabase/tests/rls.sql
+-- or paste it into the SQL editor. It creates two throwaway users, runs its checks, and ends with
+-- ROLLBACK, so it leaves no data behind. Any failed check raises an exception and aborts the script;
+-- reaching the final NOTICE means every check passed.
 --
 -- Do NOT run it against a project holding real data you cannot afford to lose: although it rolls
 -- back, it is a privileged script and belongs on a throwaway database.
@@ -17,9 +19,10 @@ values
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'authenticated', 'authenticated', 'b@example.test');
 
 -- To act as a user: set the JWT claims Supabase would set, then drop to the authenticated role.
--- To go back to the owner role: reset role.
+-- To go back to the owner role: reset role AND clear the claims, so nothing leaks into owner checks.
 
 -- 1. User A can insert and read their own row ------------------------------------------------
+reset role;
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}', true);
 set local role authenticated;
 
@@ -36,6 +39,7 @@ $$;
 
 -- 2. User B sees nothing and cannot touch A's row ----------------------------------------------
 reset role;
+select set_config('request.jwt.claims', '', true);
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);
 set local role authenticated;
 
@@ -78,6 +82,7 @@ $$;
 
 -- 3. The owner view confirms A's row is untouched ---------------------------------------------
 reset role;
+select set_config('request.jwt.claims', '', true);
 do $$
 begin
   assert (select amount from public.expenses
@@ -86,17 +91,44 @@ begin
 end;
 $$;
 
--- 4. The server keeps the newer write (last-write-wins guard) ----------------------------------
+-- 3b. A cannot hand their own row to B ---------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}', true);
 set local role authenticated;
 do $$
 begin
-  -- A stale copy (updated_at 500 < stored 1000) is ignored...
+  begin
+    update public.expenses set user_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    where id = '11111111-1111-4111-8111-111111111111';
+    raise exception 'A reassigned a row to B';
+  exception when insufficient_privilege or raise_exception then
+    if sqlerrm like 'A reassigned%' then raise; end if; -- expected: policy or trigger refusal
+  end;
+end;
+$$;
+
+-- 4. The server keeps the newer write (last-write-wins guard) ----------------------------------
+-- (still acting as A)
+do $$
+declare
+  before_sync bigint;
+  stale_sync  bigint;
+begin
+  select synced_at into before_sync from public.expenses
+  where id = '11111111-1111-4111-8111-111111111111';
+
+  -- A stale copy (updated_at 500 < stored 1000) keeps the stored content but still bumps synced_at,
+  -- so the device that pushed it pulls the winner on its next pass instead of assuming it won.
   insert into public.expenses (id, user_id, created_at, updated_at, date, amount, category)
   values ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
           1000, 500, '2026-01-01', 1, 'Stale')
-  on conflict (id) do update set amount = excluded.amount, updated_at = excluded.updated_at;
-  assert (select amount from public.expenses) = 12500, 'stale write must be ignored';
+  on conflict (id) do update set amount = excluded.amount, updated_at = excluded.updated_at,
+                                 category = excluded.category;
+  select synced_at into stale_sync from public.expenses
+  where id = '11111111-1111-4111-8111-111111111111';
+  assert (select amount from public.expenses) = 12500, 'stale write must not change the content';
+  assert (select updated_at from public.expenses) = 1000, 'stale write must keep the stored updated_at';
+  assert (select category from public.expenses) = 'Food', 'stale write must keep the stored category';
+  assert stale_sync > before_sync, 'stale write must still bump synced_at';
 
   -- ...and a newer one is applied.
   insert into public.expenses (id, user_id, created_at, updated_at, date, amount, category)
@@ -104,6 +136,77 @@ begin
           1000, 2000, '2026-01-01', 99, 'Fresh')
   on conflict (id) do update set amount = excluded.amount, updated_at = excluded.updated_at;
   assert (select amount from public.expenses) = 99, 'newer write must win';
+  assert (select synced_at from public.expenses) > stale_sync, 'synced_at must keep growing';
+end;
+$$;
+
+-- 4b. Journal and mood_logs are isolated the same way ------------------------------------------
+-- (still acting as A)
+insert into public.journal (id, user_id, created_at, updated_at, date, body)
+values ('33333333-3333-4333-8333-333333333333', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, '2026-01-01', 'private words');
+insert into public.mood_logs (id, user_id, created_at, updated_at, date, mood, energy, note)
+values ('44444444-4444-4444-8444-444444444444', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, '2026-01-01', 4, 3, 'private mood');
+
+do $$
+begin
+  assert (select count(*) from public.journal) = 1, 'A should see their journal entry';
+  assert (select count(*) from public.mood_logs) = 1, 'A should see their mood log';
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare
+  n integer;
+begin
+  assert (select count(*) from public.journal) = 0, 'B must not read A''s journal';
+  assert (select count(*) from public.mood_logs) = 0, 'B must not read A''s mood logs';
+
+  update public.journal set body = 'x' where id = '33333333-3333-4333-8333-333333333333';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not update A''s journal';
+  delete from public.journal where id = '33333333-3333-4333-8333-333333333333';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not delete A''s journal';
+
+  update public.mood_logs set note = 'x' where id = '44444444-4444-4444-8444-444444444444';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not update A''s mood log';
+  delete from public.mood_logs where id = '44444444-4444-4444-8444-444444444444';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not delete A''s mood log';
+
+  begin
+    insert into public.journal (id, user_id, created_at, updated_at, date, body)
+    values ('55555555-5555-4555-8555-555555555555', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-01', 'spoof');
+    raise exception 'B inserted a journal entry as A';
+  exception when insufficient_privilege then
+    null; -- expected: row-level security refusal
+  end;
+  begin
+    insert into public.mood_logs (id, user_id, created_at, updated_at, date, mood, energy)
+    values ('66666666-6666-4666-8666-666666666666', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-01', 3, 3);
+    raise exception 'B inserted a mood log as A';
+  exception when insufficient_privilege then
+    null; -- expected: row-level security refusal
+  end;
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '', true);
+do $$
+begin
+  assert (select body from public.journal
+          where id = '33333333-3333-4333-8333-333333333333') = 'private words', 'journal unchanged';
+  assert (select note from public.mood_logs
+          where id = '44444444-4444-4444-8444-444444444444') = 'private mood', 'mood log unchanged';
 end;
 $$;
 
@@ -122,20 +225,30 @@ begin
 end;
 $$;
 
--- 6. Every synced table has RLS switched on ---------------------------------------------------
+-- 6. Every synced table: RLS on and forced, exactly four policies; trigger function not definer -
 reset role;
+select set_config('request.jwt.claims', '', true);
 do $$
 declare
-  missing text;
+  tbl text;
+  tables text[] := array['habits','habit_logs','mood_logs','sleep_logs','water_logs',
+                         'workouts','expenses','budgets','tasks','journal'];
+  n integer;
 begin
-  select string_agg(c.relname, ', ') into missing
-  from pg_class c
-  join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public'
-    and c.relname in ('habits','habit_logs','mood_logs','sleep_logs','water_logs',
-                      'workouts','expenses','budgets','tasks','journal')
-    and not c.relrowsecurity;
-  assert missing is null, format('RLS is off for: %s', missing);
+  foreach tbl in array tables loop
+    assert (select c.relrowsecurity from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+            where ns.nspname = 'public' and c.relname = tbl), format('RLS is off for %s', tbl);
+    assert (select c.relforcerowsecurity from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+            where ns.nspname = 'public' and c.relname = tbl), format('RLS is not forced for %s', tbl);
+    select count(*) into n from pg_policies where schemaname = 'public' and tablename = tbl;
+    assert n = 4, format('%s should have exactly 4 policies, found %s', tbl, n);
+    assert not has_table_privilege('anon', format('public.%I', tbl), 'select'),
+      format('anon must have no access to %s', tbl);
+  end loop;
+
+  assert (select not p.prosecdef from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+          where ns.nspname = 'public' and p.proname = 'sync_guard'),
+    'sync_guard must not be security definer';
 end;
 $$;
 

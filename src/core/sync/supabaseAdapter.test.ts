@@ -42,13 +42,14 @@ describe('createSupabaseAdapter (environment gate)', () => {
 
 // A hand-rolled stand-in for the slice of the supabase-js client the adapter uses.
 function fakeClient(pages: Record<string, unknown>[][] = [[]]) {
-  const calls: { upsert: unknown[]; deleted: string[]; filters: unknown[][]; ranges: number[][] } =
-    {
-      upsert: [],
-      deleted: [],
-      filters: [],
-      ranges: [],
-    }
+  const calls: {
+    upsert: unknown[]
+    deleted: string[]
+    gte: unknown[][]
+    or: string[]
+    orders: string[]
+    limits: number[]
+  } = { upsert: [], deleted: [], gte: [], or: [], orders: [], limits: [] }
   let page = 0
   const from = (table: string) => ({
     upsert: (rows: unknown, options: unknown) => {
@@ -57,10 +58,11 @@ function fakeClient(pages: Record<string, unknown>[][] = [[]]) {
     },
     select: () => {
       const q = {
-        gte: (col: string, v: number) => (calls.filters.push([col, v]), q),
-        order: () => q,
-        range: (a: number, b: number) => {
-          calls.ranges.push([a, b])
+        gte: (col: string, v: number) => (calls.gte.push([col, v]), q),
+        or: (f: string) => (calls.or.push(f), q),
+        order: (col: string) => (calls.orders.push(col), q),
+        limit: (n: number) => {
+          calls.limits.push(n)
           return Promise.resolve({ data: pages[page++] ?? [], error: null })
         },
       }
@@ -109,17 +111,43 @@ describe('supabase adapter transport', () => {
     expect(rows[0]).not.toHaveProperty('dirty')
   })
 
-  it('pulls inclusively from the cursor, pages through results and returns the max cursor', async () => {
-    const full = Array.from({ length: 1000 }, (_, i) => ({ id: `a${i}`, synced_at: 10 }))
-    const { client, calls } = fakeClient([full, [{ id: 'z', synced_at: 25, user_id: 'u1' }]])
-    const res = await supabaseAdapterFromClient(client).pull('habits', 7)
-    expect(calls.filters[0]).toEqual(['synced_at', 7])
-    expect(calls.ranges).toEqual([
-      [0, 999],
-      [1000, 1999],
+  it('pages by keyset on (synced_at, id) and stops only on an empty page', async () => {
+    const id = (n: number) => `0190a1a0-0000-7000-8000-${String(n).padStart(12, '0')}`
+    // The server may cap pages below our limit, so a short page must not end the pull.
+    const { client, calls } = fakeClient([
+      [
+        { id: id(1), synced_at: 10 },
+        { id: id(2), synced_at: 10 },
+      ],
+      [{ id: id(3), synced_at: 25, user_id: 'u1' }],
+      [],
     ])
-    expect(res.rows).toHaveLength(1001)
+    const res = await supabaseAdapterFromClient(client).pull('habits', 7)
+    expect(calls.gte).toEqual([['synced_at', 7]])
+    expect(calls.or).toEqual([
+      `synced_at.gt.10,and(synced_at.eq.10,id.gt.${id(2)})`,
+      `synced_at.gt.25,and(synced_at.eq.25,id.gt.${id(3)})`,
+    ])
+    expect(calls.orders).toEqual(['synced_at', 'id', 'synced_at', 'id', 'synced_at', 'id'])
+    expect(calls.limits).toEqual([1000, 1000, 1000])
+    expect(res.rows).toHaveLength(3)
     expect(res.cursor).toBe(25)
+  })
+
+  it('ignores implausible synced_at values when moving the cursor', async () => {
+    const id = (n: number) => `0190a1a0-0000-7000-8000-${String(n).padStart(12, '0')}`
+    const future = Date.now() + 60 * 60_000
+    const { client } = fakeClient([
+      [
+        { id: id(1), synced_at: 30 },
+        { id: id(2), synced_at: future },
+        { id: id(3), synced_at: 'junk' },
+      ],
+      [],
+    ])
+    const res = await supabaseAdapterFromClient(client).pull('habits', 7)
+    expect(res.cursor).toBe(30)
+    expect(res.rows).toHaveLength(3)
   })
 
   it('keeps the cursor where it was when nothing came back', async () => {

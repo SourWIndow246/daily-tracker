@@ -12,9 +12,28 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 /** Markdown to sanitised HTML string. Prefer <SafeMarkdown> in components. */
 export function renderMarkdown(source: string): string {
   const html = marked.parse(source, { async: false, gfm: true, breaks: true })
+  // Anything that makes the browser fetch a URL by itself (tracking pixels) is removed, not just
+  // images: media, svg, picture/source and srcset/poster/src attributes all count.
   return DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true },
     ADD_ATTR: ['target'],
-    FORBID_TAGS: ['img', 'style', 'form', 'input', 'button'],
-    FORBID_ATTR: ['style'],
+    FORBID_TAGS: [
+      'img',
+      'picture',
+      'source',
+      'video',
+      'audio',
+      'track',
+      'style',
+      'form',
+      'input',
+      'button',
+      'svg',
+      'math',
+      'iframe',
+      'object',
+      'embed',
+    ],
+    FORBID_ATTR: ['style', 'srcset', 'poster', 'src'],
   })
 }

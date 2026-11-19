@@ -5,7 +5,7 @@ import { ThemeProvider } from '@/app/ThemeProvider'
 import { db } from '@/core/db'
 import { create } from '@/core/repo'
 import { getSettings, setSettings } from '@/core/settings'
-import { startSync } from '@/core/sync'
+import { startSync, syncNow } from '@/core/sync'
 import { createMemoryBackend, type MemoryBackend } from '@/core/sync/memoryAdapter'
 import { setSyncStatus } from '@/core/syncStatus'
 import { ToastProvider } from '@/ui/Toast'
@@ -115,6 +115,47 @@ describe('account', () => {
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
   })
+
+  async function signedInPage() {
+    const device = backend.device()
+    stopSync?.()
+    stopSync = startSync(device)
+    await device.signIn('me@example.com')
+    await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
+    renderPage()
+    await screen.findByText('Signed in as me@example.com')
+    return userEvent.setup()
+  }
+
+  it('plain sign out keeps the data on this device', async () => {
+    const user = await signedInPage()
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+    expect(await db.tasks.count()).toBe(1)
+  })
+
+  it('sign out and remove data asks first, then clears this device only', async () => {
+    const user = await signedInPage()
+    await user.click(
+      screen.getByRole('button', { name: 'Sign out and remove data from this device' }),
+    )
+    // Nothing happens until the warning is confirmed.
+    expect(await db.tasks.count()).toBe(1)
+    expect(screen.getByText(/not synced yet will be lost/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Yes, remove it' }))
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+    await waitFor(async () => expect(await db.tasks.count()).toBe(0))
+  })
+
+  it('cancelling the removal keeps everything', async () => {
+    const user = await signedInPage()
+    await user.click(
+      screen.getByRole('button', { name: 'Sign out and remove data from this device' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Signed in as me@example.com')).toBeInTheDocument()
+    expect(await db.tasks.count()).toBe(1)
+  })
 })
 
 describe('data', () => {
@@ -193,6 +234,47 @@ describe('data', () => {
     await user.type(within(again).getByLabelText('Type DELETE to confirm'), 'DELETE')
     await user.click(within(again).getByRole('button', { name: 'Delete everything' }))
     await waitFor(() => expect(backend.rows('user:me@example.com', 'tasks')).toHaveLength(0))
+  })
+})
+
+describe('delete while signed in', () => {
+  it('holds sync still while the cloud copy is deleted, then resumes', async () => {
+    const device = backend.device()
+    const events: string[] = []
+    const wrapped = {
+      ...device,
+      pull: (t: Parameters<typeof device.pull>[0], since: number) => {
+        events.push('pull')
+        return device.pull(t, since)
+      },
+      deleteAll: async () => {
+        events.push('delete-start')
+        void syncNow() // a manual pass tries to sneak in
+        await new Promise((r) => setTimeout(r, 40))
+        await device.deleteAll()
+        events.push('delete-end')
+      },
+    }
+    stopSync?.()
+    stopSync = startSync(wrapped)
+    await device.signIn('me@example.com')
+    await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
+
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'Delete all local data' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Delete all local data?' })
+    expect(sheet).toHaveTextContent(/other devices .* keep their own copy/i)
+    await user.click(within(sheet).getByRole('checkbox'))
+    await user.type(within(sheet).getByLabelText('Type DELETE to confirm'), 'DELETE')
+    events.length = 0
+    await user.click(within(sheet).getByRole('button', { name: 'Delete everything' }))
+    await waitFor(() => expect(events).toContain('delete-end'))
+    const start = events.indexOf('delete-start')
+    const end = events.indexOf('delete-end')
+    expect(events.slice(start, end)).toEqual(['delete-start']) // no pass in between
+    await waitFor(async () => expect(await db.tasks.count()).toBe(0))
+    await waitFor(() => expect(events.slice(end)).toContain('pull')) // and sync resumed after
   })
 })
 

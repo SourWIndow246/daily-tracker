@@ -26,7 +26,9 @@ create table public.habits (
   name        text not null check (char_length(name) between 1 and 80),
   icon        text not null check (char_length(icon) between 1 and 64),
   color       text not null check (color in ('teal','amber','rose','sky','lime','violet','slate','orange')),
-  schedule    jsonb not null,
+  schedule    jsonb not null check (
+                jsonb_typeof(schedule) = 'object' and schedule->>'kind' in ('daily','weekly')
+              ),
   archived    boolean not null default false,
   sort_order  double precision not null default 0
 );
@@ -53,7 +55,7 @@ create table public.mood_logs (
   date        date not null,
   mood        smallint not null check (mood between 1 and 5),
   energy      smallint not null check (energy between 1 and 5),
-  tags        jsonb not null default '[]'::jsonb,
+  tags        jsonb not null default '[]'::jsonb check (jsonb_typeof(tags) = 'array'),
   note        text check (char_length(note) <= 5000)
 );
 
@@ -153,22 +155,30 @@ create function public.sync_guard() returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+  now_ms bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint;
 begin
   if tg_op = 'UPDATE' then
     if new.user_id is distinct from old.user_id then
       raise exception 'user_id cannot be changed';
     end if;
-    -- Last write wins: ignore a stale copy pushed by a device that was offline.
-    -- Returning NULL from a BEFORE trigger skips the update without raising an error.
+    -- Last write wins: a stale copy pushed by a device that was offline keeps the stored content
+    -- (new := old) but still counts as a change, so the stale device's next pull receives the winner
+    -- instead of silently believing its own push landed.
     if new.updated_at < old.updated_at then
-      return null;
+      new := old;
     end if;
+    -- Server-assigned pull cursor: strictly increasing per row; clients never choose it.
+    new.synced_at := greatest(now_ms, old.synced_at + 1);
+  else
+    new.synced_at := now_ms;
   end if;
-  -- Server-assigned pull cursor; clients never choose it.
-  new.synced_at := (extract(epoch from clock_timestamp()) * 1000)::bigint;
   return new;
 end;
 $$;
+
+-- Trigger functions are never called directly; nobody needs EXECUTE.
+revoke all on function public.sync_guard() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------------------------
 -- Per-table: index, trigger, row-level security, privileges
@@ -183,8 +193,8 @@ begin
     'workouts','expenses','budgets','tasks','journal'
   ]
   loop
-    execute format('create index %I on public.%I (user_id, synced_at)', t || '_user_synced_idx', t);
-    execute format('create index %I on public.%I (user_id, updated_at)', t || '_user_updated_idx', t);
+    -- Pull cursor: keyset paging orders by (synced_at, id) within one user.
+    execute format('create index %I on public.%I (user_id, synced_at, id)', t || '_user_synced_idx', t);
 
     execute format(
       'create trigger %I before insert or update on public.%I
@@ -209,8 +219,9 @@ begin
       'create policy %I on public.%I for delete to authenticated
          using (user_id = (select auth.uid()))', t || '_delete_own', t);
 
-    -- The anonymous role has no business here at all.
-    execute format('revoke all on public.%I from anon', t);
+    -- The anonymous role has no business here at all; authenticated gets exactly the four verbs
+    -- (revoke first so no default privilege, e.g. TRUNCATE or TRIGGER, lingers).
+    execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;
 end;

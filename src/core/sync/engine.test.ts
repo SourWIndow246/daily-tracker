@@ -199,14 +199,71 @@ describe('syncOnce', () => {
     expect(await tableOf('habits').count()).toBe(2)
   })
 
-  it('does not push rows that belong to another account', async () => {
-    const row = await create('habits', habit())
-    await tableOf('habits').update(row.id, { userId: 'someone-else' })
+  it('removes another account rows instead of merging them when a different user signs in', async () => {
+    const mine = await create('habits', habit('Mine'))
+    const theirs = await create('habits', habit('Theirs'))
+    await tableOf('habits').update(theirs.id, { userId: 'someone-else', dirty: 1 })
     const adapter = await signedIn()
     const res = await syncOnce(adapter)
-    expect(res.pushed).toBe(0)
-    expect(backend.rows(ME, 'habits')).toHaveLength(0)
-    expect((await tableOf('habits').get(row.id))?.dirty).toBe(1)
+    expect(await tableOf('habits').get(theirs.id)).toBeUndefined()
+    expect(await tableOf('habits').get(mine.id)).toMatchObject({ userId: ME, dirty: 0 })
+    expect(res.pushed).toBe(1)
+    expect(backend.rows(ME, 'habits').map((r) => r.id)).toEqual([mine.id])
+  })
+
+  it('keeps pushing the rest of a table when one row is refused, and says so', async () => {
+    const adapter = await signedIn()
+    const rows = [
+      await create('habits', habit('A')),
+      await create('habits', habit('Bad')),
+      await create('habits', habit('C')),
+    ]
+    await create('waterLogs', { date: '2026-03-01', glasses: 2 })
+    const bad = rows[1]?.id ?? ''
+    expect(bad).not.toBe('')
+    backend.rejectIds.add(bad)
+    const res = await syncOnce(adapter)
+    expect(res).toMatchObject({ pushed: 3, rejected: 1 })
+    expect(backend.rows(ME, 'habits').map((r) => r.id)).not.toContain(bad)
+    expect(backend.rows(ME, 'habits')).toHaveLength(2)
+    expect(backend.rows(ME, 'waterLogs')).toHaveLength(1)
+    expect((await tableOf('habits').get(bad))?.dirty).toBe(1) // stays queued
+    // Log shows table and id only, never contents.
+    const logged = vi.mocked(console.warn).mock.calls.flat().join(' ')
+    expect(logged).toContain(bad)
+    expect(logged).not.toContain('Bad')
+  })
+
+  it('does not hide a dropped connection behind per-row retries', async () => {
+    const adapter = await signedIn()
+    await create('habits', habit('A'))
+    await create('habits', habit('B'))
+    backend.online = false
+    await expect(syncOnce(adapter)).rejects.toThrow('Network request failed')
+  })
+
+  it('drops remote rows stamped more than a day in the future', async () => {
+    const adapter = await signedIn()
+    const base = { userId: ME, createdAt: 1, deletedAt: null }
+    backend.inject(ME, 'expenses', {
+      ...base,
+      id: '0190a1a0-0000-7000-8000-000000000001',
+      updatedAt: Date.now() + 2 * 86_400_000,
+      date: '2026-01-02',
+      amount: 5,
+      category: 'Food',
+    })
+    backend.inject(ME, 'expenses', {
+      ...base,
+      id: '0190a1a0-0000-7000-8000-000000000002',
+      updatedAt: Date.now(),
+      date: '2026-01-02',
+      amount: 6,
+      category: 'Food',
+    })
+    const res = await syncOnce(adapter)
+    expect(res.invalid).toBe(1)
+    expect((await tableOf('expenses').toArray()).map((r) => r.amount)).toEqual([6])
   })
 
   it('restarts the pull cursor when a different account signs in', async () => {

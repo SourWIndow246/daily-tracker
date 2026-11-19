@@ -2,7 +2,16 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getSyncStatus } from '../syncStatus'
 import { createMemoryBackend } from './memoryAdapter'
-import { deleteCloudData, signIn, signOut, startSync, syncNow, useSyncSession } from './index'
+import {
+  deleteCloudData,
+  pauseSync,
+  resumeSync,
+  signIn,
+  signOut,
+  startSync,
+  syncNow,
+  useSyncSession,
+} from './index'
 
 let stop: (() => void) | null = null
 afterEach(() => {
@@ -78,5 +87,34 @@ describe('startSync / useSyncSession', () => {
     const { result } = renderHook(() => useSyncSession())
     expect(result.current.configured).toBe(true)
     stop = second
+  })
+
+  it('pauseSync/resumeSync are safe no-ops when sync is not configured', async () => {
+    stop = startSync(null)
+    await expect(pauseSync()).resolves.toBeUndefined()
+    expect(() => resumeSync()).not.toThrow()
+  })
+
+  it('pauseSync holds back syncNow until resumeSync', async () => {
+    const backend = createMemoryBackend()
+    const device = backend.device()
+    await device.signIn('me@example.com')
+    let pulls = 0
+    const counting = {
+      ...device,
+      pull: (t: Parameters<typeof device.pull>[0], since: number) => {
+        pulls++
+        return device.pull(t, since)
+      },
+    }
+    stop = startSync(counting)
+    await new Promise((r) => setTimeout(r, 20))
+    await pauseSync()
+    const before = pulls
+    await syncNow()
+    expect(pulls).toBe(before)
+    resumeSync()
+    await syncNow()
+    expect(pulls).toBeGreaterThan(before)
   })
 })

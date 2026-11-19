@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { signIn, signOut, syncNow, useSyncSession } from '@/core/sync'
+import { pauseSync, resumeSync, signIn, signOut, syncNow, useSyncSession } from '@/core/sync'
 import { useSyncStatus } from '@/core/syncStatus'
 import { Button } from '@/ui/Button'
 import { Card, CardHeader } from '@/ui/Card'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
+import { wipeLocalData } from './dataTransfer'
 
 const emailSchema = z.email('Enter a valid email address.')
 
@@ -32,6 +33,7 @@ export function AccountSection() {
   const [formError, setFormError] = useState<string | undefined>()
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState(false)
 
   async function sendLink(e: FormEvent) {
     e.preventDefault()
@@ -48,6 +50,27 @@ export function AccountSection() {
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not send the link. Try again.')
     } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Sign out; with `removeData` also clear this device so the next account starts clean. */
+  async function leave(removeData: boolean) {
+    setBusy(true)
+    await pauseSync()
+    try {
+      await signOut()
+      if (removeData) await wipeLocalData()
+      setConfirmRemove(false)
+      toast(
+        removeData
+          ? 'Signed out. Data removed from this device.'
+          : 'Signed out. Your data stays on this device.',
+      )
+    } catch {
+      toast({ message: 'Could not sign out. Try again.', tone: 'error' })
+    } finally {
+      resumeSync()
       setBusy(false)
     }
   }
@@ -111,17 +134,35 @@ export function AccountSection() {
         <Button variant="secondary" disabled={status === 'syncing'} onClick={() => void syncNow()}>
           Sync now
         </Button>
-        <Button
-          variant="ghost"
-          onClick={() =>
-            void signOut()
-              .then(() => toast('Signed out. Your data stays on this device.'))
-              .catch(() => toast({ message: 'Could not sign out. Try again.', tone: 'error' }))
-          }
-        >
+        <Button variant="ghost" disabled={busy} onClick={() => void leave(false)}>
           Sign out
         </Button>
+        {!confirmRemove && (
+          <Button variant="ghost" disabled={busy} onClick={() => setConfirmRemove(true)}>
+            Sign out and remove data from this device
+          </Button>
+        )}
       </div>
+      {confirmRemove && (
+        <div
+          role="alertdialog"
+          aria-label="Remove data from this device"
+          className="mt-4 flex flex-col gap-3"
+        >
+          <p className="text-sm text-ink-muted">
+            This clears everything stored on this device. Changes not synced yet will be lost. Your
+            cloud copy and your other devices are not touched.
+          </p>
+          <div className="flex gap-2">
+            <Button variant="danger" disabled={busy} onClick={() => void leave(true)}>
+              Yes, remove it
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setConfirmRemove(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
     </Card>
   )
 }

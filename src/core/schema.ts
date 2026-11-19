@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import type { NewRow, RowOf, Settings, TableName } from './types'
 
+// The app ships under a CSP without 'unsafe-eval'. Zod's JIT probes `Function('')` to see whether eval is
+// allowed, which the browser reports as a violation; turning JIT off skips the probe. Our schemas are
+// small, so the speed difference is not measurable.
+z.config({ jitless: true })
+
 export const dateKeySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
@@ -28,12 +33,17 @@ export const categoryColorSchema = z.enum([
 
 const nonEmpty = z.string().trim().min(1)
 const minor = z.number().int()
+// Mirrors the CHECK constraints in supabase/migrations/0001_init.sql: keep the two in step, or one
+// row Postgres refuses will block every later push.
+const note = z.string().max(5000)
+const smallInt = z.number().int().max(1_000_000)
+const epochMs = z.number().int()
 
 // ---- New-row input schemas (what callers supply to create/update) ----
 export const newRowSchemas = {
   habits: z.object({
     name: nonEmpty.max(80),
-    icon: nonEmpty,
+    icon: nonEmpty.max(64),
     color: categoryColorSchema,
     schedule: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('daily') }),
@@ -42,13 +52,13 @@ export const newRowSchemas = {
     archived: z.boolean(),
     order: z.number(),
   }),
-  habitLogs: z.object({ habitId: nonEmpty, date: dateKeySchema, done: z.boolean() }),
+  habitLogs: z.object({ habitId: z.uuid(), date: dateKeySchema, done: z.boolean() }),
   moodLogs: z.object({
     date: dateKeySchema,
     mood: scale5,
     energy: scale5,
     tags: z.array(z.string()),
-    note: z.string().optional(),
+    note: note.optional(),
   }),
   sleepLogs: z.object({
     date: dateKeySchema,
@@ -57,37 +67,41 @@ export const newRowSchemas = {
     hours: z.number().min(0).max(24),
     quality: scale5,
   }),
-  waterLogs: z.object({ date: dateKeySchema, glasses: z.number().int().min(0) }),
+  waterLogs: z.object({ date: dateKeySchema, glasses: smallInt.min(0) }),
   workouts: z.object({
     date: dateKeySchema,
-    type: nonEmpty,
-    minutes: z.number().int().min(1),
+    type: nonEmpty.max(80),
+    minutes: smallInt.min(1),
     intensity: scale3,
-    note: z.string().optional(),
+    note: note.optional(),
   }),
   expenses: z.object({
     date: dateKeySchema,
     amount: minor.min(0),
-    category: nonEmpty,
-    note: z.string().optional(),
+    category: nonEmpty.max(80),
+    note: note.optional(),
   }),
-  budgets: z.object({ category: nonEmpty, monthlyLimit: minor.min(0) }),
+  budgets: z.object({ category: nonEmpty.max(80), monthlyLimit: minor.min(0) }),
   tasks: z.object({
     title: nonEmpty.max(200),
     dueDate: dateKeySchema.nullable(),
     priority: scale3,
-    doneAt: z.number().nullable(),
+    doneAt: epochMs.nullable(),
   }),
-  journal: z.object({ date: dateKeySchema, body: z.string(), prompt: z.string().optional() }),
+  journal: z.object({
+    date: dateKeySchema,
+    body: z.string().max(200_000),
+    prompt: z.string().max(1000).optional(),
+  }),
 } satisfies { [T in TableName]: z.ZodType<NewRow<T>> }
 
 // ---- Full row schemas (use on imports and rows pulled from the server) ----
 const baseRowSchema = z.object({
-  id: nonEmpty,
+  id: z.guid(),
   userId: z.string().nullable(),
-  createdAt: z.number(),
-  updatedAt: z.number(),
-  deletedAt: z.number().nullable(),
+  createdAt: epochMs,
+  updatedAt: epochMs,
+  deletedAt: epochMs.nullable(),
   dirty: z.union([z.literal(0), z.literal(1)]),
 })
 

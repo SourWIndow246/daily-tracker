@@ -20,6 +20,13 @@ const RENAMED_BACK: Record<string, string> = { sort_order: 'order' }
 
 /** Columns that are `undefined` locally but NULL on the server. Every other null is a real value. */
 const OPTIONAL_KEYS = new Set(['note', 'prompt'])
+/** Optional columns per table: always sent, as NULL when cleared, so the server forgets the old value. */
+const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
+  moodLogs: ['note'],
+  workouts: ['note'],
+  expenses: ['note'],
+  journal: ['prompt'],
+}
 /** Bookkeeping that never travels: `dirty` is local, `synced_at` is the server's own cursor. */
 const LOCAL_ONLY = new Set(['dirty'])
 const SERVER_ONLY = new Set(['synced_at'])
@@ -29,12 +36,13 @@ const camel = (k: string) =>
   RENAMED_BACK[k] ?? k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
 
 /** App row -> database row. */
-export function toWire<T extends TableName>(_table: T, row: RowOf<T>): Record<string, unknown> {
+export function toWire<T extends TableName>(table: T, row: RowOf<T>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(row)) {
     if (LOCAL_ONLY.has(k) || v === undefined) continue
     out[snake(k)] = v
   }
+  for (const k of OPTIONAL_COLUMNS[table] ?? []) if (!(k in out)) out[snake(k)] = null
   return out
 }
 

@@ -17,6 +17,7 @@ import { rowSchemas } from '../schema'
 import { getSettings, setSettings } from '../settings'
 import { TABLE_NAMES, type DailyTable, type RowOf, type TableName } from '../types'
 import type { SyncAdapter } from './types'
+import { isPlausibleCursor } from './paging'
 import { fromWire } from './wire'
 
 const PUSH_CHUNK = 200
@@ -28,6 +29,8 @@ const USER_KEY = 'sync.userId'
  * idempotent).
  */
 const CURSOR_OVERLAP_MS = 10_000
+/** A remote row stamped further ahead than this is a broken clock (or an attack): it would win every merge. */
+const MAX_FUTURE_UPDATE_MS = 24 * 60 * 60 * 1000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface SyncOutcome {
@@ -37,15 +40,18 @@ export interface SyncOutcome {
   pulled: number
   /** Rows that failed validation (remote rows dropped, local rows held back from the push). */
   invalid: number
+  /** Rows the server refused even on their own: left queued, skipped for the rest of the pass. */
+  rejected: number
 }
 
 const isDaily = (t: TableName): t is DailyTable => (DAILY_TABLES as readonly string[]).includes(t)
 
 export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
   const user = await adapter.getUser()
-  if (!user) return { signedIn: false, pushed: 0, pulled: 0, invalid: 0 }
+  if (!user) return { signedIn: false, pushed: 0, pulled: 0, invalid: 0, rejected: 0 }
 
   await adoptUser(user.id)
+  await dropForeignRows(user.id)
   for (const table of TABLE_NAMES) await claimRows(table, user.id)
 
   const since = (await getSettings()).lastPulledAt
@@ -55,7 +61,7 @@ export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
 
   for (const table of TABLE_NAMES) {
     const res = await adapter.pull(table, Math.max(0, since - CURSOR_OVERLAP_MS))
-    cursor = Math.max(cursor, res.cursor)
+    if (isPlausibleCursor(res.cursor)) cursor = Math.max(cursor, res.cursor)
     const valid: RowOf<TableName>[] = []
     for (const raw of res.rows) {
       const row = parseRemote(table, raw)
@@ -67,15 +73,17 @@ export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
   }
 
   let pushed = 0
+  let rejected = 0
   for (const table of TABLE_NAMES) {
     const res = await pushDirty(adapter, table, user.id)
     pushed += res.pushed
     invalid += res.invalid
+    rejected += res.rejected
   }
 
   // Only now, with every table pulled, is it safe to move the cursor.
   if (cursor !== since) await setSettings({ lastPulledAt: cursor })
-  return { signedIn: true, pushed, pulled, invalid }
+  return { signedIn: true, pushed, pulled, invalid, rejected }
 }
 
 /** A different account on this device must not inherit the previous account's pull cursor. */
@@ -84,6 +92,21 @@ async function adoptUser(userId: string): Promise<void> {
   if (stored?.value === userId) return
   await db.meta.put({ key: USER_KEY, value: userId })
   if (stored !== undefined) await setSettings({ lastPulledAt: 0 })
+}
+
+/**
+ * Rows that belong to a DIFFERENT account must never be merged into this one or uploaded under it.
+ * They are removed (and the pull cursor restarts) so only the signed-in user's data is on the device.
+ * Rows with no owner are still claimed below.
+ */
+async function dropForeignRows(userId: string): Promise<void> {
+  let dropped = 0
+  for (const table of TABLE_NAMES) {
+    dropped += await tableOf(table)
+      .filter((r) => r.userId !== null && r.userId !== userId)
+      .delete()
+  }
+  if (dropped > 0) await setSettings({ lastPulledAt: 0 })
 }
 
 /** Rows made before sign-in (userId null) now belong to this user and are queued for upload. */
@@ -97,7 +120,9 @@ async function claimRows(table: TableName, userId: string): Promise<void> {
 function parseRemote(table: TableName, raw: unknown): RowOf<TableName> | null {
   const wire = fromWire(raw)
   const parsed = wire ? rowSchemas[table].safeParse({ ...wire, dirty: 0 }) : null
-  if (parsed?.success) return parsed.data as RowOf<TableName>
+  if (parsed?.success && parsed.data.updatedAt <= Date.now() + MAX_FUTURE_UPDATE_MS) {
+    return parsed.data as RowOf<TableName>
+  }
   const id = wire?.id
   console.warn(`[sync] dropped invalid ${table} row`, typeof id === 'string' ? id : '(no id)')
   return null
@@ -149,7 +174,7 @@ async function pushDirty(
   adapter: SyncAdapter,
   table: TableName,
   userId: string,
-): Promise<{ pushed: number; invalid: number }> {
+): Promise<{ pushed: number; invalid: number; rejected: number }> {
   const t = tableOf(table)
   // Only this account's rows; another account's stay queued locally until that account signs in.
   const dirty = (await t.where('dirty').equals(1).toArray()).filter((r) => r.userId === userId)
@@ -164,12 +189,41 @@ async function pushDirty(
     }
   }
 
+  let pushed = 0
+  let rejected = 0
   for (let i = 0; i < sendable.length; i += PUSH_CHUNK) {
     const chunk = sendable.slice(i, i + PUSH_CHUNK)
-    await adapter.push(table, chunk)
-    await markClean(table, chunk)
+    try {
+      await adapter.push(table, chunk)
+      await markClean(table, chunk)
+      pushed += chunk.length
+    } catch (e) {
+      if (!isRowRejection(e)) throw e
+      // One bad row fails its whole batch. Retry one by one so it cannot block the rest.
+      for (const row of chunk) {
+        try {
+          await adapter.push(table, [row])
+          await markClean(table, [row])
+          pushed++
+        } catch (e2) {
+          if (!isRowRejection(e2)) throw e2
+          rejected++
+          console.warn(`[sync] server refused ${table} row; skipping it this pass`, row.id)
+        }
+      }
+    }
   }
-  return { pushed: sendable.length, invalid }
+  return { pushed, invalid, rejected }
+}
+
+/**
+ * True when the server answered and said no to the data (a Postgres/PostgREST error code), as opposed
+ * to a dropped connection or an expired session, which must surface so the pass retries with backoff.
+ */
+function isRowRejection(e: unknown): boolean {
+  if (typeof e !== 'object' || e === null || !('code' in e)) return false
+  const code = e.code
+  return typeof code === 'string' && code !== '' && !code.startsWith('PGRST3')
 }
 
 /** Clear `dirty` only on rows untouched since we read them: an edit made mid-push stays queued. */

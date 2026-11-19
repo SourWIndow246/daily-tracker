@@ -95,6 +95,7 @@ function Editor({
             aria-label="Journal entry"
             placeholder="Write a line, or a page. Markdown works."
             rows={6}
+            maxLength={200000}
             className="resize-none overflow-hidden"
             value={body}
             onChange={(e) => setBody(e.target.value)}

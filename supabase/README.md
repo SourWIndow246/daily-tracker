@@ -9,17 +9,25 @@ The app works fully offline without any of this. Do these steps only if you want
 
 ## 2. Create the tables
 
-Open **SQL editor**, paste the contents of [`migrations/0001_init.sql`](migrations/0001_init.sql), and run it. It creates one table per synced table, turns on row-level security with owner-only policies, and adds a small trigger that stamps a server-side sync cursor and ignores stale writes.
+Open **SQL editor**, paste the contents of [`migrations/0001_init.sql`](migrations/0001_init.sql), and run it. It creates one table per synced table, turns on row-level security with owner-only policies, and adds a small trigger that stamps a server-side sync cursor and keeps the newer copy when a stale write arrives (the stale device then re-pulls the winner).
 
 With the Supabase CLI instead: `supabase link --project-ref <ref>` then `supabase db push`.
 
-## 3. Allow email sign-in
+## 3. Allow email sign-in, then lock sign-up
 
 1. **Authentication > Providers > Email**: keep it enabled. The app uses a magic link (one-time email link), so no password is stored.
 2. **Authentication > URL configuration**:
    - **Site URL**: your production address, for example `https://daily.example.com`.
-   - **Redirect URLs**: add `http://localhost:5173` (dev) and your production address. The app sends the sign-in link back to the page you are on, so every address you use must be listed.
+   - **Redirect URLs**: exactly your production origin plus `http://localhost:4173` and `http://localhost:5173` (preview and dev). No wildcards. The app sends the sign-in link back to the page you are on, so every address you use must be listed, and nothing else should be.
 3. The built-in mail sender is rate limited (a few emails per hour). Fine for one person; configure your own SMTP if you hit the limit.
+
+> **IMPORTANT, do this right after you have signed in once.** This is a personal app, and the public anon key in the bundle lets anyone who finds your project URL ask for a sign-up link.
+>
+> 1. Sign in once with your own email so your account exists.
+> 2. **Authentication > Sign In / Providers**: turn **OFF** "Allow new users to sign up".
+> 3. Keep **"Allow anonymous sign-ins" OFF**.
+>
+> Row-level security already stops other accounts reading your rows, but closing sign-up stops strangers creating accounts and storing data in your project at all.
 
 ## 4. Point the app at it
 
@@ -36,14 +44,16 @@ Restart `npm run dev`. Without these two variables the app stays in local-only m
 
 ## 5. Check the security model
 
-`tests/rls.sql` proves that user B cannot read, change, delete or hijack user A's rows and that the anonymous role gets nothing. Run it on a **scratch or local** project (it creates two throwaway users and ends with `ROLLBACK`):
+`tests/rls.sql` proves that user B cannot read, change, delete or hijack user A's rows (expenses, journal and mood logs), that A cannot hand a row to B, that the anonymous role gets nothing, that every table has forced RLS and exactly four policies, that `sync_guard` is not `security definer`, and that a stale write keeps the stored content while still bumping `synced_at`.
+
+Run it on a **scratch or local** project (it creates two throwaway users and ends with `ROLLBACK`). It must run as the Supabase `postgres` role (the one the CLI and the SQL editor use: it bypasses RLS and may write to `auth.users`); an ordinary app role will fail on the fixtures.
 
 ```bash
 supabase db reset                                   # local stack only
-psql "$(supabase status -o env | grep DB_URL | cut -d= -f2- | tr -d '"')" -f supabase/tests/rls.sql
+psql -v ON_ERROR_STOP=1 "$(supabase status -o env | grep DB_URL | cut -d= -f2- | tr -d '"')" -f supabase/tests/rls.sql
 ```
 
-Seeing `NOTICE: RLS checks passed` means every assertion held.
+`-v ON_ERROR_STOP=1` makes psql stop at the first failed assertion. Seeing `NOTICE: RLS checks passed` means every assertion held.
 
 ## How sync maps to the database
 
