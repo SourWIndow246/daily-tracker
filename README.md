@@ -44,3 +44,11 @@ docs/         plan, master prompt, per-agent briefs
 - Data goes through `src/core/repo.ts` only; dates are local `YYYY-MM-DD` keys from `src/core/dates.ts`.
 - Use `ui/` components and the CSS tokens; no hard-coded colours.
 - A feature plugs in by exporting a `FeatureModule` (routes, nav, today widgets, quick-add, insight cards) from `src/features/<id>/index.ts`.
+
+## Deploy
+
+Live at **https://daily-tracker-527.pages.dev** (Cloudflare Pages project `daily-tracker`).
+
+1. Put the public Supabase config in `.env.production.local` (gitignored):
+   `VITE_SUPABASE_URL=...` and `VITE_SUPABASE_ANON_KEY=sb_publishable_...` (never a secret/service-role key).
+2. `npx wrangler@4 login` once, then `npm run deploy` (builds and uploads `dist/`, including `_headers`).
