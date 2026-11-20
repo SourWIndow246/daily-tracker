@@ -251,3 +251,28 @@ export const PHASE_LABEL: Record<SkyPhase, string> = {
   dusk: 'Dusk',
   night: 'Night',
 }
+
+/**
+ * Which palette boundary a minute sits after, 0..3 (wraps so 20:00 and midnight agree). Scrubbing
+ * ticks a haptic whenever this changes.
+ */
+export function boundaryIndex(minute: number): number {
+  let n = 0
+  for (const b of BOUNDARIES) if (minute >= b.at) n++
+  return n % BOUNDARIES.length
+}
+
+/** A Date whose local clock reads the given minute of the day, for previewing the sky at any time. */
+export function dateAtMinute(minute: number): Date {
+  const m = ((Math.floor(minute) % DAY_MIN) + DAY_MIN) % DAY_MIN
+  return new Date(2000, 0, 1, Math.floor(m / 60), m % 60, 0)
+}
+
+/** 0..1 strength of the dusk fireflies: fade in from 17:45, full 18:15 to 19:45, gone by 20:30. */
+export function fireflyOpacity(minute: number): number {
+  const ramp = (a: number, b: number, t: number) => clamp01((t - a) / (b - a))
+  const m = ((minute % DAY_MIN) + DAY_MIN) % DAY_MIN
+  return (
+    0.85 * Math.min(ramp(17 * 60 + 45, 18 * 60 + 15, m), 1 - ramp(19 * 60 + 45, 20 * 60 + 30, m))
+  )
+}

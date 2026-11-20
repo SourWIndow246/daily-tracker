@@ -70,6 +70,8 @@ export function TodayPage() {
     : undefined
 
   const onPointerDown = (e: PointerEvent) => {
+    // Drags that start on a gesture surface of their own (the sky island scrubs) are not day swipes.
+    if ((e.target as Element).closest?.('[data-swipe-ignore]')) return
     if (e.pointerType === 'touch') start.current = { x: e.clientX, y: e.clientY }
   }
   const onPointerUp = (e: PointerEvent) => {
