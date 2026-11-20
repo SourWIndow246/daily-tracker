@@ -63,33 +63,38 @@ export function RemindersSection() {
             aria-label={r.label}
             className="flex flex-col gap-2 border-b border-line pb-4 last:border-b-0 last:pb-0"
           >
-            <div className="flex gap-2">
-              <TextInput
-                key={r.label}
-                aria-label={`Name of reminder ${r.id}`}
-                defaultValue={r.label}
-                maxLength={40}
-                onBlur={(e) => {
-                  const label = e.target.value.trim()
-                  if (label && label !== r.label) void change(r.id, { label })
-                  else e.target.value = r.label
-                }}
-              />
-              <TextInput
-                type="time"
-                aria-label={`${r.label} time`}
-                value={r.time}
-                className="w-32 shrink-0"
-                onChange={(e) => {
-                  if (parseTime(e.target.value)) void change(r.id, { time: e.target.value })
-                }}
+            {/* Name on its own line, then time and the switch. Side by side, the name and time boxes
+                were wider than a phone's card (a text box will not shrink below ~20 characters). */}
+            <TextInput
+              key={r.label}
+              aria-label={`Name of reminder ${r.id}`}
+              defaultValue={r.label}
+              maxLength={40}
+              onBlur={(e) => {
+                const label = e.target.value.trim()
+                if (label && label !== r.label) void change(r.id, { label })
+                else e.target.value = r.label
+              }}
+            />
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="w-32 shrink-0">
+                <TextInput
+                  type="time"
+                  aria-label={`${r.label} time`}
+                  value={r.time}
+                  className="px-2"
+                  onChange={(e) => {
+                    if (parseTime(e.target.value)) void change(r.id, { time: e.target.value })
+                  }}
+                />
+              </div>
+              <Toggle
+                label="Remind me"
+                pressed={r.enabled}
+                className="min-w-0 flex-1"
+                onPressedChange={(on) => void toggle(r, on)}
               />
             </div>
-            <Toggle
-              label="Remind me"
-              pressed={r.enabled}
-              onPressedChange={(on) => void toggle(r, on)}
-            />
             <p className="text-sm text-ink-muted">{r.body}</p>
           </div>
         ))}

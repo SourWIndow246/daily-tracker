@@ -21,7 +21,7 @@ export function Toggle({ pressed, onPressedChange, label, className }: TogglePro
         className,
       )}
     >
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-sm font-medium whitespace-nowrap">{label}</span>
       <span className="flex items-center gap-2 text-sm text-ink-muted">
         <span aria-hidden="true">{pressed ? 'On' : 'Off'}</span>
         <span
