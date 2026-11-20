@@ -211,8 +211,19 @@ try {
   await diagnose(page, 'first-run')
   await shot('00-first-run')
 
+  // The app can reload once right after launch; retry the seed on a fresh page if that happens.
   await step('seed', async () => {
-    await page.evaluate(seedSample)
+    for (let attempt = 1; ; attempt++) {
+      try {
+        if (page.isClosed()) page = await attach()
+        await page.evaluate(seedSample)
+        break
+      } catch (e) {
+        if (attempt >= 3) throw e
+        log.push(`seed attempt ${attempt} failed, retrying`)
+        await sleep(2000)
+      }
+    }
     await page.reload()
     await sleep(3000)
   })

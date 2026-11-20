@@ -5,6 +5,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
 import { startSync } from './core/sync'
+import { prefetchScreens } from './app/prefetchScreens'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
@@ -17,3 +18,6 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 )
+
+// After the first screen is up, quietly load the other screens so every tab opens instantly.
+prefetchScreens()
