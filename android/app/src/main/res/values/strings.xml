@@ -4,4 +4,12 @@
     <string name="title_activity_main">Daily Tracker</string>
     <string name="package_name">com.dailytracker.app</string>
     <string name="custom_url_scheme">com.dailytracker.app</string>
+    <string name="shortcut_checkin_short">Check in</string>
+    <string name="shortcut_checkin_long">Check in on today</string>
+    <string name="shortcut_water_short">Log water</string>
+    <string name="shortcut_water_long">Log a glass of water</string>
+    <string name="shortcut_task_short">Add task</string>
+    <string name="shortcut_task_long">Add a new task</string>
+    <string name="shortcut_weight_short">Log weight</string>
+    <string name="shortcut_weight_long">Log your weight</string>
 </resources>

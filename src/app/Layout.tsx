@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { NavLink, useLocation, useOutlet } from 'react-router'
+import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router'
 import { Plus } from 'lucide-react'
 import { motion } from 'motion/react'
 import { select, tap } from '@/core/haptics'
@@ -10,6 +10,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { QuickAddSheet } from './QuickAddSheet'
 import { SyncIndicator } from './SyncIndicator'
 import { registry, type NavEntry } from './registry'
+import { quickAddFromState } from './shortcuts'
 
 /** True once the page has scrolled, so sticky bars can show their hairline only then. */
 function useScrolled(threshold = 4): boolean {
@@ -103,8 +104,24 @@ function Tab({ item, pathname }: { item: NavEntry; pathname: string }) {
 export function Layout() {
   const [quickOpen, setQuickOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const [startId, setStartId] = useState<string | null>(null)
+  const [handledKey, setHandledKey] = useState<string | null>(null)
   const outlet = useOutlet()
   const scrolled = useScrolled()
+
+  // An app shortcut ("Add task", "Log weight") asks for the sheet open on one item, via router
+  // state. Handled once per navigation, then the state is cleared so reload/back never re-open it.
+  const shortcutId = quickAddFromState(location.state)
+  if (shortcutId && location.key !== handledKey) {
+    setHandledKey(location.key)
+    setStartId(shortcutId)
+    setQuickOpen(true)
+  }
+  const { pathname, search, state } = location
+  useEffect(() => {
+    if (quickAddFromState(state)) void navigate(`${pathname}${search}`, { replace: true, state: null })
+  }, [navigate, pathname, search, state])
 
   // Ctrl/Cmd+K toggles quick-add from anywhere.
   useEffect(() => {
@@ -227,7 +244,15 @@ export function Layout() {
         ))}
       </nav>
 
-      <QuickAddSheet actions={registry.quickAdd} open={quickOpen} onOpenChange={setQuickOpen} />
+      <QuickAddSheet
+        actions={registry.quickAdd}
+        open={quickOpen}
+        startId={startId}
+        onOpenChange={(open) => {
+          setQuickOpen(open)
+          if (!open) setStartId(null)
+        }}
+      />
     </div>
   )
 }
