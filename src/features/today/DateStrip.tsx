@@ -106,7 +106,7 @@ export const DateStrip = memo(function DateStrip() {
   }
 
   // Roving focus: the strip is one Tab stop (the selected day); arrows move between days.
-  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, PageUp: -7, PageDown: 7 }
     let next: DateKey | null = null
     if (e.key in step) next = addDays(date, step[e.key] ?? 0)
@@ -174,7 +174,6 @@ export const DateStrip = memo(function DateStrip() {
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        onKeyDown={onKeyDown}
         className={cn(
           'relative flex min-w-0 flex-1 snap-x snap-proximity gap-1 overflow-x-auto overscroll-x-contain px-[calc(50%-1.5rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
           'touch-pan-x [mask-image:linear-gradient(to_right,transparent,#000_1.25rem,#000_calc(100%-1.25rem),transparent)]',
@@ -191,6 +190,7 @@ export const DateStrip = memo(function DateStrip() {
               disabled={k > today}
               aria-label={label}
               tabIndex={selected ? 0 : -1}
+              onKeyDown={onKeyDown}
               aria-current={k === today ? 'date' : undefined}
               aria-pressed={selected}
               onClick={() => go(k)}
