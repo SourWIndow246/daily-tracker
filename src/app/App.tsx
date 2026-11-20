@@ -6,6 +6,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { Layout } from './Layout'
 import { NativeEvents } from './NativeEvents'
 import { NotFound } from './NotFound'
+import { ShortcutEvents } from './ShortcutEvents'
 import { ThemeProvider } from './ThemeProvider'
 import { UpdatePrompt } from './UpdatePrompt'
 import { registry } from './registry'
@@ -20,6 +21,7 @@ export function App() {
           <ErrorBoundary>
             <BrowserRouter>
               {native && <NativeEvents />}
+              {native && <ShortcutEvents />}
               <Routes>
                 <Route element={<Layout />}>
                   {registry.routes.map((r) => (

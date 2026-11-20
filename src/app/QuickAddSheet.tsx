@@ -19,16 +19,25 @@ interface QuickAddSheetProps {
   actions: readonly QuickAction[]
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Item to open straight into (an app shortcut), skipping the menu. */
+  startId?: string | null
 }
 
 /**
  * The "add to today" sheet. A menu of actions; instant ones (`run`) fire and close, the rest
  * slide their form in within the same sheet, with a back arrow to the menu.
  */
-export function QuickAddSheet({ actions, open, onOpenChange }: QuickAddSheetProps) {
+export function QuickAddSheet({ actions, open, onOpenChange, startId = null }: QuickAddSheetProps) {
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [seenStart, setSeenStart] = useState<string | null>(null)
   const { date } = useSelectedDate()
   const { toast } = useToast()
+
+  // A shortcut asked for one item: jump into its form (once per request).
+  if (startId !== seenStart) {
+    setSeenStart(startId)
+    if (startId && actions.some((a) => a.id === startId && a.Component)) setActiveId(startId)
+  }
 
   // Closing from outside (Ctrl+K, the tab button) also returns the sheet to its menu.
   if (!open && activeId !== null) setActiveId(null)

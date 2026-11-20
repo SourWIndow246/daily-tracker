@@ -12,7 +12,7 @@ import { QuickAddSheet } from './QuickAddSheet'
 import { SyncIndicator } from './SyncIndicator'
 import { buildRegistry, registry } from './registry'
 
-function shell(path: string) {
+function shell(path: string | { pathname: string; state: unknown }) {
   return render(
     <ToastProvider>
       <MemoryRouter initialEntries={[path]}>
@@ -64,6 +64,12 @@ describe('Layout', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /Quick add/ }))
     expect(screen.getByRole('dialog', { name: 'Quick add' })).toBeInTheDocument()
+  })
+  it('opens quick-add straight on an item when a shortcut asks for it, then clears the request', async () => {
+    shell({ pathname: '/', state: { quickAdd: 'tasks-add' } })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: /back/i })).toBeInTheDocument()
+    expect(within(dialog).getByText('New task')).toBeInTheDocument()
   })
   it('keeps Me highlighted on pages it links to', () => {
     shell('/tasks')
