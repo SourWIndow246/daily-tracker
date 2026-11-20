@@ -13,7 +13,8 @@ interface Props {
 }
 
 /**
- * Pointer handling for the chart: pinch / wheel to zoom, drag to pan. touch-action is pan-y, so the
+ * Pointer handling for the chart: pinch / ctrl+wheel to zoom, drag or sideways wheel to pan. A plain
+ * vertical wheel is left to the page so scrolling past the chart never gets stuck. touch-action is pan-y, so the
  * browser keeps vertical page scrolling and only horizontal drags and pinches reach us. Keyboard
  * users get the +, - and Reset buttons next to the chart (this surface sits inside the chart's aria-hidden figure).
  */
@@ -50,10 +51,11 @@ export function ZoomSurface({ controls, children }: Props) {
         c.pan(e.deltaX * daysPerPx())
         return
       }
-      if (e.deltaY === 0) return
+      // A plain vertical wheel scrolls the page as usual. Zoom only on ctrl/cmd + wheel, which is
+      // also what a trackpad pinch arrives as (small deltas); a mouse wheel's ctrl steps are larger.
+      if (e.deltaY === 0 || !(e.ctrlKey || e.metaKey)) return
       e.preventDefault()
-      // Trackpad pinch arrives as ctrl+wheel with small deltas.
-      const k = e.ctrlKey ? 0.01 : 0.0015
+      const k = Math.abs(e.deltaY) < 20 ? 0.01 : 0.0025
       c.zoom(Math.exp(-e.deltaY * k), dayAt(e.clientX))
     }
     el.addEventListener('wheel', onWheel, { passive: false })

@@ -6,7 +6,17 @@ import jsxA11y from 'eslint-plugin-jsx-a11y'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'playwright-report', 'test-results', 'dev-dist'] },
+  {
+    ignores: [
+      'dist',
+      'coverage',
+      'playwright-report',
+      'test-results',
+      'dev-dist',
+      'brag-output*',
+      'android',
+    ],
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
