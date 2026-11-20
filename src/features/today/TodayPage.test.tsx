@@ -101,8 +101,8 @@ describe('TodayPage', () => {
     const journal = within(dialog)
       .getAllByRole('button')
       .find((b) => /journal/i.test(b.textContent ?? ''))
-    expect(journal).toBeDefined()
-    await user.click(journal!)
+    if (!journal) throw new Error('no Journal item in the checklist')
+    await user.click(journal)
     await waitFor(() => expect(document.activeElement?.id).toBe('band-capture'))
   })
 
