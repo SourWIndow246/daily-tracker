@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastPulledAt: 0,
   reminders: DEFAULT_REMINDERS,
   onboarded: false,
+  habitsCollapsed: false,
 }
 
 async function readStored(): Promise<Partial<Settings>> {

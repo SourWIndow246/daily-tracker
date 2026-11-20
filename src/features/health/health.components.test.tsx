@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/core/db'
 import { ToastProvider } from '@/ui/Toast'
 import { MoodWidget } from './MoodWidget'
@@ -107,6 +107,44 @@ describe('WaterWidget', () => {
     await waitFor(async () => expect((await db.waterLogs.toArray())[0]?.glasses).toBe(0))
     expect(screen.getByRole('button', { name: 'Remove a glass' })).toBeDisabled()
     expect(await db.waterLogs.count()).toBe(1)
+  })
+})
+
+describe('WaterWidget multi-add', () => {
+  afterEach(() => vi.useRealTimers())
+  const glasses = async () => (await db.waterLogs.toArray())[0]?.glasses
+
+  it('long-press on + offers 2 or 3 glasses; a tap still adds exactly one', async () => {
+    const user = userEvent.setup()
+    wrap(<WaterWidget date={DATE} />)
+    const plus = await screen.findByRole('button', { name: 'Add a glass' })
+    await user.click(plus)
+    await waitFor(async () => expect(await glasses()).toBe(1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fireEvent.pointerDown(plus, { pointerType: 'touch', clientX: 5, clientY: 5, button: 0 })
+    act(() => void vi.advanceTimersByTime(450))
+    fireEvent.pointerUp(plus)
+    fireEvent.click(plus)
+    vi.useRealTimers()
+    const dialog = await screen.findByRole('dialog', { name: 'Add water' })
+    expect(await glasses()).toBe(1) // the hold itself added nothing
+    await user.click(within(dialog).getByRole('button', { name: 'Add 3 glasses' }))
+    await waitFor(async () => expect(await glasses()).toBe(4))
+  })
+
+  it('shows an Undo toast that restores the previous count', async () => {
+    const user = userEvent.setup()
+    wrap(<WaterWidget date={DATE} />)
+    await screen.findByRole('button', { name: 'Add a glass' })
+    await user.click(screen.getByRole('button', { name: 'Add several glasses' }))
+    await user.click(await screen.findByRole('button', { name: 'Add 2 glasses' }))
+    await waitFor(async () => expect(await glasses()).toBe(2))
+    expect(await screen.findByText('Added 2 glasses')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(async () => expect(await glasses()).toBe(0))
+    await waitFor(() => expect(screen.queryByText('Added 2 glasses')).not.toBeInTheDocument())
   })
 })
 

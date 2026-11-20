@@ -22,7 +22,7 @@ test('log a weight, see it on Today, then import a CSV on the Weight screen', as
   await input.fill('72,4')
   await page.getByRole('button', { name: 'Log weight' }).click()
   await expect(page.getByText('72.4 kg').first()).toBeVisible()
-  await expect(input).toHaveValue('')
+  await expect(input).toHaveValue('72.4')
 
   // Open the Weight screen from the card header.
   await page

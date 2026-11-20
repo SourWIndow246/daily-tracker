@@ -3,7 +3,7 @@ import { Scale } from 'lucide-react'
 import { fromKey } from '@/core/dates'
 import * as haptics from '@/core/haptics'
 import { useRows } from '@/core/repo'
-import { useSettings } from '@/core/settings'
+import { useSettingsStatus } from '@/core/settings'
 import type { DateKey } from '@/core/types'
 import { Card } from '@/ui/Card'
 import { SectionHeader } from '@/ui/SectionHeader'
@@ -11,21 +11,25 @@ import { Skeleton } from '@/ui/Skeleton'
 import { WeightForm } from './WeightForm'
 import { useAddWeight } from './useAddWeight'
 import { formatDelta, formatWeight } from './units'
-import { changeOver, dailyWeights } from './weight.logic'
+import { changeOver, dailyWeights, latestWeightKg } from './weight.logic'
 
 const dayFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
 
 /** Today card: latest weight, change versus a week ago, and a one-field log. */
 export function WeightWidget({ date }: { date: DateKey }) {
   const rows = useRows('weightLogs')
-  const { weightUnit } = useSettings()
+  const {
+    settings: { weightUnit },
+    ready,
+  } = useSettingsStatus()
   const add = useAddWeight(date)
   const daily = useMemo(() => dailyWeights(rows ?? []), [rows])
-  if (rows === undefined) return <Skeleton className="h-40 w-full" />
+  if (rows === undefined || !ready) return <Skeleton className="h-40 w-full" />
 
   const change = changeOver(daily, date)
   const latest = change?.current ?? [...daily].reverse().find((d) => d.date <= date)
   const onDay = latest?.date === date
+  const prefillKg = latestWeightKg(daily, date)
 
   let detail: string
   if (!latest) detail = 'Not logged yet'
@@ -54,6 +58,7 @@ export function WeightWidget({ date }: { date: DateKey }) {
           date={date}
           unit={weightUnit}
           layout="inline"
+          {...(prefillKg === undefined ? {} : { prefillKg })}
           submitLabel="Log weight"
           onSubmit={async (v) => {
             await add(v.weightKg)
