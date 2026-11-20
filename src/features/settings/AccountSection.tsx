@@ -28,7 +28,7 @@ function lastSynced(at: number | null): string {
 
 /** Sign in with an emailed link, see sync state, sync now, sign out. */
 export function AccountSection() {
-  const { configured, user } = useSyncSession()
+  const { configured, user, ready } = useSyncSession()
   const { status, lastSyncedAt, error: syncError } = useSyncStatus()
   const { toast } = useToast()
   const [email, setEmail] = useState('')
@@ -86,6 +86,15 @@ export function AccountSection() {
           Sync is not set up, so your data stays on this device. To use it on your phone and laptop,
           add a free Supabase project. The steps are in <code>supabase/README.md</code>.
         </p>
+      </Card>
+    )
+  }
+
+  if (!ready) {
+    return (
+      <Card aria-busy="true">
+        <CardHeader title="Account and sync" subtitle="Checking your account…" />
+        <div className="h-11" aria-hidden="true" />
       </Card>
     )
   }

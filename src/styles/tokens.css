@@ -1,3 +1,23 @@
+/* Metric-matched fallbacks: until a web font arrives (or swaps in), the system font is scaled and
+   re-spaced to the same widths and line metrics, so the swap does not reflow the page.
+   Values measured against the Latin subsets (Fraunces vs Georgia, Inter Tight vs Arial). */
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Georgia');
+  size-adjust: 107.3%;
+  ascent-override: 91.1%;
+  descent-override: 23.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Tight Fallback';
+  src: local('Arial'), local('Helvetica');
+  size-adjust: 99.5%;
+  ascent-override: 97.4%;
+  descent-override: 24.2%;
+  line-gap-override: 0%;
+}
+
 /* Design tokens. Light is the default; dark applies via [data-theme='dark'] or, for
    data-theme='system' / unset, via the phone's setting: [data-os-theme] (set by the Android
    app, whose WebView does not report it) or else prefers-color-scheme. */
@@ -40,8 +60,9 @@
   --r-md: 12px;
   --r-lg: 16px;
 
-  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
-  --font-ui: 'Inter Tight Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces Variable', 'Fraunces Fallback', Georgia, 'Times New Roman', serif;
+  --font-ui:
+    'Inter Tight Variable', 'Inter Tight Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 

@@ -7,7 +7,7 @@ import type { Plugin } from 'vite'
 
 // Head hints injected after the build, because the files are content-hashed:
 //  - preload the Latin subsets of the two self-hosted variable fonts (used above the fold)
-//  - modulepreload the Today route chunk so it loads in parallel with the entry, not after it
+//  - modulepreload the Today route chunk and its static imports, in parallel with the entry
 function preloadHints(): Plugin {
   return {
     name: 'preload-hints',
@@ -18,9 +18,15 @@ function preloadHints(): Plugin {
         const fonts = Object.keys(bundle).filter((f) =>
           /(inter-tight|fraunces)-latin-wght-normal-.*\.woff2$/.test(f),
         )
-        const today = Object.values(bundle).find(
-          (o) => o.type === 'chunk' && /features\/today\/TodayPage/.test(o.facadeModuleId ?? ''),
-        )
+        const chunks = Object.values(bundle).filter((o) => o.type === 'chunk')
+        const today = chunks.find((o) => /features\/today\/TodayPage/.test(o.facadeModuleId ?? ''))
+        // Today's own static imports (not its dynamic ones, which would pull in charts etc.).
+        // Anything the entry already modulepreloads is skipped; the browser dedupes, but keep the head tidy.
+        const entry = chunks.find((o) => o.isEntry)
+        const already = new Set(entry?.imports ?? [])
+        const todayFiles = today
+          ? [today.fileName, ...today.imports.filter((f) => !already.has(f))]
+          : []
         return [
           ...fonts.map((f) => ({
             tag: 'link',
@@ -33,15 +39,11 @@ function preloadHints(): Plugin {
             },
             injectTo: 'head' as const,
           })),
-          ...(today
-            ? [
-                {
-                  tag: 'link',
-                  attrs: { rel: 'modulepreload', crossorigin: '', href: `/${today.fileName}` },
-                  injectTo: 'head' as const,
-                },
-              ]
-            : []),
+          ...todayFiles.map((f) => ({
+            tag: 'link',
+            attrs: { rel: 'modulepreload', crossorigin: '', href: `/${f}` },
+            injectTo: 'head' as const,
+          })),
         ]
       },
     },
@@ -104,7 +106,6 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'vendor-supabase', test: /node_modules\/@supabase\//, priority: 20 },
             {
               name: 'vendor-motion',
               test: /node_modules\/(motion|motion-dom|motion-utils|framer-motion)\//,
