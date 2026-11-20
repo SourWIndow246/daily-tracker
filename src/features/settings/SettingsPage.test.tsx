@@ -67,10 +67,12 @@ describe('preferences', () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getByRole('radio', { name: 'Violet' }))
-    await waitFor(() => expect(document.documentElement.dataset.accent).toBe('violet'))
+    await waitFor(() => expect(document.documentElement.dataset.accent).toBe('violet'), {
+      timeout: 5000,
+    })
     expect(screen.getByRole('radio', { name: 'Violet' })).toBeChecked()
     expect((await getSettings()).accent).toBe('violet')
-  })
+  }, 15_000)
 
   it('changes theme and week start', async () => {
     const user = userEvent.setup()

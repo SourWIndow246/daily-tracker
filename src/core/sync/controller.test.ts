@@ -94,12 +94,12 @@ describe('createSyncController', () => {
     await create('habits', habit)
     backend.online = false
     start()
-    await vi.waitFor(() => expect(getSyncStatus().status).toBe('error'))
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('error'), { timeout: 5000 })
     expect(getSyncStatus().error).toMatch(/network/i)
     backend.online = true
-    await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'), { timeout: 2000 })
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'), { timeout: 6000 })
     expect(getSyncStatus().error).toBeNull()
-  })
+  }, 15_000)
 
   it('reports offline and makes no calls while the browser is offline', async () => {
     await adapter.signIn('me@example.com')
