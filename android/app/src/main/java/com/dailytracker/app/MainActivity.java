@@ -1,13 +1,22 @@
 package com.dailytracker.app;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
+import android.webkit.WebView;
 
 import androidx.activity.EdgeToEdge;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.getcapacitor.BridgeActivity;
 
+import java.util.Collections;
+
 public class MainActivity extends BridgeActivity {
+    private ScriptHandler osThemeScript;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // Draw behind the status and navigation bars. Capacitor's SystemBars plugin (insetsHandling)
@@ -17,5 +26,43 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
+        applyOsTheme(getResources().getConfiguration());
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyOsTheme(getResources().getConfiguration());
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyOsTheme(newConfig); // uiMode is in configChanges, so the activity is not recreated
+    }
+
+    /**
+     * The WebView's prefers-color-scheme does not follow the phone's dark mode here, so tell the
+     * page directly. html[data-os-theme] is set before any page script runs (no light flash) and
+     * updated live when the phone switches; tokens.css reads it when the app theme is "system".
+     */
+    private void applyOsTheme(Configuration config) {
+        if (getBridge() == null) return;
+        WebView webView = getBridge().getWebView();
+        if (webView == null) return;
+        boolean dark =
+            (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        String js = "document.documentElement.setAttribute('data-os-theme','"
+            + (dark ? "dark" : "light") + "');";
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                if (osThemeScript != null) osThemeScript.remove();
+                osThemeScript =
+                    WebViewCompat.addDocumentStartJavaScript(webView, js, Collections.singleton("*"));
+            }
+        } catch (RuntimeException ignored) {
+            // Older WebView: the live update below still applies once the page is up.
+        }
+        webView.evaluateJavascript(js, null);
     }
 }

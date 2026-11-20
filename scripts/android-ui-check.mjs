@@ -217,7 +217,7 @@ async function step(name, fn) {
 
 const tab = (name) =>
   page
-    .getByRole('link', { name: new RegExp(`^${name}(\s|$)`) })
+    .getByRole('link', { name: new RegExp(`^${name}(\\s|$)`) })
     .filter({ visible: true })
     .first()
     .click()
@@ -236,7 +236,7 @@ try {
       try {
         // Let the start-up reload finish, then talk to the page that is actually showing.
         await sleep(6000)
-        page = await attach()
+        if (page.isClosed()) page = await attach()
         await page.evaluate(seedSample)
         break
       } catch (e) {
@@ -313,6 +313,9 @@ try {
       log.push('dark launch timed out, retrying once')
       return launch()
     })
+    log.push(
+      `dark check: ${await page.evaluate(() => `os=${document.documentElement.dataset.osTheme} bg=${getComputedStyle(document.body).backgroundColor}`)}`,
+    )
     await shot('11-today-dark')
     await tab('Trends')
     await shot('12-trends-dark')
