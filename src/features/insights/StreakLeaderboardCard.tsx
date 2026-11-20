@@ -36,11 +36,11 @@ export function StreakLeaderboardCard() {
       ) : (
         <ol className="m-0 flex list-none flex-col gap-2 p-0">
           {streaks.map(({ habit, streak, unit }, i) => (
-            <li key={habit.id} className="flex items-center gap-3">
-              <span className="tabular w-5 text-sm text-ink-muted">{i + 1}</span>
+            <li key={habit.id} className="flex items-start gap-3">
+              <span className="tabular w-5 shrink-0 text-sm text-ink-muted">{i + 1}</span>
               <ColorDot color={habit.color} />
-              <span className="min-w-0 flex-1 truncate">{habit.name}</span>
-              <span className="tabular text-sm">
+              <span className="min-w-0 flex-1 break-words">{habit.name}</span>
+              <span className="tabular shrink-0 text-sm">
                 {streak} {unit}
                 {streak === 1 ? '' : 's'}
               </span>

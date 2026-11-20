@@ -14,8 +14,16 @@ interface DeltaProps {
 
 /** Change versus the previous period. Direction is an icon and words, never colour alone. */
 export function Delta({ current, previous, format }: DeltaProps) {
-  if (current === null || previous === null) {
-    return <span className="text-sm text-ink-muted">No earlier data</span>
+  if (current === null) return <span className="text-sm text-ink-muted">No data yet</span>
+  // Nothing to compare against: say nothing rather than repeat "no earlier data" on every tile.
+  if (previous === null) return null
+  if (previous === 0 && current > 0) {
+    return (
+      <span className="inline-flex items-center gap-1 text-sm text-ink-muted">
+        <ArrowUp aria-hidden="true" className="size-4" />
+        <span>First this period</span>
+      </span>
+    )
   }
   const diff = current - previous
   // Differences that round to zero in the display count as no change.

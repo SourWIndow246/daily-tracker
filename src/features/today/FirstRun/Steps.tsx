@@ -102,6 +102,9 @@ export function HabitsStep({
           aria-label="Add your own habit"
           placeholder="Add your own"
           maxLength={60}
+          autoComplete="off"
+          enterKeyHint="done"
+          autoCapitalize="sentences"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
@@ -128,7 +131,7 @@ function Row({ title, body, children }: { title: string; body: string; children:
         <p className="font-medium">{title}</p>
         <p className="text-sm text-ink-muted">{body}</p>
       </div>
-      {children}
+      <div className="shrink-0">{children}</div>
     </div>
   )
 }
@@ -142,11 +145,15 @@ export function NudgeStep({ onFinish }: { onFinish: (to?: string) => void }) {
             Set up
           </Button>
         ) : (
-          <span className="text-right text-sm text-ink-muted">Available in the Android app</span>
+          <span className="block text-right text-sm text-ink-muted text-balance">Android app only</span>
         )}
       </Row>
       <Row title="Sync across devices" body="Sign in to keep your phone and laptop in step.">
-        <Button variant="secondary" onClick={() => onFinish('/settings')}>
+        <Button
+          variant="secondary"
+          className="shrink-0 whitespace-nowrap"
+          onClick={() => onFinish('/settings')}
+        >
           Sign in
         </Button>
       </Row>

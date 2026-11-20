@@ -37,9 +37,11 @@ export function SpendToday({ date }: { date: DateKey }) {
           </>
         ) : (
           <>
-            <p className="text-sm text-ink-muted">
-              <span className="tabular">{formatMoney(month)}</span> this month
-            </p>
+            {month !== today && (
+              <p className="text-sm text-ink-muted">
+                <span className="tabular">{formatMoney(month)}</span> this month
+              </p>
+            )}
             <LinkButton to="/money/budgets" className="self-start">
               Set a monthly budget
             </LinkButton>

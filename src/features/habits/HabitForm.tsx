@@ -112,6 +112,7 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
               {...p}
               value={name}
               maxLength={80}
+              autoComplete="off"
               placeholder="e.g. Read for 20 minutes"
               onChange={(e) => {
                 setName(e.target.value)

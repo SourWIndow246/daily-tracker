@@ -41,7 +41,7 @@ export function TaskRow({
   ].filter(Boolean)
 
   const body = (
-    <label className="press flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 bg-surface px-3">
+    <label className="press flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 bg-surface px-3 py-2">
       <span className="relative flex size-7 shrink-0 items-center justify-center">
         <input
           type="checkbox"

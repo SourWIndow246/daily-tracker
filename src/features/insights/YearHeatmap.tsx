@@ -7,8 +7,11 @@ import { Heatmap } from '@/ui/Heatmap'
 import { firstLogDate, heatmapSpan } from './heatmapRange'
 import type { DayParts } from './insights.logic'
 
-/** Narrowest a week column may get before the grid scrolls sideways. */
-const COLUMN_REM = 0.8125
+/** Cells never grow past this, so a short history stays a tidy block instead of giant squares. */
+const CELL_PX = 14
+/** Matches the grid's gap-0.5. */
+const GAP_PX = 2
+const columnsWidth = (weeks: number): number => weeks * CELL_PX + (weeks - 1) * GAP_PX
 
 const pct = (n: number): string => `${Math.round(n * 100)}%`
 
@@ -80,7 +83,7 @@ export function YearHeatmap({ parts, scores, today, weekStartsOn }: Props) {
       {span ? (
         <figure className="m-0">
           <div ref={scroller} className="overflow-x-auto pb-1">
-            <div style={{ minWidth: `${span.weeks * COLUMN_REM}rem` }}>
+            <div style={{ width: columnsWidth(span.weeks) }}>
               <div
                 aria-hidden="true"
                 className="mb-1 grid h-4 gap-0.5 text-xs leading-4 text-ink-muted"

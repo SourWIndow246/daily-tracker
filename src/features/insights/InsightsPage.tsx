@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { useSelectedDate } from '@/app/selectedDate'
@@ -41,6 +41,13 @@ export default function InsightsPage() {
   const { days, range, setDays } = useTrendRange()
   const { date } = useSelectedDate()
   const [logging, setLogging] = useState(false)
+  const strip = useRef<HTMLDivElement>(null)
+  // Keep the active tab in view: the strip scrolls sideways on phones.
+  useEffect(() => {
+    const active = strip.current?.querySelector<HTMLElement>('[role="tab"][data-state="active"]')
+    // scrollIntoView is missing in some test environments.
+    active?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+  }, [view])
   return (
     <>
       <PageHeader
@@ -56,7 +63,10 @@ export default function InsightsPage() {
         }
       />
       <Tabs value={view} onValueChange={(v) => setParams({ view: v }, { replace: true })}>
-        <div className="-mx-4 overflow-x-auto px-4 pb-1">
+        <div
+          ref={strip}
+          className="-mx-4 overflow-x-auto px-4 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,#000_calc(100%-1rem),transparent)]"
+        >
           <TabsList aria-label="Trends views" className="w-max min-w-full">
             {VIEWS.map((v) => (
               <TabsTrigger key={v.id} value={v.id} className="shrink-0">
