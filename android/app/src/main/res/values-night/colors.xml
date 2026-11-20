@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Matches --bg in src/styles/tokens.css (dark). -->
+    <!-- Matches the bg token in src/styles/tokens.css (dark). -->
     <color name="app_bg">#14171A</color>
 </resources>
