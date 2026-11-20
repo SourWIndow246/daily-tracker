@@ -94,8 +94,7 @@ describe('HabitsToday', () => {
   })
 
   it('renders a very long habit name in full, never truncated', async () => {
-    const name =
-      'Practise cello scales and arpeggios for forty minutes before breakfast'
+    const name = 'Practise cello scales and arpeggios for forty minutes before breakfast'
     await newHabit(name)
     renderIt()
     const tile = await screen.findByRole('button', { name: new RegExp(name) })

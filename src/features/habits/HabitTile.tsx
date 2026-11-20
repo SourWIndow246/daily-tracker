@@ -48,7 +48,9 @@ export function HabitTile({ habit, done, streak, onToggle }: HabitTileProps) {
           transition={{ duration: 0.22, ease: EASE_OUT }}
           className={cn(
             'flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-[background-color,border-color] duration-200 motion-reduce:transition-none',
-            done ? cn(catBg[habit.color], 'border-transparent text-accent-ink') : 'border-ink-muted',
+            done
+              ? cn(catBg[habit.color], 'border-transparent text-accent-ink')
+              : 'border-ink-muted',
           )}
         >
           {done && <AnimatedCheck className="size-4" strokeWidth={3.5} />}
