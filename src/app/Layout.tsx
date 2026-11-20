@@ -1,10 +1,10 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, useLocation, useOutlet } from 'react-router'
 import { Plus } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { select, tap } from '@/core/haptics'
 import { cn } from '@/ui/cn'
-import { CAN_ANIMATE, DURATION, EASE_OUT, RISE, spring } from '@/ui/motionTokens'
+import { CAN_ANIMATE, spring } from '@/ui/motionTokens'
 import { Skeleton } from '@/ui/Skeleton'
 import { ErrorBoundary } from './ErrorBoundary'
 import { QuickAddSheet } from './QuickAddSheet'
@@ -179,23 +179,13 @@ export function Layout() {
           className="mx-auto w-full max-w-5xl px-4 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] outline-none lg:px-8 lg:pt-8 lg:pb-12"
         >
           <ErrorBoundary resetKey={location.pathname}>
-            {/* Quick crossfade and rise per route (keyed by pathname, not the query string). The
-                exit is short so navigating never waits. Tests skip it: nothing may linger. */}
-            {CAN_ANIMATE ? (
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={location.pathname}
-                  initial={{ opacity: 0, y: RISE }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, transition: { duration: 0.1, ease: EASE_OUT } }}
-                  transition={{ duration: DURATION.base, ease: EASE_OUT }}
-                >
-                  {page}
-                </motion.div>
-              </AnimatePresence>
-            ) : (
-              <div key={location.pathname}>{page}</div>
-            )}
+            {/* Each new screen fades and rises in with a CSS animation (keyed by pathname, not the
+                query string). No exit step, so navigation never waits for the old screen, and the
+                screen starts partly visible: if an animation is slow or stalls (older Android
+                WebViews), content is still on screen instead of a blank page. */}
+            <div key={location.pathname} className={CAN_ANIMATE ? 'route-enter' : undefined}>
+              {page}
+            </div>
           </ErrorBoundary>
         </main>
       </div>

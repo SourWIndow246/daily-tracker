@@ -434,3 +434,24 @@ html[data-keyboard='open'] [data-tabbar] {
 html[data-keyboard='open'] main#main {
   padding-bottom: 1rem;
 }
+
+/* Screen change: fade and rise in. Starts partly visible so a slow or stalled animation never
+   leaves a blank screen. */
+@keyframes route-enter {
+  from {
+    opacity: 0.4;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.route-enter {
+  animation: route-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-enter {
+    animation: none;
+  }
+}

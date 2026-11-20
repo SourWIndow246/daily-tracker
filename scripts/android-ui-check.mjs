@@ -244,13 +244,17 @@ try {
       await shot(file)
     })
   }
+  // Pages reached from Me: open them by address (navigation itself is covered by the web e2e).
+  const open = async (path) => {
+    await page.goto(new URL(path, page.url()).href)
+    await sleep(2000)
+  }
   await step('money', async () => {
-    await tab('Money')
+    await open('/money')
     await shot('06-money')
   })
   await step('journal', async () => {
-    await tab('Me')
-    await tab('Journal')
+    await open('/journal')
     await shot('07-journal')
   })
 
@@ -260,7 +264,7 @@ try {
     await sleep(1200)
     await page.keyboard.type('Testing the keyboard on Android.')
     await shot('08-keyboard-journal')
-    await device.press('Back') // hide the keyboard
+    await device.shell('input keyevent KEYCODE_BACK') // hide the keyboard
     await sleep(800)
   })
 
@@ -269,7 +273,7 @@ try {
     await tab('Today')
     await page.getByRole('button', { name: 'Add to today' }).click()
     await shot('09-quick-add')
-    await device.press('Back')
+    await device.shell('input keyevent KEYCODE_BACK')
   })
 
   // New habit form: Save must be reachable above the tab bar.
