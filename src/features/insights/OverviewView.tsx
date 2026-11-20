@@ -6,11 +6,11 @@ import { Skeleton } from '@/ui/Skeleton'
 import { Stagger, StaggerItem } from '@/ui/Reveal'
 import { HeadlineStats } from './HeadlineStats'
 import { InsightCardsGrid } from './InsightCardsGrid'
+import { MAX_HEATMAP_WEEKS } from './heatmapRange'
 import { YearHeatmap } from './YearHeatmap'
 import { partsMap, periodStats, previousRange, scoreMap, type DateRange } from './insights.logic'
 import { useInsightsData } from './useInsightsData'
 
-const HEATMAP_WEEKS = 53
 /** Shown in their own views, so Overview does not repeat them. */
 const HOSTED_ELSEWHERE = new Set(['insights-streaks'])
 
@@ -20,7 +20,7 @@ export function OverviewView({ range }: { range: DateRange }) {
   const { weekStartsOn } = settings
   const prev = useMemo(() => previousRange(range), [range])
   const yearFrom = useMemo(
-    () => addDays(weekRange(today, weekStartsOn).from, -(HEATMAP_WEEKS - 1) * 7),
+    () => addDays(weekRange(today, weekStartsOn).from, -(MAX_HEATMAP_WEEKS - 1) * 7),
     [today, weekStartsOn],
   )
   const data = useInsightsData(prev.from < yearFrom ? prev.from : yearFrom, today)
