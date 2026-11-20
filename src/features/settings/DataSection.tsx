@@ -122,9 +122,13 @@ export function DataSection() {
         </Field>
 
         <div className="border-t border-line pt-4">
-          <Button variant="danger" onClick={() => setDeleting(true)}>
+          <button
+            type="button"
+            onClick={() => setDeleting(true)}
+            className="inline-flex min-h-11 items-center justify-center rounded-md border border-danger bg-transparent px-4 text-sm font-medium text-danger transition-colors duration-150 hover:bg-danger/10 active:bg-danger/15 motion-reduce:transition-none"
+          >
             Delete all local data
-          </Button>
+          </button>
         </div>
       </div>
 

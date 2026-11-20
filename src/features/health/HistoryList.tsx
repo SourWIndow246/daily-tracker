@@ -39,7 +39,7 @@ export function HistoryList<T extends { id: string; date: DateKey }>({
           >
             <span className="min-w-0 flex-1">
               <span className="block text-sm text-ink-muted">{dayLabel(row.date)}</span>
-              <span className="block truncate">{summary(row)}</span>
+              <span className="block break-words">{summary(row)}</span>
             </span>
             <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
           </button>

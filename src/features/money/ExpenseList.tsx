@@ -36,13 +36,13 @@ export function ExpenseList({
             items={g.items}
             getKey={(e) => e.id}
             renderItem={(e) => (
-              <div className="flex min-h-14 items-center gap-3 py-1 pl-4 pr-1">
+              <div className="flex min-h-14 items-center gap-3 py-2 pl-4 pr-1">
                 <ColorDot color={categoryColor(e.category)} size="md" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate">{e.note || e.category}</p>
+                  <p className="break-words">{e.note || e.category}</p>
                   {e.note && <p className="text-sm text-ink-muted">{e.category}</p>}
                 </div>
-                <span className="tabular font-medium">{formatMoney(e.amount)}</span>
+                <span className="tabular shrink-0 font-medium">{formatMoney(e.amount)}</span>
                 <IconButton
                   icon={Pencil}
                   label={`Edit ${e.note || e.category} expense`}

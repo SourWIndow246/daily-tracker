@@ -7,6 +7,8 @@ import { create } from '@/core/repo'
 import { ToastProvider } from '@/ui/Toast'
 import { addDays, todayKey } from '@/core/dates'
 import { InsightCardsGrid } from './InsightCardsGrid'
+import { BestDayOfWeekCard } from './BestDayOfWeekCard'
+import { Delta } from './HeadlineStats'
 import { YearHeatmap } from './YearHeatmap'
 
 vi.mock('@/app/registry', () => ({
@@ -152,7 +154,7 @@ describe('InsightsPage', () => {
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Trends' })).toBeInTheDocument()
     const stats = await screen.findByLabelText('Headline numbers')
-    expect(within(stats).getByText('Up 1 vs previous')).toBeInTheDocument()
+    expect(within(stats).getByText('First this period')).toBeInTheDocument()
     expect(screen.getByText('Your year')).toBeInTheDocument()
     expect(screen.getByText('Early card')).toBeInTheDocument()
     const lis = screen.getAllByRole('listitem').map((li) => li.textContent)
@@ -216,4 +218,45 @@ describe('InsightsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByText(/Run, 30 min/)).toBeInTheDocument()
   }, 20_000)
+})
+
+describe('Delta', () => {
+  const f = (n: number) => String(n)
+  it('says "No data yet" when the current period is empty', () => {
+    render(<Delta current={null} previous={3} format={f} />)
+    expect(screen.getByText('No data yet')).toBeInTheDocument()
+  })
+  it('renders nothing without a previous number', () => {
+    const { container } = render(<Delta current={3} previous={null} format={f} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+  it('says "First this period" when the previous period was zero', () => {
+    render(<Delta current={4} previous={0} format={f} />)
+    expect(screen.getByText('First this period')).toBeInTheDocument()
+    expect(screen.queryByText(/vs previous/)).toBeNull()
+  })
+  it('still reports real changes', () => {
+    render(<Delta current={5} previous={3} format={f} />)
+    expect(screen.getByText('Up 2 vs previous')).toBeInTheDocument()
+  })
+})
+
+describe('BestDayOfWeekCard', () => {
+  beforeEach(async () => {
+    await Promise.all(db.tables.map((t) => t.clear()))
+  })
+  it('asks for a week of data before charting', async () => {
+    for (const n of [1, 2, 3]) {
+      await create('moodLogs', { date: addDays(todayKey(), -n), mood: 3, energy: 3, tags: [] })
+    }
+    render(<BestDayOfWeekCard />)
+    expect(await screen.findByText('Needs a week of data')).toBeInTheDocument()
+  })
+  it('charts once seven days are logged', async () => {
+    for (let n = 1; n <= 7; n++) {
+      await create('moodLogs', { date: addDays(todayKey(), -n), mood: 4, energy: 3, tags: [] })
+    }
+    render(<BestDayOfWeekCard />)
+    expect(await screen.findByText(/is your strongest day/)).toBeInTheDocument()
+  })
 })

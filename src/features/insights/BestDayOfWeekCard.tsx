@@ -9,6 +9,8 @@ import { bestWeekday, scoreMap } from './insights.logic'
 import { useInsightsData } from './useInsightsData'
 
 const WINDOW_DAYS = 90
+/** Fewer logged days than this and a weekday average says nothing. */
+export const MIN_LOGGED_DAYS = 7
 const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 const reducedMotion = (): boolean =>
@@ -20,10 +22,11 @@ export function BestDayOfWeekCard() {
   const today = todayKey()
   const from = addDays(today, -(WINDOW_DAYS - 1))
   const data = useInsightsData(from, today)
-  const best = useMemo(
-    () => (data ? bestWeekday(scoreMap({ from, to: today }, data, settings)) : undefined),
-    [data, from, today, settings],
-  )
+  const best = useMemo(() => {
+    if (!data) return undefined
+    const scores = scoreMap({ from, to: today }, data, settings)
+    return Object.keys(scores).length < MIN_LOGGED_DAYS ? null : bestWeekday(scores)
+  }, [data, from, today, settings])
   const rows = useMemo(() => {
     if (!best) return []
     const order = [0, 1, 2, 3, 4, 5, 6].map((i) => (i + settings.weekStartsOn) % 7)
@@ -49,15 +52,15 @@ export function BestDayOfWeekCard() {
         subtitle="Average day score, last 90 days"
       />
       {best === undefined ? (
-        <Skeleton className="h-44 w-full" />
+        <Skeleton className="h-32 w-full" />
       ) : best === null ? (
         <EmptyState
-          title="Not enough data yet"
-          description="Log a few days and your strongest weekday will show here."
+          title="Needs a week of data"
+          description="Log at least 7 days and your strongest weekday will show here."
         />
       ) : (
         <figure className="m-0">
-          <div className="h-44 w-full" aria-hidden="true">
+          <div className="h-32 w-full" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
                 <XAxis
