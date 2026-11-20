@@ -21,6 +21,14 @@
   --color-cat-violet: var(--cat-violet);
   --color-cat-slate: var(--cat-slate);
   --color-cat-orange: var(--cat-orange);
+  --color-cat-emerald: var(--cat-emerald);
+  --color-cat-cyan: var(--cat-cyan);
+  --color-cat-indigo: var(--cat-indigo);
+  --color-cat-fuchsia: var(--cat-fuchsia);
+  --color-cat-pink: var(--cat-pink);
+  --color-cat-red: var(--cat-red);
+  --color-cat-yellow: var(--cat-yellow);
+  --color-cat-stone: var(--cat-stone);
 
   --radius-sm: var(--r-sm);
   --radius-md: var(--r-md);

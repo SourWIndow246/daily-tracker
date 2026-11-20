@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -9,6 +9,7 @@ import { ToastProvider } from '@/ui/Toast'
 import { HabitForm } from './HabitForm'
 import { HabitStatsPage } from './HabitStatsPage'
 import { HabitsPage } from './HabitsPage'
+import { WeeklyHabitsPage } from './WeeklyHabitsPage'
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()))
@@ -31,6 +32,7 @@ function renderApp(url: string) {
       <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/habits" element={<HabitsPage />} />
+          <Route path="/habits/weekly" element={<WeeklyHabitsPage />} />
           <Route path="/habits/new" element={<HabitForm />} />
           <Route path="/habits/:id" element={<HabitForm />} />
           <Route path="/habits/:id/stats" element={<HabitStatsPage />} />
@@ -43,7 +45,7 @@ function renderApp(url: string) {
 describe('HabitsPage', () => {
   it('shows an empty state with a create action', async () => {
     renderApp('/habits')
-    expect(await screen.findByText(/no habits yet/i)).toBeInTheDocument()
+    expect(await screen.findByText(/no daily habits yet/i)).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /add (a )?habit/i }).length).toBeGreaterThan(0)
   })
 
@@ -102,7 +104,8 @@ describe('HabitForm', () => {
     await user.type(await screen.findByLabelText(/name/i), 'Run')
     await user.click(screen.getByRole('radio', { name: /dumbbell/i }))
     await user.click(screen.getByRole('radio', { name: /^rose$/i }))
-    await user.click(screen.getByRole('radio', { name: /times a week/i }))
+    await user.click(screen.getByRole('radio', { name: /^weekly$/i }))
+    await user.click(screen.getByRole('radio', { name: /^more$/i }))
     await user.click(screen.getByRole('button', { name: /increase times per week/i }))
     await user.click(screen.getByRole('button', { name: /save/i }))
     await waitFor(async () => expect(await db.habits.count()).toBe(1))
@@ -111,7 +114,7 @@ describe('HabitForm', () => {
       name: 'Run',
       icon: 'Dumbbell',
       color: 'rose',
-      schedule: { kind: 'weekly', timesPerWeek: 4 },
+      schedule: { kind: 'weekly', timesPerWeek: 5 },
       archived: false,
     })
   })
@@ -135,6 +138,99 @@ describe('HabitForm', () => {
     await user.click(await screen.findByRole('button', { name: /^delete habit$/i }))
     await user.click(await screen.findByRole('button', { name: /yes, delete/i }))
     await waitFor(async () => expect((await db.habits.get(h.id))?.deletedAt).not.toBeNull())
+  })
+})
+
+describe('HabitForm colours and weekly', () => {
+  it('offers the extended palette as named swatches and saves a new colour', async () => {
+    const user = userEvent.setup()
+    renderApp('/habits/new')
+    await user.type(await screen.findByLabelText(/name/i), 'Walk')
+    const group = screen.getByRole('radiogroup', { name: 'Colour' })
+    expect(within(group).getAllByRole('radio')).toHaveLength(16)
+    for (const n of [
+      'Teal',
+      'Orange',
+      'Emerald',
+      'Cyan',
+      'Indigo',
+      'Fuchsia',
+      'Pink',
+      'Red',
+      'Yellow',
+      'Stone',
+    ]) {
+      expect(within(group).getByRole('radio', { name: n })).toBeInTheDocument()
+    }
+    await user.click(within(group).getByRole('radio', { name: 'Indigo' }))
+    expect(within(group).getByRole('radio', { name: 'Indigo' })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    await waitFor(async () =>
+      expect((await db.habits.toCollection().first())?.color).toBe('indigo'),
+    )
+  })
+
+  it('preselects weekly with once / twice / 3 times when opened from the weekly page', async () => {
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <MemoryRouter
+          initialEntries={[
+            { pathname: '/habits/new', state: { from: '/habits/weekly', kind: 'weekly' } },
+          ]}
+        >
+          <Routes>
+            <Route path="/habits/weekly" element={<p>Weekly screen</p>} />
+            <Route path="/habits/new" element={<HabitForm />} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>,
+    )
+    await user.type(await screen.findByLabelText(/name/i), 'Long run')
+    expect(screen.getByRole('radio', { name: /^weekly$/i })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Once a week' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Twice a week' }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    expect(await screen.findByText('Weekly screen')).toBeInTheDocument()
+    expect(await db.habits.toCollection().first()).toMatchObject({
+      schedule: { kind: 'weekly', timesPerWeek: 2 },
+    })
+  })
+})
+
+describe('WeeklyHabitsPage', () => {
+  const weeklyHabit = (name: string, times: number, over = {}) =>
+    newHabit(name, 0, { schedule: { kind: 'weekly', timesPerWeek: times }, ...over })
+
+  it('shows an empty state with Add weekly habit', async () => {
+    renderApp('/habits/weekly')
+    expect(await screen.findByText(/no weekly habits yet/i)).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /add (a )?weekly habit/i }).length).toBeGreaterThan(
+      0,
+    )
+  })
+
+  it('lists only weekly habits with progress, ticks today, and keeps Daily separate', async () => {
+    await newHabit('Daily one', 0)
+    const w = await weeklyHabit('Long run', 2)
+    const user = userEvent.setup()
+    renderApp('/habits/weekly')
+    expect(await screen.findByText('Long run')).toBeInTheDocument()
+    expect(screen.queryByText('Daily one')).not.toBeInTheDocument()
+    expect(screen.getByText('0 of 2 this week')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /long run, mark done today/i }))
+    expect(await screen.findByText('1 of 2 this week')).toBeInTheDocument()
+    expect((await db.habitLogs.where('habitId').equals(w.id).toArray())[0]?.done).toBe(true)
+    await user.click(screen.getByRole('link', { name: 'Daily' }))
+    expect(await screen.findByText('Daily one')).toBeInTheDocument()
+    expect(screen.queryByText('Long run')).not.toBeInTheDocument()
+  })
+
+  it('says done for the week once the target is met', async () => {
+    const w = await weeklyHabit('Call home', 1)
+    await create('habitLogs', { habitId: w.id, date: todayKey(), done: true })
+    renderApp('/habits/weekly')
+    expect(await screen.findByText('Done for the week')).toBeInTheDocument()
   })
 })
 

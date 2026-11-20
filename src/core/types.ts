@@ -11,7 +11,22 @@ export interface BaseRow {
 }
 
 export type CategoryColor =
-  'teal' | 'amber' | 'rose' | 'sky' | 'lime' | 'violet' | 'slate' | 'orange'
+  | 'teal'
+  | 'amber'
+  | 'rose'
+  | 'sky'
+  | 'lime'
+  | 'violet'
+  | 'slate'
+  | 'orange'
+  | 'emerald'
+  | 'cyan'
+  | 'indigo'
+  | 'fuchsia'
+  | 'pink'
+  | 'red'
+  | 'yellow'
+  | 'stone'
 
 export interface Habit extends BaseRow {
   name: string

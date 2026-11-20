@@ -29,6 +29,14 @@ export const categoryColorSchema = z.enum([
   'violet',
   'slate',
   'orange',
+  'emerald',
+  'cyan',
+  'indigo',
+  'fuchsia',
+  'pink',
+  'red',
+  'yellow',
+  'stone',
 ])
 
 const nonEmpty = z.string().trim().min(1)

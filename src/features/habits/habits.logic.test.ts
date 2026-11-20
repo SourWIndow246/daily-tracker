@@ -9,6 +9,8 @@ import {
   recentDays,
   streakUnit,
   suggestIcon,
+  weekProgress,
+  weekProgressText,
 } from './habits.logic'
 
 const CREATED = new Date(2026, 0, 1).getTime()
@@ -215,5 +217,29 @@ describe('suggestIcon', () => {
   it('returns undefined when nothing matches', () => {
     expect(suggestIcon('Zzz qqq')).toBeUndefined()
     expect(suggestIcon('')).toBeUndefined()
+  })
+})
+
+describe('weekProgress', () => {
+  it('counts distinct done days in the week of the date (Monday start)', () => {
+    // Sun 2026-03-01 belongs to the previous week when weeks start on Monday.
+    const l = logs('2026-03-01', '2026-03-02', '2026-03-04', '2026-03-04')
+    const p = weekProgress(weekly(2), l, WED, 1)
+    expect(p).toEqual({ count: 2, target: 2, met: true, doneToday: true })
+    expect(weekProgressText(p)).toBe('2 of 2 this week')
+  })
+  it('respects a Sunday week start', () => {
+    const l = logs('2026-03-01', '2026-03-02')
+    expect(weekProgress(weekly(3), l, WED, 0).count).toBe(2)
+    expect(weekProgress(weekly(3), l, WED, 1).count).toBe(1)
+  })
+  it('ignores not-done and soft-deleted logs, and caps the text at the target', () => {
+    const l = [log('2026-03-02', { done: false }), log('2026-03-03', { deletedAt: 5 })]
+    expect(weekProgress(weekly(1), l, WED, 1)).toMatchObject({ count: 0, met: false })
+    const over = weekProgress(weekly(1), logs('2026-03-02', '2026-03-03'), WED, 1)
+    expect(weekProgressText(over)).toBe('1 of 1 this week')
+  })
+  it('a met weekly habit is not due on a later undone day', () => {
+    expect(isDueOn(weekly(1), '2026-03-05', logs('2026-03-02'))).toBe(false)
   })
 })

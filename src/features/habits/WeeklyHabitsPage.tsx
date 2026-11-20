@@ -1,0 +1,191 @@
+import { Link } from 'react-router'
+import { CalendarDays, Pencil, Plus, Undo2 } from 'lucide-react'
+import { useSelectedDate } from '@/app/selectedDate'
+import * as haptics from '@/core/haptics'
+import { update } from '@/core/repo'
+import type { CategoryColor } from '@/core/types'
+import { AnimatedList } from '@/ui/AnimatedList'
+import { Button } from '@/ui/Button'
+import { Card } from '@/ui/Card'
+import { cn } from '@/ui/cn'
+import { catBg } from '@/ui/colors'
+import { EmptyState } from '@/ui/EmptyState'
+import { PageHeader } from '@/ui/PageHeader'
+import { Skeleton } from '@/ui/Skeleton'
+import { HabitCheck } from './HabitCheck'
+import { HabitIcon } from './HabitIcon'
+import { HabitsTabs } from './HabitsTabs'
+import { LinkButton } from './LinkButton'
+import { StreakBadge } from './StreakBadge'
+import { useSetHabitDone } from './habits.data'
+import { useHabitBoard, type BoardHabit } from './habits.due'
+import { weekProgressText } from './habits.logic'
+
+const NEW_WEEKLY = { from: '/habits/weekly', kind: 'weekly' } as const
+
+/** One dot per required completion this week, filled as they are done. */
+function TargetDots({
+  count,
+  target,
+  color,
+}: {
+  count: number
+  target: number
+  color: CategoryColor
+}) {
+  return (
+    <span aria-hidden="true" className="inline-flex items-center gap-1">
+      {Array.from({ length: target }, (_, i) => (
+        <span
+          key={i}
+          className={cn('size-2.5 rounded-full', i < count ? catBg[color] : 'bg-line')}
+        />
+      ))}
+    </span>
+  )
+}
+
+function WeeklyRow({ row, onToggle }: { row: BoardHabit; onToggle: () => void }) {
+  const { habit, done, streak, progress } = row
+  return (
+    <div
+      className={cn(
+        'shadow-1 flex items-center gap-1 rounded-lg border border-line bg-surface pr-1 transition-opacity duration-200',
+        progress.met && !done && 'opacity-80',
+      )}
+    >
+      <button
+        type="button"
+        aria-pressed={done}
+        aria-label={`${habit.name}, mark ${done ? 'not done' : 'done'} today`}
+        onClick={onToggle}
+        className="press flex min-h-14 shrink-0 items-center pl-3 pr-2"
+      >
+        <HabitCheck done={done} color={habit.color} />
+      </button>
+      <Link
+        to={`/habits/${habit.id}/stats`}
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <HabitIcon name={habit.icon} className="size-4 shrink-0 text-ink-muted" />
+            <span className="truncate font-medium">{habit.name}</span>
+          </span>
+          <span className="mt-1 flex items-center gap-2 text-sm text-ink-muted">
+            <TargetDots count={progress.count} target={progress.target} color={habit.color} />
+            <span className="tabular">
+              {progress.met ? 'Done for the week' : weekProgressText(progress)}
+            </span>
+          </span>
+        </span>
+        <StreakBadge streak={streak} unit="week" />
+      </Link>
+      <Link
+        to={`/habits/${habit.id}`}
+        state={{ from: '/habits/weekly' }}
+        aria-label={`Edit ${habit.name}`}
+        title={`Edit ${habit.name}`}
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink"
+      >
+        <Pencil aria-hidden="true" className="size-5" />
+      </Link>
+    </div>
+  )
+}
+
+/** Habits that need doing a few times a week rather than every day. */
+export function WeeklyHabitsPage() {
+  const { date } = useSelectedDate()
+  const board = useHabitBoard(date)
+  const setDone = useSetHabitDone(board?.logs)
+
+  if (!board) {
+    return (
+      <>
+        <PageHeader title="Habits" />
+        <Skeleton className="h-40 w-full" />
+      </>
+    )
+  }
+
+  const rows = board.active.filter((r) => r.habit.schedule.kind === 'weekly')
+  const archived = board.archived.filter((h) => h.schedule.kind === 'weekly')
+  const metCount = rows.filter((r) => r.progress.met).length
+
+  const toggle = (r: BoardHabit) => {
+    if (!r.done && r.progress.count + 1 === r.progress.target) haptics.success()
+    else haptics.tap()
+    void setDone(r.habit.id, date, !r.done)
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Habits"
+        subtitle="Your weekly habits"
+        action={
+          <LinkButton to="/habits/new" state={NEW_WEEKLY}>
+            <Plus aria-hidden="true" className="size-4" />
+            Add weekly habit
+          </LinkButton>
+        }
+      />
+      <HabitsTabs />
+      {rows.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={CalendarDays}
+            title="No weekly habits yet"
+            description="For things you do once or twice a week, like a long run or a call home."
+            action={
+              <LinkButton to="/habits/new" state={NEW_WEEKLY}>
+                Add a weekly habit
+              </LinkButton>
+            }
+          />
+        </Card>
+      ) : (
+        <>
+          <p aria-live="polite" className="tabular mb-3 text-sm font-medium">
+            {`${metCount} of ${rows.length} done this week`}
+          </p>
+          <AnimatedList
+            className="flex flex-col gap-2"
+            items={rows}
+            getKey={(r) => r.habit.id}
+            renderItem={(r) => <WeeklyRow row={r} onToggle={() => toggle(r)} />}
+          />
+        </>
+      )}
+
+      {archived.length > 0 && (
+        <details className="mt-6">
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-ink-muted">
+            {`Archived (${archived.length})`}
+          </summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {archived.map((h) => (
+              <li
+                key={h.id}
+                className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2"
+              >
+                <Link to={`/habits/${h.id}/stats`} className="min-w-0 flex-1 truncate font-medium">
+                  {h.name}
+                </Link>
+                <Button
+                  variant="secondary"
+                  aria-label={`Restore ${h.name}`}
+                  onClick={() => void update('habits', h.id, { archived: false })}
+                >
+                  <Undo2 aria-hidden="true" className="size-4" />
+                  Restore
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  )
+}

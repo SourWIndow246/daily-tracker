@@ -23,6 +23,14 @@
   --cat-violet: #6d5bb0;
   --cat-slate: #475569;
   --cat-orange: #c2410c;
+  --cat-emerald: #047857;
+  --cat-cyan: #0e7490;
+  --cat-indigo: #4338ca;
+  --cat-fuchsia: #a21caf;
+  --cat-pink: #be185d;
+  --cat-red: #dc2626;
+  --cat-yellow: #ca8a04;
+  --cat-stone: #78716c;
 
   --accent: var(--cat-teal);
 
@@ -93,6 +101,14 @@
   --cat-violet: #b4a7f0;
   --cat-slate: #94a3b8;
   --cat-orange: #fb923c;
+  --cat-emerald: #34d399;
+  --cat-cyan: #22d3ee;
+  --cat-indigo: #818cf8;
+  --cat-fuchsia: #e879f9;
+  --cat-pink: #f472b6;
+  --cat-red: #f87171;
+  --cat-yellow: #facc15;
+  --cat-stone: #a8a29e;
   --shadow-1: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.28);
   --shadow-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 14px -4px rgb(0 0 0 / 0.42);
   --shadow-3: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 32px -8px rgb(0 0 0 / 0.55);
@@ -123,6 +139,14 @@
     --cat-violet: #b4a7f0;
     --cat-slate: #94a3b8;
     --cat-orange: #fb923c;
+    --cat-emerald: #34d399;
+    --cat-cyan: #22d3ee;
+    --cat-indigo: #818cf8;
+    --cat-fuchsia: #e879f9;
+    --cat-pink: #f472b6;
+    --cat-red: #f87171;
+    --cat-yellow: #facc15;
+    --cat-stone: #a8a29e;
     --shadow-1: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.28);
     --shadow-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 14px -4px rgb(0 0 0 / 0.42);
     --shadow-3: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 32px -8px rgb(0 0 0 / 0.55);
