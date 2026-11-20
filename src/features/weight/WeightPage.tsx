@@ -1,4 +1,4 @@
-import { lazy, useMemo, useState } from 'react'
+import { lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Minus, Plus, RotateCcw, Scale, Upload } from 'lucide-react'
 import { useSelectedDate } from '@/app/selectedDate'
@@ -81,6 +81,14 @@ export default function WeightPage() {
   )
   const home = useMemo(() => rangeDomain(range, todayN, bounds), [range, todayN, bounds])
   const zoom = useZoomDomain(home, bounds)
+  // A zoom button that hits its limit becomes disabled and drops keyboard focus; hand it to Reset.
+  const zoomGroup = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const group = zoomGroup.current
+    if (!group || document.activeElement !== document.body) return
+    if (zoom.canZoomIn && zoom.canZoomOut) return
+    group.querySelector<HTMLButtonElement>('button[aria-label="Reset zoom"]')?.focus()
+  }, [zoom.canZoomIn, zoom.canZoomOut])
   const visible = useMemo(
     () =>
       all.filter((p) => {
@@ -175,9 +183,13 @@ export default function WeightPage() {
                 </Chip>
               ))}
             </div>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-sm text-ink-muted">Pinch or Ctrl + scroll to zoom, drag to pan.</p>
-              <div role="group" aria-label="Zoom" className="flex shrink-0 items-center">
+            <div className="mb-2 flex items-center justify-end gap-2">
+              <div
+                ref={zoomGroup}
+                role="group"
+                aria-label="Zoom"
+                className="flex shrink-0 items-center"
+              >
                 <IconButton
                   icon={Minus}
                   label="Zoom out"
@@ -208,6 +220,12 @@ export default function WeightPage() {
                 />
               </ZoomSurface>
             </ChartFigure>
+            <p className="mt-2 text-xs text-ink-muted">
+              Pinch or Ctrl + scroll to zoom, drag to pan.
+            </p>
+            <p className="sr-only" aria-live="polite">
+              {`${visible.length} ${visible.length === 1 ? 'weigh-in' : 'weigh-ins'} in view`}
+            </p>
           </Card>
 
           <RecentWeights

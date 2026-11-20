@@ -34,9 +34,9 @@ export function RecentWeights({ rows, unit, onEdit, onDelete }: Props) {
           return (
             <li
               key={r.id}
-              className="flex min-h-11 items-center gap-1 border-b border-line py-0.5 pl-4 pr-1 last:border-b-0"
+              className="flex min-h-11 items-center gap-1 border-b border-line py-1 pl-4 pr-1 last:border-b-0"
             >
-              <p className="min-w-0 flex-1 truncate">
+              <p className="min-w-0 flex-1 break-words">
                 <span className="tabular font-medium">{formatWeight(r.weightKg, unit)}</span>
                 <span className="text-sm text-ink-muted">
                   {' · '}
