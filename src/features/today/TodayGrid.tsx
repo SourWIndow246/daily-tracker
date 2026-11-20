@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { FeatureModule } from '@/app/feature'
 import type { DateKey } from '@/core/types'
 import { cn } from '@/ui/cn'
@@ -32,10 +32,52 @@ const LIST_CLASS: Record<Band, string> = {
   capture: 'grid grid-cols-1 gap-3 md:grid-cols-2',
 }
 
+/** The grid counts as settled once its content has stopped changing for this long... */
+const QUIET_MS = 100
+/** ...or after this long at most, so a chatty widget can never keep it hidden. */
+const MAX_WAIT_MS = 600
+
+/**
+ * Each widget fills in when its own database query resolves, a few frames apart, and every fill-in
+ * pushes the bands below it down (a layout shift). The grid keeps its place but stays transparent
+ * until the content has gone quiet, so it appears once, already at its final size.
+ */
+function useSettled(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let quiet: number | undefined
+    const done = () => setSettled(true)
+    const observer = new MutationObserver(() => {
+      window.clearTimeout(quiet)
+      quiet = window.setTimeout(done, QUIET_MS)
+    })
+    observer.observe(el, { childList: true, subtree: true, characterData: true })
+    quiet = window.setTimeout(done, QUIET_MS)
+    const max = window.setTimeout(done, MAX_WAIT_MS)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(quiet)
+      window.clearTimeout(max)
+    }
+  }, [ref])
+  return settled
+}
+
 /** Today widgets grouped into three labelled bands. Widgets keep their registry order. */
 export function TodayGrid({ widgets, date, summaries, notes, leading }: TodayGridProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const settled = useSettled(ref)
   return (
-    <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start">
+    <div
+      ref={ref}
+      className={cn(
+        'grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start',
+        'transition-opacity duration-150',
+        !settled && 'opacity-0',
+      )}
+    >
       {BANDS.map(({ id, title }) => {
         const inBand = widgets.filter((w) => bandOf(w.id) === id)
         const lead = leading?.[id]

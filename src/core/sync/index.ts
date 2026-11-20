@@ -11,7 +11,6 @@
 import { useSyncExternalStore } from 'react'
 import { CODE_FORMAT_MESSAGE, codeErrorMessage, normalizeCode } from './authCode'
 import { createSyncController, type SyncController } from './controller'
-import { createSupabaseAdapter } from './supabaseAdapter'
 import type { SyncAdapter, SyncUser } from './types'
 
 export type { SyncAdapter, SyncUser } from './types'
@@ -21,7 +20,17 @@ export interface SyncSession {
   /** False when no backend is configured: the app is local-only. */
   configured: boolean
   user: SyncUser | null
+  /**
+   * False while a configured backend is still loading or reading the stored session, so the
+   * settings page can show a neutral state instead of flashing "sign in".
+   */
+  ready: boolean
 }
+
+/** Decided at build time, so local-only builds drop the Supabase client entirely. */
+const BACKEND_BUILT = Boolean(
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY,
+)
 
 interface Running {
   adapter: SyncAdapter
@@ -30,7 +39,8 @@ interface Running {
 }
 
 let running: Running | null = null
-let session: SyncSession = { configured: false, user: null }
+// A backend-enabled build is "configured but not ready" from the first paint, until startSync loads it.
+let session: SyncSession = { configured: BACKEND_BUILT, user: null, ready: !BACKEND_BUILT }
 const listeners = new Set<() => void>()
 
 function setSession(next: SyncSession): void {
@@ -40,15 +50,39 @@ function setSession(next: SyncSession): void {
 
 /**
  * Start syncing. With no argument it uses Supabase when `VITE_SUPABASE_URL` and
- * `VITE_SUPABASE_ANON_KEY` are set, and stays local-only otherwise.
+ * `VITE_SUPABASE_ANON_KEY` were set at build time (the client is loaded lazily, off the startup
+ * path), and stays local-only otherwise. Pass an adapter (or `null`) to skip that.
  */
-export function startSync(adapter: SyncAdapter | null = createSupabaseAdapter()): () => void {
+export function startSync(adapter?: SyncAdapter | null): () => void {
+  if (adapter !== undefined) return begin(adapter)
+  if (!BACKEND_BUILT) return begin(null)
+
+  running?.stop()
+  running = null
+  setSession({ configured: true, user: null, ready: false })
+  let cancelled = false
+  let stopInner: (() => void) | null = null
+  void import('./supabaseAdapter')
+    .then((m) => {
+      if (!cancelled) stopInner = begin(m.createSupabaseAdapter())
+    })
+    .catch(() => {
+      // The chunk failed to load (offline on a first visit): stay local-only.
+      if (!cancelled) stopInner = begin(null)
+    })
+  return () => {
+    cancelled = true
+    stopInner?.()
+  }
+}
+
+function begin(adapter: SyncAdapter | null): () => void {
   running?.stop()
   running = null
 
   if (!adapter) {
     const controller = createSyncController({ adapter: null })
-    setSession({ configured: false, user: null })
+    setSession({ configured: false, user: null, ready: true })
     return () => controller.stop()
   }
 
@@ -57,15 +91,21 @@ export function startSync(adapter: SyncAdapter | null = createSupabaseAdapter())
   let sawAuthEvent = false
   const unsubscribe = adapter.onAuthChange((user) => {
     sawAuthEvent = true
-    setSession({ configured: true, user })
+    setSession({ configured: true, user, ready: true })
   })
-  setSession({ configured: true, user: null })
+  setSession({ configured: true, user: null, ready: false })
   void adapter
     .getUser()
     .then((user) => {
-      if (!sawAuthEvent && running?.adapter === adapter) setSession({ configured: true, user })
+      if (running?.adapter !== adapter) return
+      setSession(
+        sawAuthEvent ? { ...session, ready: true } : { configured: true, user, ready: true },
+      )
     })
-    .catch(() => {}) // a broken session read just leaves the user signed out
+    .catch(() => {
+      // a broken session read just leaves the user signed out
+      if (running?.adapter === adapter) setSession({ ...session, ready: true })
+    })
 
   const handle: Running = {
     adapter,

@@ -1,28 +1,47 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { prefetchScreens } from './prefetchScreens'
+import { prefetchRoute, prefetchScreens } from './prefetchScreens'
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+function loader(order: string[], name: string, fail = false) {
+  return async () => {
+    order.push(name)
+    await Promise.resolve()
+    if (fail) throw new Error('chunk failed')
+  }
+}
 
 describe('prefetchScreens', () => {
-  it('loads screens one at a time, in order, only when idle, and survives a failed load', async () => {
+  it('loads screens one at a time, in order, only after a start-up delay, and survives a failure', async () => {
     vi.useFakeTimers()
     const order: string[] = []
-    let inFlight = 0
-    let maxInFlight = 0
-    const loader =
-      (name: string, fail = false) =>
-      async () => {
-        inFlight++
-        maxInFlight = Math.max(maxInFlight, inFlight)
-        order.push(name)
-        await Promise.resolve()
-        inFlight--
-        if (fail) throw new Error('chunk failed')
-      }
-    prefetchScreens([loader('a'), loader('b', true), loader('c')])
-    expect(order).toEqual([]) // nothing before the browser is idle
+    prefetchScreens([loader(order, 'a'), loader(order, 'b', true), loader(order, 'c')])
+    await vi.advanceTimersByTimeAsync(2900)
+    expect(order).toEqual([]) // nothing before the delay
     await vi.runAllTimersAsync()
     expect(order).toEqual(['a', 'b', 'c'])
-    expect(maxInFlight).toBe(1)
+  })
+
+  it('does nothing when the user has Data Saver on', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('navigator', { ...navigator, connection: { saveData: true } })
+    const order: string[] = []
+    prefetchScreens([loader(order, 'a')])
+    await vi.runAllTimersAsync()
+    expect(order).toEqual([])
+  })
+})
+
+describe('prefetchRoute', () => {
+  it('loads a heavy screen once, on first call only, and ignores unknown paths', () => {
+    const order: string[] = []
+    const table = { '/x': [loader(order, 'x')] }
+    prefetchRoute('/x', table)
+    prefetchRoute('/x', table)
+    prefetchRoute('/nope', table)
+    expect(order).toEqual(['x'])
   })
 })

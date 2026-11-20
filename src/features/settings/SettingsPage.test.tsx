@@ -110,12 +110,12 @@ describe('account', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.type(screen.getByLabelText('Email'), 'not-an-email')
+    await user.type(await screen.findByLabelText('Email'), 'not-an-email')
     await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/valid email/i)
 
     await user.clear(screen.getByLabelText('Email'))
-    await user.type(screen.getByLabelText('Email'), 'me@example.com')
+    await user.type(await screen.findByLabelText('Email'), 'me@example.com')
     await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
 
     expect(await screen.findByText('Signed in as me@example.com')).toBeInTheDocument()
@@ -136,7 +136,7 @@ describe('account', () => {
       stopSync = startSync(emailOnlyDevice())
       const user = userEvent.setup()
       renderPage()
-      await user.type(screen.getByLabelText('Email'), 'me@example.com')
+      await user.type(await screen.findByLabelText('Email'), 'me@example.com')
       await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
       const codeField = await screen.findByLabelText(/enter the code from the email/i)
       return { user, codeField }
@@ -368,6 +368,8 @@ describe('inside the Android app', () => {
     expect(screen.getByText(/using the Daily Tracker Android app/i)).toBeInTheDocument()
     expect(screen.queryByText(/Add to Home Screen/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Email me a sign-in code' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Email me a sign-in code' }),
+    ).toBeInTheDocument()
   })
 })

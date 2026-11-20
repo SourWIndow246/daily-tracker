@@ -7,6 +7,7 @@ import { cn } from '@/ui/cn'
 import { CAN_ANIMATE, spring } from '@/ui/motionTokens'
 import { Skeleton } from '@/ui/Skeleton'
 import { ErrorBoundary } from './ErrorBoundary'
+import { prefetchRoute } from './prefetchScreens'
 import { QuickAddSheet } from './QuickAddSheet'
 import { SyncIndicator } from './SyncIndicator'
 import { registry, type NavEntry } from './registry'
@@ -24,11 +25,18 @@ function useScrolled(threshold = 4): boolean {
   return scrolled
 }
 
+/** Load a heavy screen's code the first time the user points at, touches or focuses its tab. */
+const intent = (path: string) => {
+  const go = () => prefetchRoute(path)
+  return { onPointerEnter: go, onTouchStart: go, onFocus: go }
+}
+
 function SidebarLink({ item }: { item: NavEntry }) {
   return (
     <NavLink
       to={item.path}
       end={item.path === '/'}
+      {...intent(item.path)}
       className={({ isActive }) =>
         cn(
           'relative isolate flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors duration-150',
@@ -62,6 +70,7 @@ function Tab({ item, pathname }: { item: NavEntry; pathname: string }) {
     <NavLink
       to={item.path}
       end={item.path === '/'}
+      {...intent(item.path)}
       onClick={() => {
         if (pathname !== item.path) select()
       }}
@@ -120,7 +129,8 @@ export function Layout() {
   }
   const { pathname, search, state } = location
   useEffect(() => {
-    if (quickAddFromState(state)) void navigate(`${pathname}${search}`, { replace: true, state: null })
+    if (quickAddFromState(state))
+      void navigate(`${pathname}${search}`, { replace: true, state: null })
   }, [navigate, pathname, search, state])
 
   // Ctrl/Cmd+K toggles quick-add from anywhere.
