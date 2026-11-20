@@ -1,5 +1,7 @@
 /** Shared motion vocabulary: quick, calm, ease-out or critically-damped springs. */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const
+/** Gentle expo-out for hero entrances (fade + rise). */
+export const EASE_EXPO = [0.16, 1, 0.3, 1] as const
 /** For exits: starts gently, leaves quickly. */
 export const EASE_IN = [0.4, 0, 1, 1] as const
 

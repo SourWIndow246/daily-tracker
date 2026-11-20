@@ -465,3 +465,65 @@ html[data-keyboard='open'] main#main {
     animation: none;
   }
 }
+
+/* Today date island: ambient motion is opacity/transform only, on a few SVG groups. */
+.island-drift-a {
+  animation: island-drift-a 140s ease-in-out infinite alternate;
+}
+.island-drift-b {
+  animation: island-drift-b 180s ease-in-out infinite alternate;
+}
+.island-twinkle {
+  animation: island-twinkle 5.5s ease-in-out infinite;
+}
+@keyframes island-drift-a {
+  to {
+    transform: translateX(-22px);
+  }
+}
+@keyframes island-drift-b {
+  to {
+    transform: translateX(18px);
+  }
+}
+@keyframes island-twinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+[data-paused='true'] .island-anim {
+  animation-play-state: paused;
+}
+[data-reduce-motion='true'] .island-anim {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .island-anim {
+    animation: none;
+  }
+}
+/* Dark theme: dim the scene a touch so a bright day sky is not a glaring rectangle. */
+.date-island-dim {
+  background: rgb(10 14 16 / 0.3);
+  opacity: 0;
+}
+:root[data-theme='dark'] .date-island-dim,
+:root[data-os-theme='dark']:not([data-theme='light']) .date-island-dim {
+  opacity: 1;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']):not([data-os-theme='light'])
+    .date-island-dim {
+    opacity: 1;
+  }
+}
+:root[data-theme='dark'] [data-testid='date-island'],
+:root[data-os-theme='dark']:not([data-theme='light']) [data-testid='date-island'] {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.06),
+    var(--shadow-2);
+}
