@@ -19,6 +19,7 @@ vi.mock('@/app/registry', () => {
   }
 })
 
+import { ToastProvider } from '@/ui/Toast'
 import { TodayPage } from './TodayPage'
 
 beforeEach(async () => {
@@ -28,7 +29,9 @@ beforeEach(async () => {
 const renderAt = (url = '/') =>
   render(
     <MemoryRouter initialEntries={[url]}>
-      <TodayPage />
+      <ToastProvider>
+        <TodayPage />
+      </ToastProvider>
     </MemoryRouter>,
   )
 
