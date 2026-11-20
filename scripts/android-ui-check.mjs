@@ -112,8 +112,21 @@ function seedSample() {
   })
 }
 
-const [device] = await android.devices()
-if (!device) throw new Error('No Android device/emulator found')
+// Finding the device can hang when the CI adb server is flaky: give each try a time limit.
+let device
+for (let attempt = 1; attempt <= 4 && !device; attempt++) {
+  log.push(`finding device, attempt ${attempt}`)
+  device = await Promise.race([
+    android.devices().then((list) => list[0]),
+    sleep(45_000).then(() => undefined),
+  ]).catch(() => undefined)
+  if (!device) await sleep(5000)
+}
+if (!device) {
+  fs.writeFileSync(`${out}/log.txt`, [...log, 'No Android device/emulator found'].join('\n'))
+  process.exit(1)
+}
+log.push('device found')
 
 // Never hang silently: every adb shell call gets a time limit, and a watchdog saves what we have.
 const rawShell = device.shell.bind(device)

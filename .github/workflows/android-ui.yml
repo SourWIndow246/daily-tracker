@@ -62,6 +62,7 @@ jobs:
             sleep 15
             adb exec-out screencap -p > android-shots/launch-plain.png || true
             adb logcat -d -b crash > android-shots/crash.txt || true
+            adb wait-for-device
             timeout 25m node scripts/android-ui-check.mjs android-shots
 
       - uses: actions/upload-artifact@v4
