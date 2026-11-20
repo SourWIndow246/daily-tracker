@@ -109,7 +109,10 @@ describe('known app exports', () => {
   })
 
   it('Renpho: "Time of Measurement" and "Weight(kg)", CRLF, other columns ignored', () => {
-    const r = parse(renpho)
+    // Git may normalise the fixture's line endings, so force the CRLF Renpho really writes.
+    const r = parse(renpho.replace(/?
+/g, '
+'))
     expect(r.format).toBe('Renpho')
     expect(r.unit).toBe('kg')
     expect(r.unitSource).toBe('header')
