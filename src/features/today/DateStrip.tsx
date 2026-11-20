@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSelectedDate } from '@/app/selectedDate'
 import { addDays, fromKey, rangeKeys, todayKey } from '@/core/dates'
 import { select } from '@/core/haptics'
@@ -22,11 +22,21 @@ const DRAG_THRESHOLD = 5
  * The selected day is centred, today is marked, and a "Today" button appears once you are off it.
  * Only horizontal movement is captured (touch-action: pan-x), so the page still scrolls vertically.
  */
-export function DateStrip() {
+export const DateStrip = memo(function DateStrip() {
   const { date, setDate } = useSelectedDate()
   const reduce = useReducedMotion()
   const today = todayKey()
-  const days = rangeKeys(addDays(today, -DAYS_BACK), addDays(today, DAYS_AHEAD))
+  // Labels are formatted once per day, not on every render (the strip has ~94 buttons).
+  const days = useMemo(
+    () =>
+      rangeKeys(addDays(today, -DAYS_BACK), addDays(today, DAYS_AHEAD)).map((k) => {
+        const d = fromKey(k)
+        return { k, label: fullFmt.format(d), weekday: weekdayFmt.format(d), day: d.getDate() }
+      }),
+    [today],
+  )
+  /** Set when the day changed from the keyboard, so focus follows the selection. */
+  const keyMoved = useRef(false)
 
   const scroller = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null)
@@ -61,6 +71,10 @@ export function DateStrip() {
     centre(date, !first.current)
     first.current = false
     measure()
+    if (keyMoved.current) {
+      keyMoved.current = false
+      scroller.current?.querySelector<HTMLElement>(`[data-day="${date}"]`)?.focus()
+    }
   }, [date, centre, measure])
 
   useEffect(() => {
@@ -89,6 +103,23 @@ export function DateStrip() {
       select()
       setDate(today)
     }
+  }
+
+  // Roving focus: the strip is one Tab stop (the selected day); arrows move between days.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, PageUp: -7, PageDown: 7 }
+    let next: DateKey | null = null
+    if (e.key in step) next = addDays(date, step[e.key] ?? 0)
+    else if (e.key === 'Home') next = days[0]?.k ?? null
+    else if (e.key === 'End') next = today
+    if (!next) return
+    e.preventDefault()
+    const earliest = days[0]?.k
+    if (earliest && next < earliest) next = earliest
+    if (next > today) next = today
+    if (next === date) return
+    keyMoved.current = true
+    go(next)
   }
 
   // Mouse drag-to-scroll. Touch scrolls natively, and its pointer events must not reach the page's
@@ -143,14 +174,14 @@ export function DateStrip() {
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onKeyDown={onKeyDown}
         className={cn(
           'relative flex min-w-0 flex-1 snap-x snap-proximity gap-1 overflow-x-auto overscroll-x-contain px-[calc(50%-1.5rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
           'touch-pan-x [mask-image:linear-gradient(to_right,transparent,#000_1.25rem,#000_calc(100%-1.25rem),transparent)]',
           'lg:cursor-grab',
         )}
       >
-        {days.map((k) => {
-          const d = fromKey(k)
+        {days.map(({ k, label, weekday, day }) => {
           const selected = k === date
           return (
             <button
@@ -158,7 +189,8 @@ export function DateStrip() {
               type="button"
               data-day={k}
               disabled={k > today}
-              aria-label={fullFmt.format(d)}
+              aria-label={label}
+              tabIndex={selected ? 0 : -1}
               aria-current={k === today ? 'date' : undefined}
               aria-pressed={selected}
               onClick={() => go(k)}
@@ -176,10 +208,10 @@ export function DateStrip() {
                   transition={reduce ? { duration: 0 } : spring.snappy}
                 />
               )}
-              <span className={cn('text-[11px] leading-none', !selected && 'text-ink-muted')}>
-                {weekdayFmt.format(d)}
+              <span className={cn('text-xs leading-none', !selected && 'text-ink-muted')}>
+                {weekday}
               </span>
-              <span className="tabular mt-1 text-sm leading-none font-semibold">{d.getDate()}</span>
+              <span className="tabular mt-1 text-sm leading-none font-semibold">{day}</span>
               {k === today && !selected && (
                 <span
                   aria-hidden="true"
@@ -207,4 +239,4 @@ export function DateStrip() {
       />
     </div>
   )
-}
+})

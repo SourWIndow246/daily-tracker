@@ -21,6 +21,8 @@ export interface DayPart {
   /** 0..1. Habits are fractional; the rest are 0 or 1. */
   done: number
   complete: boolean
+  /** Partial progress worth naming, e.g. "2 of 5" habits. */
+  detail?: string
 }
 
 const PART_LABEL: Record<DayPartId, string> = {
@@ -40,7 +42,11 @@ export function dayParts(i: DayProgressInput): DayPart[] {
     complete: done >= 1,
   })
   const parts: DayPart[] = []
-  if (i.habitsDue > 0) parts.push(part('habits', Math.min(1, i.habitsDone / i.habitsDue)))
+  if (i.habitsDue > 0)
+    parts.push({
+      ...part('habits', Math.min(1, i.habitsDone / i.habitsDue)),
+      detail: `${Math.min(i.habitsDone, i.habitsDue)} of ${i.habitsDue}`,
+    })
   parts.push(
     part('mood', i.mood ? 1 : 0),
     part('sleep', i.sleep ? 1 : 0),
@@ -65,9 +71,16 @@ export function dayProgress(i: DayProgressInput): {
   return { parts, done, total, ratio, next: parts.find((p) => !p.complete) ?? null }
 }
 
-/** "3 of 5 done. Next: Water" or "All 5 done". */
+/**
+ * "1 of 5 areas done. Next: Habits (2 of 5)" or "All 5 areas done". The count is whole areas, so it
+ * says "areas" and names partial habit progress: otherwise "0 of 5 done" reads as wrong next to a
+ * Habits card showing 2 of 5 ticked.
+ */
 export function progressLine(p: { done: number; total: number; next: DayPart | null }): string {
-  return p.next ? `${p.done} of ${p.total} done. Next: ${p.next.label}` : `All ${p.total} done`
+  if (!p.next) return `All ${p.total} areas done`
+  const next =
+    p.next.detail && p.next.done > 0 ? `${p.next.label} (${p.next.detail})` : p.next.label
+  return `${p.done} of ${p.total} areas done. Next: ${next}`
 }
 
 const MOOD_WORD = ['Rough', 'Low', 'Okay', 'Good', 'Great'] as const

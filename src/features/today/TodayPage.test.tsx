@@ -77,7 +77,7 @@ describe('TodayPage', () => {
     renderAt()
     expect(await screen.findByText('Habits widget')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Do' })).toBeInTheDocument()
-    expect(await screen.findByText(/0 of 5 done\. Next: Habits/)).toBeInTheDocument()
+    expect(await screen.findByText(/0 of 5 areas done\. Next: Habits/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /show checklist/i })).toBeInTheDocument()
   })
 

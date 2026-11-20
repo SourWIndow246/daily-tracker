@@ -62,7 +62,7 @@ describe('dayProgress', () => {
     })
     expect(p.ratio).toBe(1)
     expect(p.next).toBeNull()
-    expect(progressLine(p)).toBe('All 5 done')
+    expect(progressLine(p)).toBe('All 5 areas done')
   })
 })
 
@@ -76,7 +76,7 @@ describe('progressLine', () => {
       water: false,
       journal: false,
     })
-    expect(progressLine(p)).toBe('2 of 4 done. Next: Water')
+    expect(progressLine(p)).toBe('2 of 4 areas done. Next: Water')
   })
 })
 
