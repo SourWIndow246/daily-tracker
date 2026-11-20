@@ -170,7 +170,10 @@ export function WeeklyHabitsPage() {
                 key={h.id}
                 className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2"
               >
-                <Link to={`/habits/${h.id}/stats`} className="min-w-0 flex-1 font-medium break-words">
+                <Link
+                  to={`/habits/${h.id}/stats`}
+                  className="min-w-0 flex-1 font-medium break-words"
+                >
                   {h.name}
                 </Link>
                 <Button
