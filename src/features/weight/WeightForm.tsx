@@ -19,6 +19,8 @@ export interface WeightFormProps {
   initial?: { weightKg: number; time?: string | undefined; note?: string | undefined }
   /** Edit mode: also shows date, time and note. */
   full?: boolean
+  /** Earliest date the edit form accepts. */
+  minDate?: DateKey
   /** Inline puts the input and the button on one row (Today card). */
   layout?: 'stack' | 'inline'
   submitLabel: string
@@ -34,6 +36,7 @@ export function WeightForm({
   unit,
   initial,
   full,
+  minDate,
   layout = 'stack',
   submitLabel,
   onSubmit,
@@ -110,6 +113,7 @@ export function WeightForm({
                 <TextInput
                   {...p}
                   type="date"
+                  min={minDate}
                   max={todayKey()}
                   value={day}
                   onChange={(e) => setDay(e.target.value)}

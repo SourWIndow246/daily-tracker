@@ -1,8 +1,8 @@
 import { lazy, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Plus, Scale, Upload } from 'lucide-react'
+import { Minus, Plus, RotateCcw, Scale, Upload } from 'lucide-react'
 import { useSelectedDate } from '@/app/selectedDate'
-import { todayKey } from '@/core/dates'
+import { addDays, todayKey } from '@/core/dates'
 import { update, useRows } from '@/core/repo'
 import { useSettings } from '@/core/settings'
 import type { WeightLog } from '@/core/types'
@@ -13,20 +13,25 @@ import { Card, CardHeader } from '@/ui/Card'
 import { Chip } from '@/ui/Chip'
 import { EmptyState } from '@/ui/EmptyState'
 import { PageHeader } from '@/ui/PageHeader'
+import { IconButton } from '@/ui/IconButton'
 import { Sheet } from '@/ui/Sheet'
 import { Skeleton } from '@/ui/Skeleton'
 import { Stat } from '@/ui/Stat'
 import { useToast } from '@/ui/Toast'
 import { ImportWeightSheet } from './ImportWeightSheet'
 import { WeightForm } from './WeightForm'
-import { WeightList } from './WeightList'
+import { RecentWeights } from './RecentWeights'
+import { ZoomSurface } from './ZoomSurface'
+import { useZoomDomain, zoomStep } from './useZoomDomain'
+import { rangeDomain, type Domain } from './weight.zoom'
 import { WeightQuickAdd } from './WeightQuickAdd'
 import { displayValue, formatDelta, formatNumber, formatWeight } from './units'
 import {
   WEIGHT_RANGES,
+  canEditWeight,
   changeOver,
   dailyWeights,
-  inRange,
+  daysBetween,
   movingAverage,
   newestFirst,
   type RangeId,
@@ -34,7 +39,7 @@ import {
 
 const WeightChart = lazy(() => import('./WeightChart'))
 
-/** Rows in the screen-reader copy of the chart; the full history stays in the list below. */
+/** Rows in the screen-reader copy of the chart (the visible window, newest). */
 const TABLE_ROWS = 120
 
 export default function WeightPage() {
@@ -49,18 +54,41 @@ export default function WeightPage() {
   const { toast } = useToast()
 
   const daily = useMemo(() => dailyWeights(rows ?? []), [rows])
-  const list = useMemo(() => newestFirst(rows ?? []), [rows])
   const today = todayKey()
-  const windowed = useMemo(() => inRange(daily, range, today), [daily, range, today])
+  // Only the last few days can be changed; older entries are history.
+  const recent = useMemo(
+    () => newestFirst(rows ?? []).filter((r) => canEditWeight(r.date, today)),
+    [rows, today],
+  )
   // The average is computed over the whole history so the first points of a window are not skewed.
-  const averaged = useMemo(() => {
+  const all = useMemo(() => {
     const avg = new Map(movingAverage(daily).map((p) => [p.date, p.avg]))
-    return windowed.map((d) => ({
+    return daily.map((d) => ({
       date: d.date,
       value: displayValue(d.kg, weightUnit),
       avg: displayValue(avg.get(d.date) ?? d.kg, weightUnit),
     }))
-  }, [daily, windowed, weightUnit])
+  }, [daily, weightUnit])
+  const first = daily[0]?.date
+  const last = daily[daily.length - 1]?.date
+  const todayN = daysBetween('1970-01-01', today)
+  const bounds = useMemo<Domain>(
+    () => [
+      first ? daysBetween('1970-01-01', first) : todayN,
+      Math.max(last ? daysBetween('1970-01-01', last) : todayN, todayN),
+    ],
+    [first, last, todayN],
+  )
+  const home = useMemo(() => rangeDomain(range, todayN, bounds), [range, todayN, bounds])
+  const zoom = useZoomDomain(home, bounds)
+  const visible = useMemo(
+    () =>
+      all.filter((p) => {
+        const n = daysBetween('1970-01-01', p.date)
+        return n >= zoom.domain[0] && n <= zoom.domain[1]
+      }),
+    [all, zoom.domain],
+  )
 
   const latest = daily[daily.length - 1]
   const change = changeOver(daily, today)
@@ -147,33 +175,47 @@ export default function WeightPage() {
                 </Chip>
               ))}
             </div>
-            {averaged.length === 0 ? (
-              <p className="py-8 text-center text-sm text-ink-muted">
-                No weigh-ins in this period. Pick a longer range to see more.
-              </p>
-            ) : (
-              <ChartFigure
-                summary={`${averaged.length} ${averaged.length === 1 ? 'day' : 'days'} with a weigh-in. The solid line is the 7-day average; the faint line and dots are each day's weight.`}
-                tableLabel={`Weight by day (${weightUnit})`}
-                columns={['Date', `Weight (${weightUnit})`]}
-                rows={averaged.slice(-TABLE_ROWS).map((p) => [p.date, p.value.toFixed(1)])}
-              >
-                <WeightChart points={averaged} unit={weightUnit} goal={goalDisplay} />
-              </ChartFigure>
-            )}
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-sm text-ink-muted">Pinch or scroll to zoom, drag to pan.</p>
+              <div role="group" aria-label="Zoom" className="flex shrink-0 items-center">
+                <IconButton
+                  icon={Minus}
+                  label="Zoom out"
+                  disabled={!zoom.canZoomOut}
+                  onClick={() => zoomStep(zoom, -1)}
+                />
+                <IconButton
+                  icon={Plus}
+                  label="Zoom in"
+                  disabled={!zoom.canZoomIn}
+                  onClick={() => zoomStep(zoom, 1)}
+                />
+                <IconButton icon={RotateCcw} label="Reset zoom" onClick={zoom.reset} />
+              </div>
+            </div>
+            <ChartFigure
+              summary={`${visible.length} ${visible.length === 1 ? 'day' : 'days'} with a weigh-in in view. The solid line is the 7-day average; the faint line and dots are each day's weight.`}
+              tableLabel={`Weight by day (${weightUnit})`}
+              columns={['Date', `Weight (${weightUnit})`]}
+              rows={visible.slice(-TABLE_ROWS).map((p) => [p.date, p.value.toFixed(1)])}
+            >
+              <ZoomSurface controls={zoom}>
+                <WeightChart
+                  points={all}
+                  domain={zoom.domain}
+                  unit={weightUnit}
+                  goal={goalDisplay}
+                />
+              </ZoomSurface>
+            </ChartFigure>
           </Card>
 
-          <section aria-labelledby="weight-entries-h">
-            <h2 id="weight-entries-h" className="mb-2 text-lg">
-              Entries
-            </h2>
-            <WeightList
-              rows={list}
-              unit={weightUnit}
-              onEdit={setEditing}
-              onDelete={(r) => void del(r)}
-            />
-          </section>
+          <RecentWeights
+            rows={recent}
+            unit={weightUnit}
+            onEdit={setEditing}
+            onDelete={(r) => void del(r)}
+          />
         </div>
       )}
 
@@ -192,6 +234,7 @@ export default function WeightPage() {
             unit={weightUnit}
             initial={{ weightKg: editing.weightKg, time: editing.time, note: editing.note }}
             full
+            minDate={addDays(today, -2)}
             submitLabel="Save changes"
             onSubmit={async (v) => {
               try {

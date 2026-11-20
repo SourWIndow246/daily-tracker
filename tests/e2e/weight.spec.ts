@@ -31,7 +31,7 @@ test('log a weight, see it on Today, then import a CSV on the Weight screen', as
     .first()
     .click()
   await expect(page.getByRole('heading', { level: 1, name: 'Weight' })).toBeVisible()
-  const entries = page.getByRole('list', { name: 'Weight entries' })
+  const entries = page.getByRole('list', { name: 'Recent weight entries' })
   await expect(entries.getByText('72.4 kg')).toBeVisible()
 
   // Import a small file: preview first, nothing saved until confirmed.
@@ -44,18 +44,21 @@ test('log a weight, see it on Today, then import a CSV on the Weight screen', as
   await expect(preview).toContainText('3 entries ready')
   await expect(preview).toContainText('5 Mar 2024 to 7 Mar 2024')
   await expect(preview).toContainText('assumed kilograms')
-  await expect(entries.getByText('72.2 kg')).toHaveCount(0)
 
   await dialog.getByRole('button', { name: 'Import 3 entries' }).click()
   await expect(dialog).toBeHidden()
-  await expect(entries.getByText('72.2 kg')).toBeVisible()
-  await expect(entries.getByText('72.3 kg')).toBeVisible()
-  await expect(entries.getByText(/imported/).first()).toBeVisible()
+  // Imported history is old, so it is chart-only: no list, nothing to edit.
+  await expect(page.getByRole('table', { name: 'Weight by day (kg)' })).toBeAttached()
+  await expect(page.getByRole('button', { name: /^Edit / })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible()
+  await page.getByRole('button', { name: 'All' }).click()
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await page.getByRole('button', { name: 'Reset zoom' }).click()
 
   // Survives a reload (IndexedDB), and importing the same file again adds nothing.
   await page.reload()
   await expect(
-    page.getByRole('list', { name: 'Weight entries' }).getByText('72.4 kg').first(),
+    page.getByRole('list', { name: 'Recent weight entries' }).getByText('72.4 kg').first(),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page
