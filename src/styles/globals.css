@@ -8,10 +8,12 @@
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warning-ink: var(--warning-ink);
   --color-danger: var(--danger);
   --color-cat-teal: var(--cat-teal);
   --color-cat-amber: var(--cat-amber);
@@ -45,6 +47,11 @@
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
     scroll-padding-top: 1rem;
+  }
+  @media (max-width: 1023.98px) {
+    html {
+      scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
   }
   button,
   [role='button'],

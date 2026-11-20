@@ -43,7 +43,7 @@ describe('RemindersSection on the web', () => {
     mocks.native = false
     renderSection()
     expect(screen.getByText(/available in the Android app/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /on|off/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /on|off/i })).not.toBeInTheDocument()
   })
 })
 
@@ -54,13 +54,13 @@ describe('RemindersSection in the app', () => {
       expect(screen.getByDisplayValue(label)).toBeInTheDocument()
     }
     expect(screen.getByLabelText('Morning check-in time')).toHaveValue('09:00')
-    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(3)
+    expect(screen.getAllByRole('switch', { checked: false })).toHaveLength(3)
   })
 
   it('asks for permission, saves and schedules when a reminder is turned on', async () => {
     const user = userEvent.setup()
     renderSection()
-    await user.click(within(screen.getByRole('group', { name: 'Evening log' })).getByRole('button'))
+    await user.click(within(screen.getByRole('group', { name: 'Evening log' })).getByRole('switch'))
     await waitFor(async () => {
       const stored = (await getSettings()).reminders
       expect(stored.find((r) => r.id === 2)?.enabled).toBe(true)
@@ -73,7 +73,7 @@ describe('RemindersSection in the app', () => {
     mocks.requestReminderPermission.mockResolvedValue(false)
     const user = userEvent.setup()
     renderSection()
-    await user.click(within(screen.getByRole('group', { name: 'Water' })).getByRole('button'))
+    await user.click(within(screen.getByRole('group', { name: 'Water' })).getByRole('switch'))
     expect(await screen.findByRole('alert')).toHaveTextContent(/notifications are off/i)
     expect((await getSettings()).reminders.every((r) => !r.enabled)).toBe(true)
     expect(mocks.syncReminders).not.toHaveBeenCalled()
@@ -93,7 +93,7 @@ describe('RemindersSection exact timing', () => {
   const turnOnWater = async () => {
     const user = userEvent.setup()
     renderSection()
-    await user.click(within(screen.getByRole('group', { name: 'Water' })).getByRole('button'))
+    await user.click(within(screen.getByRole('group', { name: 'Water' })).getByRole('switch'))
     return user
   }
 

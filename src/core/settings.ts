@@ -56,9 +56,14 @@ export function useSettings(): Settings {
   return useSettingsStatus().settings
 }
 
-const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
+const inrWhole = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+})
+const inrPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
 
-/** Minor units (paise) to a display string, e.g. 125000 -> "₹1,250.00". */
+/** Minor units (paise) to a display string: "₹1,250" when whole, "₹12.50" otherwise. */
 export function formatMoney(minor: number): string {
-  return inr.format(minor / 100)
+  return (Number.isInteger(minor / 100) ? inrWhole : inrPaise).format(minor / 100)
 }

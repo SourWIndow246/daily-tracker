@@ -36,10 +36,12 @@ describe('syncStatus', () => {
 
 describe('formatMoney', () => {
   it('formats minor units as INR with Indian grouping', () => {
-    expect(formatMoney(125000)).toBe('₹1,250.00')
-    expect(formatMoney(0)).toBe('₹0.00')
+    expect(formatMoney(125000)).toBe('₹1,250')
+    expect(formatMoney(0)).toBe('₹0')
     expect(formatMoney(12345678)).toBe('₹1,23,456.78')
     expect(formatMoney(-5050)).toBe('-₹50.50')
+    expect(formatMoney(1250)).toBe('₹12.50')
+    expect(formatMoney(385900)).toBe('₹3,859')
   })
 })
 

@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Sheet } from './Sheet'
@@ -33,5 +34,53 @@ describe('Sheet', () => {
     onOpenChange.mockClear()
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+  it('returns focus to the opener on close', async () => {
+    function Host() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            opener
+          </button>
+          <Sheet open={open} onOpenChange={setOpen} title="T">
+            <p>body</p>
+          </Sheet>
+        </>
+      )
+    }
+    render(<Host />)
+    await userEvent.click(screen.getByRole('button', { name: 'opener' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'opener' })).toHaveFocus())
+  })
+  it('falls back to <main> when the opener is gone', async () => {
+    function Host() {
+      const [open, setOpen] = useState(false)
+      const [show, setShow] = useState(true)
+      return (
+        <main>
+          {show && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(true)
+                setShow(false)
+              }}
+            >
+              opener
+            </button>
+          )}
+          <Sheet open={open} onOpenChange={setOpen} title="T">
+            <p>body</p>
+          </Sheet>
+        </main>
+      )
+    }
+    render(<Host />)
+    await userEvent.click(screen.getByRole('button', { name: 'opener' }))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(document.querySelector('main')).toHaveFocus())
   })
 })

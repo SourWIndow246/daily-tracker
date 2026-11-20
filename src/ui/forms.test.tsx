@@ -107,12 +107,17 @@ describe('Chip', () => {
 })
 
 describe('Toggle', () => {
-  it('toggles and reports pressed state', async () => {
+  it('is a switch that reports its state', async () => {
     const onChange = vi.fn()
     render(<Toggle label="Reminders" pressed={false} onPressedChange={onChange} />)
-    const t = screen.getByRole('button', { name: /Reminders/ })
-    expect(t).toHaveAttribute('aria-pressed', 'false')
+    const t = screen.getByRole('switch', { name: /Reminders/ })
+    expect(t).toHaveAttribute('aria-checked', 'false')
+    expect(t).not.toHaveAttribute('aria-pressed')
     await userEvent.click(t)
     expect(onChange).toHaveBeenCalledWith(true)
+  })
+  it('reflects the on state', () => {
+    render(<Toggle label="Reminders" pressed onPressedChange={() => {}} />)
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true')
   })
 })
