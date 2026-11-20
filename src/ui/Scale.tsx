@@ -54,7 +54,7 @@ export function Scale({
             aria-label={name ? `${n}, ${name}` : String(n)}
             data-selected={selected}
             className={cn(
-              'press tabular relative isolate flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-md border text-base font-medium',
+              'press tabular relative isolate flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-md border text-base font-medium',
               'transition-[color,background-color,border-color,box-shadow,translate] duration-150',
               selected
                 ? 'border-accent text-accent-ink'

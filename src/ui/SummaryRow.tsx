@@ -27,8 +27,11 @@ export function SummaryRow({
   const body = (
     <>
       {Icon && <Icon aria-hidden="true" className="size-5 shrink-0 text-accent" />}
-      <span className="min-w-0 flex-1 truncate text-sm text-ink-muted">{label}</span>
-      <span className="tabular truncate text-sm font-medium text-ink">{value}</span>
+      {/* Labels are one short word ("Sleep"): keep them whole; the value wraps on very narrow phones. */}
+      <span className="shrink-0 text-sm text-ink-muted">{label}</span>
+      <span className="tabular min-w-0 flex-1 text-sm leading-snug font-medium text-ink">
+        {value}
+      </span>
     </>
   )
   return (
