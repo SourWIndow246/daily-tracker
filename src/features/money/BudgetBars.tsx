@@ -7,7 +7,7 @@ import { budgetStatus, categoryColor, type BudgetStatus } from './logic'
 
 const STATUS: Record<BudgetStatus, { text: string; Icon: typeof CheckCircle2; cls: string }> = {
   ok: { text: 'On track', Icon: CheckCircle2, cls: 'text-ink-muted' },
-  near: { text: 'Near limit', Icon: CircleAlert, cls: 'text-warning' },
+  near: { text: 'Near limit', Icon: CircleAlert, cls: 'text-warning-ink' },
   over: { text: 'Over budget', Icon: AlertTriangle, cls: 'text-danger' },
 }
 

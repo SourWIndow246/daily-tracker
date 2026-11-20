@@ -5,7 +5,7 @@ import { TickNumber } from '@/ui/TickNumber'
 export function StreakBadge({ streak, unit }: { streak: number; unit: 'day' | 'week' }) {
   if (streak <= 0) return null
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-warning">
+    <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-warning-ink">
       <Flame aria-hidden="true" className="size-4" />
       <span aria-hidden="true" className="tabular">
         <TickNumber value={streak} />
