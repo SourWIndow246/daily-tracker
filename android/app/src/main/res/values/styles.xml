@@ -24,6 +24,9 @@
              launch image showed up squashed inside thin views (the teal oval over the header).
              After the system splash, switch to the app theme. -->
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@color/app_bg</item>
         <!-- Android 12+ system splash: paper background with the app glyph (not the default white). -->
         <item name="windowSplashScreenBackground">@color/app_bg</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>

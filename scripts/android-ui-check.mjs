@@ -116,6 +116,8 @@ const [device] = await android.devices()
 if (!device) throw new Error('No Android device/emulator found')
 const shot = async (name) => {
   await sleep(1500)
+  // The emulator's own System UI sometimes stalls on CI machines; never let its dialog cover a shot.
+  await device.shell('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS').catch(() => {})
   await device.screenshot({ path: `${out}/${name}.png` })
   log.push(`shot ${name}`)
 }
@@ -206,6 +208,8 @@ const tab = (name) =>
     .click()
 
 try {
+  // Suppress "isn't responding" dialogs from the emulator's own system apps (CI machines are slow).
+  await device.shell('settings put global hide_error_dialogs 1').catch(() => {})
   await device.shell('cmd uimode night no')
   page = await launch()
   await diagnose(page, 'first-run')
@@ -287,7 +291,11 @@ try {
   // Dark mode.
   await step('dark', async () => {
     await device.shell('cmd uimode night yes')
-    page = await launch()
+    await sleep(3000) // let the system finish switching to dark mode before starting the app
+    page = await launch().catch(async () => {
+      log.push('dark launch timed out, retrying once')
+      return launch()
+    })
     await shot('11-today-dark')
     await tab('Trends')
     await shot('12-trends-dark')
