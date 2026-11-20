@@ -234,7 +234,9 @@ try {
   await step('seed', async () => {
     for (let attempt = 1; ; attempt++) {
       try {
-        if (page.isClosed()) page = await attach()
+        // Let the start-up reload finish, then talk to the page that is actually showing.
+        await sleep(6000)
+        page = await attach()
         await page.evaluate(seedSample)
         break
       } catch (e) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useNavigate } from 'react-router'
 import { success } from '@/core/haptics'
@@ -91,7 +92,9 @@ export function FirstRun({ initialName = '', onDone }: FirstRunProps) {
     </>
   )
 
-  return (
+  // Rendered into <body>: as a full-screen overlay it must not live inside the animated page
+  // container, where a transform/animation would trap it below the header and tab bar.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -154,6 +157,7 @@ export function FirstRun({ initialName = '', onDone }: FirstRunProps) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
