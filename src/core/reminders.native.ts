@@ -30,5 +30,28 @@ export async function syncReminders(reminders: readonly Reminder[]): Promise<voi
   const notifications = toSchedule(reminders)
   if (notifications.length === 0) return
   if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
-  await LocalNotifications.schedule({ notifications })
+  // Ask for exact alarms only when the user has allowed them. Otherwise the plugin would open the
+  // "Alarms & reminders" screen on every sync; instead it schedules inexact (a few minutes' slack).
+  const exact = await exactAlarmsAllowed()
+  await LocalNotifications.schedule({
+    notifications: notifications.map((n) => ({ ...n, isExactNotification: exact })),
+  })
+}
+
+/** Whether Android lets the app fire reminders on the exact minute (always true below Android 12). */
+export async function exactAlarmsAllowed(): Promise<boolean> {
+  try {
+    return (await LocalNotifications.checkExactNotificationSetting()).exact_alarm === 'granted'
+  } catch {
+    return false
+  }
+}
+
+/** Open the system "Alarms & reminders" screen for this app. Resolves with the setting afterwards. */
+export async function allowExactAlarms(): Promise<boolean> {
+  try {
+    return (await LocalNotifications.changeExactNotificationSetting()).exact_alarm === 'granted'
+  } catch {
+    return false
+  }
 }

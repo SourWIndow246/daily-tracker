@@ -58,7 +58,15 @@ export function NativeEvents() {
         }),
       )
       // Coming back to the app: fetch what other devices changed while it was in the background.
-      keep(await App.addListener('resume', () => void syncNow()))
+      keep(
+        await App.addListener('resume', () => {
+          void syncNow()
+          // Back from settings (e.g. "Alarms & reminders" just allowed): re-arm so it takes effect.
+          void getSettings()
+            .then((s) => syncReminders(s.reminders))
+            .catch(() => {})
+        }),
+      )
       keep(
         await LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
           const route: unknown = e.notification.extra?.route

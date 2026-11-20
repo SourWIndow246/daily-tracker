@@ -9,11 +9,15 @@ const mocks = vi.hoisted(() => ({
   native: true,
   requestReminderPermission: vi.fn(() => Promise.resolve(true)),
   syncReminders: vi.fn(() => Promise.resolve()),
+  exactAlarmsAllowed: vi.fn(() => Promise.resolve(true)),
+  allowExactAlarms: vi.fn(() => Promise.resolve(true)),
 }))
 vi.mock('@/core/platform', () => ({ isNative: () => mocks.native }))
 vi.mock('@/core/reminders.native', () => ({
   requestReminderPermission: mocks.requestReminderPermission,
   syncReminders: mocks.syncReminders,
+  exactAlarmsAllowed: mocks.exactAlarmsAllowed,
+  allowExactAlarms: mocks.allowExactAlarms,
 }))
 
 import { RemindersSection } from './RemindersSection'
@@ -31,6 +35,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   mocks.native = true
   mocks.requestReminderPermission.mockResolvedValue(true)
+  mocks.exactAlarmsAllowed.mockResolvedValue(true)
 })
 
 describe('RemindersSection on the web', () => {
@@ -81,5 +86,33 @@ describe('RemindersSection in the app', () => {
       expect((await getSettings()).reminders.find((r) => r.id === 3)?.time).toBe('16:30')
     })
     expect(within(document.body).queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('RemindersSection exact timing', () => {
+  const turnOnWater = async () => {
+    const user = userEvent.setup()
+    renderSection()
+    await user.click(within(screen.getByRole('group', { name: 'Water' })).getByRole('button'))
+    return user
+  }
+
+  it('offers exact timing when a reminder is on but exact alarms are not allowed', async () => {
+    mocks.exactAlarmsAllowed.mockResolvedValue(false)
+    const user = await turnOnWater()
+    const btn = await screen.findByRole('button', { name: /exact minute/i })
+    mocks.syncReminders.mockClear()
+    await user.click(btn)
+    expect(mocks.allowExactAlarms).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(mocks.syncReminders).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /exact minute/i })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('shows nothing extra when exact alarms are already allowed', async () => {
+    await turnOnWater()
+    await waitFor(() => expect(mocks.exactAlarmsAllowed).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: /exact minute/i })).not.toBeInTheDocument()
   })
 })

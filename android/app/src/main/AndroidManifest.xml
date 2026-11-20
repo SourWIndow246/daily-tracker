@@ -51,10 +51,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!--
-      Reminders are inexact daily alarms (they may fire a few minutes late in battery saver). The
-      local-notifications plugin declares the exact-alarm permission in its own manifest; remove it so
-      the app never asks for it and the Play "alarms and reminders" special access is not needed.
+      Reminders can fire on the exact minute once the user allows "Alarms & reminders" from the
+      Reminders card (SCHEDULE_EXACT_ALARM, user-granted special access, off by default on Android 14+).
+      Until then they are inexact. USE_EXACT_ALARM is for alarm-clock apps only, so it stays removed.
     -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
 </manifest>

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { isNative } from '@/core/platform'
 import { setSettings, useSettings } from '@/core/settings'
 import { parseTime } from '@/core/reminders'
 import type { Reminder } from '@/core/types'
+import { Button } from '@/ui/Button'
 import { Card, CardHeader } from '@/ui/Card'
 import { TextInput } from '@/ui/TextInput'
 import { Toggle } from '@/ui/Toggle'
@@ -14,6 +15,26 @@ const DENIED =
 export function RemindersSection() {
   const { reminders } = useSettings()
   const [denied, setDenied] = useState(false)
+  // null while unknown; false shows the "Fire on the exact minute" button.
+  const [exact, setExact] = useState<boolean | null>(null)
+  const anyOn = reminders.some((r) => r.enabled)
+
+  useEffect(() => {
+    if (!isNative() || !anyOn) return
+    let live = true
+    const check = () =>
+      void import('@/core/reminders.native')
+        .then((m) => m.exactAlarmsAllowed())
+        .then((ok) => live && setExact(ok))
+    check()
+    // Returning from the settings screen: refresh the status.
+    const onVis = () => document.visibilityState === 'visible' && check()
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [anyOn])
 
   if (!isNative()) {
     return (
@@ -36,6 +57,13 @@ export function RemindersSection() {
 
   const change = (id: Reminder['id'], patch: Partial<Reminder>) =>
     commit(reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+
+  async function allowExact() {
+    const { allowExactAlarms, syncReminders } = await import('@/core/reminders.native')
+    const ok = await allowExactAlarms()
+    setExact(ok)
+    if (ok) await syncReminders(reminders)
+  }
 
   async function toggle(r: Reminder, enabled: boolean) {
     setDenied(false)
@@ -99,6 +127,16 @@ export function RemindersSection() {
           </div>
         ))}
       </div>
+      {anyOn && exact === false && (
+        <div className="mt-4 flex flex-col gap-2 rounded-md bg-surface-2 p-3">
+          <p className="text-sm text-ink-muted">
+            Reminders may arrive a few minutes late. Allow exact alarms to get them on the minute.
+          </p>
+          <Button variant="secondary" onClick={() => void allowExact()}>
+            Fire on the exact minute
+          </Button>
+        </div>
+      )}
       {denied && (
         <p role="alert" className="mt-3 text-sm text-danger">
           {DENIED}
