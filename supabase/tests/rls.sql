@@ -210,6 +210,82 @@ begin
 end;
 $$;
 
+-- 4c. weight_logs is isolated the same way (0002_weight.sql) -----------------------------------
+reset role;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}', true);
+set local role authenticated;
+insert into public.weight_logs (id, user_id, created_at, updated_at, date, time, weight_kg, source)
+values ('77777777-7777-4777-8777-777777777777', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, '2026-01-01', '07:30', 72.4, 'manual');
+
+do $$
+begin
+  assert (select count(*) from public.weight_logs) = 1, 'A should see their weight log';
+  assert (select synced_at from public.weight_logs) > 0, 'server should stamp synced_at on weight_logs';
+  -- Check constraints: an impossible weight, a malformed time and an unknown source are all refused.
+  begin
+    insert into public.weight_logs (id, user_id, created_at, updated_at, date, weight_kg)
+    values ('77777777-7777-4777-8777-777777777771', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-01', 0);
+    raise exception 'zero weight was accepted';
+  exception when check_violation then
+    null; -- expected
+  end;
+  begin
+    insert into public.weight_logs (id, user_id, created_at, updated_at, date, time, weight_kg)
+    values ('77777777-7777-4777-8777-777777777772', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-01', '25:99', 70);
+    raise exception 'malformed time was accepted';
+  exception when check_violation then
+    null; -- expected
+  end;
+  begin
+    insert into public.weight_logs (id, user_id, created_at, updated_at, date, weight_kg, source)
+    values ('77777777-7777-4777-8777-777777777773', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-01', 70, 'scraped');
+    raise exception 'unknown source was accepted';
+  exception when check_violation then
+    null; -- expected
+  end;
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare
+  n integer;
+begin
+  assert (select count(*) from public.weight_logs) = 0, 'B must not read A''s weight logs';
+
+  update public.weight_logs set weight_kg = 1 where id = '77777777-7777-4777-8777-777777777777';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not update A''s weight log';
+  delete from public.weight_logs where id = '77777777-7777-4777-8777-777777777777';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not delete A''s weight log';
+
+  begin
+    insert into public.weight_logs (id, user_id, created_at, updated_at, date, weight_kg)
+    values ('77777777-7777-4777-8777-777777777774', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-01', 70);
+    raise exception 'B inserted a weight log as A';
+  exception when insufficient_privilege then
+    null; -- expected: row-level security refusal
+  end;
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '', true);
+do $$
+begin
+  assert (select weight_kg from public.weight_logs
+          where id = '77777777-7777-4777-8777-777777777777') = 72.4, 'weight log unchanged';
+end;
+$$;
+
 -- 5. The anonymous role (the public key with no session) gets nothing -------------------------
 reset role;
 do $$
@@ -232,7 +308,7 @@ do $$
 declare
   tbl text;
   tables text[] := array['habits','habit_logs','mood_logs','sleep_logs','water_logs',
-                         'workouts','expenses','budgets','tasks','journal'];
+                         'workouts','expenses','budgets','tasks','journal','weight_logs'];
   n integer;
 begin
   foreach tbl in array tables loop
