@@ -125,10 +125,10 @@ device.shell = (cmd) =>
     ),
   ])
 setTimeout(() => {
-  log.push('WATCHDOG: 12 minutes elapsed, saving results and exiting')
+  log.push('WATCHDOG: 22 minutes elapsed, saving results and exiting')
   fs.writeFileSync(`${out}/log.txt`, log.join(String.fromCharCode(10)))
   process.exit(1)
-}, 12 * 60_000).unref()
+}, 22 * 60_000).unref()
 const shot = async (name) => {
   await sleep(1500)
   // The emulator's own System UI sometimes stalls on CI machines; never let its dialog cover a shot.

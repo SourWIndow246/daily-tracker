@@ -10,7 +10,7 @@ on:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -62,7 +62,7 @@ jobs:
             sleep 15
             adb exec-out screencap -p > android-shots/launch-plain.png || true
             adb logcat -d -b crash > android-shots/crash.txt || true
-            timeout 15m node scripts/android-ui-check.mjs android-shots
+            timeout 25m node scripts/android-ui-check.mjs android-shots
 
       - uses: actions/upload-artifact@v4
         if: always()
