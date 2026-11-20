@@ -104,6 +104,35 @@ describe('YearHeatmap', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('1 day with something logged.')).toBeInTheDocument()
   })
+
+  it('starts at the first logged week with correct month labels, not a year back', () => {
+    render(
+      <MemoryRouter>
+        <YearHeatmap
+          parts={{ '2026-02-26': { mood: 0.8 } }}
+          scores={{ '2026-02-26': 0.8 }}
+          today="2026-03-04"
+          weekStartsOn={1}
+        />
+      </MemoryRouter>,
+    )
+    // 5 weeks minimum: Mon 2026-02-02 .. Sun 2026-03-08 = 35 cells, 28 of them real days up to today.
+    expect(screen.getAllByRole('button')).toHaveLength(31)
+    expect(screen.getByRole('button', { name: /Mon, 2 Feb,? 2026/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Jan,? 2026/ })).toBeNull()
+    expect(screen.getByText('Feb')).toBeInTheDocument()
+    expect(screen.getByText('Mar')).toBeInTheDocument()
+  })
+
+  it('shows a friendly empty state with no logs', () => {
+    render(
+      <MemoryRouter>
+        <YearHeatmap parts={{}} scores={{}} today="2026-03-04" weekStartsOn={1} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Your year fills in as you log.')).toBeInTheDocument()
+    expect(screen.queryByRole('group')).toBeNull()
+  })
 })
 
 describe('InsightsPage', () => {
@@ -124,7 +153,7 @@ describe('InsightsPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Trends' })).toBeInTheDocument()
     const stats = await screen.findByLabelText('Headline numbers')
     expect(within(stats).getByText('Up 1 vs previous')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Daily score for the past year' })).toBeInTheDocument()
+    expect(screen.getByText('Your year')).toBeInTheDocument()
     expect(screen.getByText('Early card')).toBeInTheDocument()
     const lis = screen.getAllByRole('listitem').map((li) => li.textContent)
     expect(lis.indexOf('Early card')).toBeLessThan(lis.indexOf('Late card'))

@@ -1,12 +1,14 @@
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router'
-import { fromKey } from '@/core/dates'
+import { addDays, fromKey, weekRange } from '@/core/dates'
 import type { DateKey } from '@/core/types'
 import { Card, CardHeader } from '@/ui/Card'
 import { Heatmap } from '@/ui/Heatmap'
+import { firstLogDate, heatmapSpan } from './heatmapRange'
 import type { DayParts } from './insights.logic'
 
-const WEEKS = 53
+/** Narrowest a week column may get before the grid scrolls sideways. */
+const COLUMN_REM = 0.8125
 
 const pct = (n: number): string => `${Math.round(n * 100)}%`
 
@@ -33,6 +35,17 @@ function describeDay(date: DateKey, parts: DayParts | undefined): string {
   return `${label}: day score ${pct(score)} (${bits.join(', ')})`
 }
 
+const monthName = (d: DateKey): string => fromKey(d).toLocaleDateString('en-IN', { month: 'short' })
+
+/** Month label per week column: shown where the month changes, skipping a first label that would be crowded. */
+function monthLabels(start: DateKey, weeks: number): (string | null)[] {
+  const months = Array.from({ length: weeks }, (_, i) => fromKey(addDays(start, i * 7)).getMonth())
+  return months.map((m, i) => {
+    if (i === 0) return months[1] !== undefined && months[1] !== m ? null : monthName(start)
+    return m !== months[i - 1] ? monthName(addDays(start, i * 7)) : null
+  })
+}
+
 interface Props {
   parts: Record<DateKey, DayParts>
   scores: Record<DateKey, number>
@@ -40,39 +53,65 @@ interface Props {
   weekStartsOn: 0 | 1
 }
 
-/** A year of daily scores. Each day opens that day on the Today page. */
+/** Daily scores from the week of the first log (at most a year). Each day opens that day on the Today page. */
 export function YearHeatmap({ parts, scores, today, weekStartsOn }: Props) {
   const navigate = useNavigate()
   const loggedDays = Object.keys(scores).length
   const describe = useMemo(() => (d: DateKey) => describeDay(d, parts[d]), [parts])
+  const span = useMemo(
+    () => heatmapSpan(firstLogDate(scores), today, weekStartsOn),
+    [scores, today, weekStartsOn],
+  )
+  const labels = useMemo(() => (span ? monthLabels(span.start, span.weeks) : []), [span])
+  const scroller = useRef<HTMLDivElement>(null)
+  const weeks = span?.weeks ?? 0
+  // Keep the newest week in view when the grid is wider than the screen.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [weeks])
+
   return (
     <Card>
       <CardHeader
         title="Your year"
         subtitle="Each square is a day. Darker means a fuller day. Select one to open it."
       />
-      <figure className="m-0">
-        <div className="overflow-x-auto pb-1">
-          <div className="min-w-[44rem]">
-            <Heatmap
-              values={scores}
-              max={1}
-              color="teal"
-              label="Daily score for the past year"
-              weeks={WEEKS}
-              endDate={today}
-              weekStartsOn={weekStartsOn}
-              describe={(d) => describe(d)}
-              onSelect={(d) => navigate(d === today ? '/' : `/?date=${d}`)}
-            />
+      {span ? (
+        <figure className="m-0">
+          <div ref={scroller} className="overflow-x-auto pb-1">
+            <div style={{ minWidth: `${span.weeks * COLUMN_REM}rem` }}>
+              <div
+                aria-hidden="true"
+                className="mb-1 grid h-4 gap-0.5 text-xs leading-4 text-ink-muted"
+                style={{ gridTemplateColumns: `repeat(${span.weeks}, minmax(0, 1fr))` }}
+              >
+                {labels.map((l, i) => (
+                  <span key={i} className="overflow-visible whitespace-nowrap">
+                    {l}
+                  </span>
+                ))}
+              </div>
+              <Heatmap
+                values={scores}
+                max={1}
+                color="teal"
+                label={`Daily score since ${dayLabel(weekRange(span.start, weekStartsOn).from)}`}
+                weeks={span.weeks}
+                endDate={today}
+                weekStartsOn={weekStartsOn}
+                describe={(d) => describe(d)}
+                onSelect={(d) => navigate(d === today ? '/' : `/?date=${d}`)}
+              />
+            </div>
           </div>
-        </div>
-        <figcaption className="mt-2 text-sm text-ink-muted">
-          {loggedDays === 0
-            ? 'Nothing logged yet. Your days will fill in here.'
-            : `${loggedDays} ${loggedDays === 1 ? 'day' : 'days'} with something logged.`}
-        </figcaption>
-      </figure>
+          <figcaption className="mt-2 text-sm text-ink-muted">
+            {`${loggedDays} ${loggedDays === 1 ? 'day' : 'days'} with something logged.`}
+          </figcaption>
+        </figure>
+      ) : (
+        <p className="m-0 text-sm text-ink-muted">Your year fills in as you log.</p>
+      )}
     </Card>
   )
 }
