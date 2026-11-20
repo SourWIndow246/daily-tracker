@@ -133,3 +133,11 @@ export function changeOver(
   if (previous.date < addDays(target, -days)) return null
   return { current, previous, deltaKg: current.kg - previous.kg }
 }
+
+/** Weigh-ins can be fixed or deleted for today and the two calendar days before it, and no further back. */
+export const EDIT_WINDOW_DAYS = 2
+
+/** The one rule for what is editable: `date` is within 2 days before `today` (local keys), and not in the future. */
+export function canEditWeight(date: DateKey, today: DateKey): boolean {
+  return date <= today && date >= addDays(today, -EDIT_WINDOW_DAYS)
+}

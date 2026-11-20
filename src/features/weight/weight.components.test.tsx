@@ -109,22 +109,43 @@ describe('WeightPage', () => {
     expect(screen.getAllByRole('button', { name: /import/i }).length).toBeGreaterThan(0)
   })
 
-  it('lists entries newest first with edit and delete, and Undo brings the same row back', async () => {
+  it('lists only the last 3 days to edit, with delete and Undo bringing the same row back', async () => {
     const user = userEvent.setup()
+    await addWeight({ date: addDays(TODAY, -3), weightKg: 74.0 })
     const a = await addWeight({ date: addDays(TODAY, -2), weightKg: 73.0 })
     await addWeight({ date: addDays(TODAY, -1), weightKg: 72.0 })
     wrap(<WeightPage />)
-    const list = await screen.findByRole('list', { name: 'Weight entries' })
+    const list = await screen.findByRole('list', { name: 'Recent weight entries' })
     const items = within(list).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('72.0 kg')
     expect(items[1]).toHaveTextContent('73.0 kg')
+    // The 3-day-old entry has no edit or delete.
+    expect(screen.queryByRole('button', { name: /74\.0 kg/ })).toBeNull()
 
     await user.click(within(list).getByRole('button', { name: /^Delete 73\.0 kg on/ }))
     await waitFor(() => expect(within(list).queryByText('73.0 kg')).toBeNull())
     await user.click(await screen.findByRole('button', { name: 'Undo' }))
     expect(await within(list).findByText('73.0 kg')).toBeInTheDocument()
-    expect(await db.weightLogs.count()).toBe(2)
+    expect(await db.weightLogs.count()).toBe(3)
     expect((await db.weightLogs.get(a.id))?.deletedAt).toBeNull()
+  }, 20_000)
+
+  it('does not list every entry on the page', async () => {
+    await addWeight({ date: addDays(TODAY, -40), weightKg: 75.0 })
+    wrap(<WeightPage />)
+    expect(await screen.findByText('Change vs 7 days ago')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: /weight entries/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull()
+  })
+
+  it('has zoom and reset controls', async () => {
+    await addWeight({ date: addDays(TODAY, -60), weightKg: 75.0 })
+    await addWeight({ date: TODAY, weightKg: 73.0 })
+    wrap(<WeightPage />)
+    expect(await screen.findByRole('button', { name: 'Zoom in' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeEnabled()
   })
 
   it('edits an entry in the entered unit', async () => {

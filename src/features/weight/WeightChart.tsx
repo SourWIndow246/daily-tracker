@@ -13,6 +13,8 @@ import { fromKey } from '@/core/dates'
 import type { DateKey } from '@/core/types'
 import { catVar } from '@/ui/colors'
 import { daysBetween } from './weight.logic'
+import { PLOT_RIGHT } from './ZoomSurface'
+import { dayTicks, type Domain } from './weight.zoom'
 
 // Recharts is imported only here; this module is always loaded through React.lazy.
 
@@ -25,7 +27,10 @@ export interface WeightChartPoint {
 }
 
 export interface WeightChartProps {
+  /** The whole history; the chart shows the part inside `domain`. */
   points: WeightChartPoint[]
+  /** Visible x range, in days since 1970-01-01. */
+  domain: Domain
   unit: string
   /** Goal weight in the display unit. */
   goal?: number | undefined
@@ -41,17 +46,11 @@ const tooltipStyle = {
 }
 const HEIGHT = 240
 const SHOW_DOTS_UP_TO = 90
-const ANIMATE_UP_TO = 400
-
-const reduced = (): boolean =>
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const EPOCH = '1970-01-01'
 const dayNumber = (d: DateKey): number => daysBetween(EPOCH, d)
 const labelOf = (n: number): string => {
-  const d = new Date(Date.UTC(1970, 0, 1 + n))
+  const d = new Date(Date.UTC(1970, 0, 1 + Math.round(n)))
   return format(
     fromKey(
       `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`,
@@ -60,39 +59,48 @@ const labelOf = (n: number): string => {
   )
 }
 const shortLabel = (n: number): string => labelOf(n).replace(/ \d{4}$/, '')
+const monthLabel = (n: number): string => labelOf(n).replace(/^\d+ /, '')
 
-export default function WeightChart({ points, unit, goal }: WeightChartProps) {
+export default function WeightChart({ points, domain, unit, goal }: WeightChartProps) {
   const stroke = catVar('teal')
-  const data = points.map((p) => ({
-    t: dayNumber(p.date),
-    value: p.value,
-    avg: Math.round(p.avg * 10) / 10,
-  }))
-  const lows = data.map((d) => Math.min(d.value, d.avg))
-  const highs = data.map((d) => Math.max(d.value, d.avg))
+  // One day of slack each side so lines run to the edge of the plot; the axis clips the rest.
+  const data = points
+    .map((p) => ({
+      t: dayNumber(p.date),
+      value: p.value,
+      avg: Math.round(p.avg * 10) / 10,
+    }))
+    .filter((d) => d.t >= domain[0] - 1 && d.t <= domain[1] + 1)
+  const inView = data.filter((d) => d.t >= domain[0] && d.t <= domain[1])
+  const fit = inView.length > 0 ? inView : data
+  const lows = fit.map((d) => Math.min(d.value, d.avg))
+  const highs = fit.map((d) => Math.max(d.value, d.avg))
   if (goal !== undefined) {
     lows.push(goal)
     highs.push(goal)
   }
-  const lo = Math.floor(Math.min(...lows) - 1)
-  const hi = Math.ceil(Math.max(...highs) + 1)
-  const animate = !reduced() && data.length <= ANIMATE_UP_TO
-  const dots = data.length <= SHOW_DOTS_UP_TO
+  const lo = lows.length ? Math.floor(Math.min(...lows) - 1) : 0
+  const hi = highs.length ? Math.ceil(Math.max(...highs) + 1) : 1
+  const dots = inView.length <= SHOW_DOTS_UP_TO
+  const long = domain[1] - domain[0] > 400
+  const ticks = dayTicks(domain)
 
   return (
     <ResponsiveContainer width="100%" height={HEIGHT}>
-      <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+      <ComposedChart data={data} margin={{ top: 8, right: PLOT_RIGHT, bottom: 0, left: -8 }}>
         <CartesianGrid stroke="var(--line)" strokeOpacity={0.55} vertical={false} />
         <XAxis
           dataKey="t"
           type="number"
           scale="linear"
-          domain={['dataMin', 'dataMax']}
+          domain={domain as [number, number]}
+          allowDataOverflow
+          ticks={ticks}
+          interval={0}
           tick={tick}
           tickLine={false}
           axisLine={{ stroke: 'var(--line)' }}
-          tickFormatter={shortLabel}
-          minTickGap={24}
+          tickFormatter={long ? monthLabel : shortLabel}
         />
         <YAxis
           tick={tick}
@@ -130,9 +138,7 @@ export default function WeightChart({ points, unit, goal }: WeightChartProps) {
           strokeWidth={1.5}
           dot={dots ? { r: 3, stroke: 'var(--surface)', strokeWidth: 1.5, fill: stroke } : false}
           activeDot={{ r: 5, stroke: 'var(--surface)', strokeWidth: 2, fill: stroke }}
-          isAnimationActive={animate}
-          animationDuration={600}
-          animationEasing="ease-out"
+          isAnimationActive={false}
         />
         <Line
           type="monotone"
@@ -142,9 +148,7 @@ export default function WeightChart({ points, unit, goal }: WeightChartProps) {
           strokeWidth={2.75}
           dot={false}
           activeDot={false}
-          isAnimationActive={animate}
-          animationDuration={600}
-          animationEasing="ease-out"
+          isAnimationActive={false}
         />
       </ComposedChart>
     </ResponsiveContainer>

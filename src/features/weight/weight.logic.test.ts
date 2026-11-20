@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { WeightLog } from '@/core/types'
 import {
+  canEditWeight,
   changeOver,
   dailyWeights,
   daysBetween,
@@ -166,5 +167,24 @@ describe('changeOver', () => {
     ).toBeNull()
     expect(changeOver([], '2024-03-12')).toBeNull()
     expect(changeOver(daily, '2024-02-01')).toBeNull()
+  })
+})
+
+describe('canEditWeight', () => {
+  const today = '2024-03-10'
+  it('allows today and the two days before', () => {
+    expect(canEditWeight('2024-03-10', today)).toBe(true)
+    expect(canEditWeight('2024-03-09', today)).toBe(true)
+    expect(canEditWeight('2024-03-08', today)).toBe(true)
+  })
+  it('refuses anything older or in the future', () => {
+    expect(canEditWeight('2024-03-07', today)).toBe(false)
+    expect(canEditWeight('2023-03-10', today)).toBe(false)
+    expect(canEditWeight('2024-03-11', today)).toBe(false)
+  })
+  it('crosses month and year boundaries', () => {
+    expect(canEditWeight('2023-12-30', '2024-01-01')).toBe(true)
+    expect(canEditWeight('2023-12-29', '2024-01-01')).toBe(false)
+    expect(canEditWeight('2024-02-29', '2024-03-02')).toBe(true)
   })
 })
