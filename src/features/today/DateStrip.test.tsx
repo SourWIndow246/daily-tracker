@@ -26,7 +26,8 @@ describe('DateStrip', () => {
     const today = screen.getByRole('button', { name: dayName(todayKey()) })
     expect(today).toHaveAttribute('aria-current', 'date')
     expect(today).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: /next week/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: dayName(addDays(todayKey(), 1)) })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument()
   })
 
   it('jumps to a tapped past day, and tapping today clears the param', async () => {
@@ -39,12 +40,18 @@ describe('DateStrip', () => {
     expect(screen.getByTestId('search').textContent).toBe('')
   })
 
-  it('moves a week back and forward', async () => {
-    const user = userEvent.setup()
+  it('covers a long range of past days in one scrollable strip', () => {
     renderAt('/')
-    await user.click(screen.getByRole('button', { name: /previous week/i }))
-    expect(screen.getByTestId('search')).toHaveTextContent(`date=${addDays(todayKey(), -7)}`)
-    await user.click(screen.getByRole('button', { name: /next week/i }))
+    expect(screen.getByRole('button', { name: dayName(addDays(todayKey(), -60)) })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /earlier days/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /later days/i })).toBeInTheDocument()
+  })
+
+  it('offers a Today jump once on another day, and uses it to come back', async () => {
+    const user = userEvent.setup()
+    renderAt(`/?date=${addDays(todayKey(), -20)}`)
+    await user.click(screen.getByRole('button', { name: 'Today' }))
     expect(screen.getByTestId('search').textContent).toBe('')
+    expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument()
   })
 })

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -91,5 +91,28 @@ describe('HabitsToday', () => {
         date: yesterday,
       }),
     )
+  })
+
+  it('renders a very long habit name in full, never truncated', async () => {
+    const name = 'Practise cello scales and arpeggios for forty minutes before breakfast'
+    await newHabit(name)
+    renderIt()
+    const tile = await screen.findByRole('button', { name: new RegExp(name) })
+    const label = within(tile).getByText(name)
+    expect(label.textContent).toBe(name)
+    expect(label.className).not.toMatch(/truncate|line-clamp|text-ellipsis/)
+    expect(label.className).toMatch(/break-words/)
+  })
+
+  it('tapping a tile toggles done and the done count', async () => {
+    await newHabit('Read')
+    await newHabit('Stretch', { order: 1 })
+    const user = userEvent.setup()
+    renderIt()
+    const tile = await screen.findByRole('button', { name: /Stretch/ })
+    expect(tile).toHaveAttribute('aria-pressed', 'false')
+    await user.click(tile)
+    await waitFor(() => expect(tile).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.getByText('1 of 2 done')).toBeInTheDocument()
   })
 })

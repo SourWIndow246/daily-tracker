@@ -2,15 +2,11 @@ import { Repeat } from 'lucide-react'
 import * as haptics from '@/core/haptics'
 import type { DateKey } from '@/core/types'
 import { Card } from '@/ui/Card'
-import { cn } from '@/ui/cn'
 import { EmptyState } from '@/ui/EmptyState'
 import { SectionHeader } from '@/ui/SectionHeader'
 import { Skeleton } from '@/ui/Skeleton'
-import { HabitCheck } from './HabitCheck'
-import { HabitIcon } from './HabitIcon'
+import { HabitTile } from './HabitTile'
 import { LinkButton } from './LinkButton'
-import { StreakBadge } from './StreakBadge'
-import { streakUnit } from './habits.logic'
 import { useSetHabitDone } from './habits.data'
 import { useDueHabits } from './habits.due'
 
@@ -69,24 +65,15 @@ export function HabitsToday({ date }: { date: DateKey }) {
           >{`${doneCount} of ${rows.length} done`}</span>
         }
       />
-      <ul className="mt-2 flex flex-col gap-1.5">
+      <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
         {rows.map(({ habit, done, streak }) => (
-          <li key={habit.id}>
-            <button
-              type="button"
-              aria-pressed={done}
-              onClick={() => toggle(habit.id, done)}
-              className={cn(
-                'flex min-h-14 w-full items-center gap-3 rounded-lg border border-line bg-surface px-3 text-left shadow-1',
-                'press transition-[opacity,background-color] duration-200 hover:bg-surface-2',
-                done && 'opacity-70',
-              )}
-            >
-              <HabitCheck done={done} color={habit.color} />
-              <HabitIcon name={habit.icon} className="size-5 shrink-0 text-ink-muted" />
-              <span className="min-w-0 flex-1 truncate font-medium">{habit.name}</span>
-              <StreakBadge streak={streak} unit={streakUnit(habit)} />
-            </button>
+          <li key={habit.id} className="flex min-w-0">
+            <HabitTile
+              habit={habit}
+              done={done}
+              streak={streak}
+              onToggle={() => toggle(habit.id, done)}
+            />
           </li>
         ))}
       </ul>
