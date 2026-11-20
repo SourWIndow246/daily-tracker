@@ -3,4 +3,6 @@
     <!-- Brand: paper background, teal accent (matches the web app's tokens). -->
     <color name="paper">#FAF7F2</color>
     <color name="accent">#0F766E</color>
+    <!-- Matches --bg in src/styles/tokens.css (light). -->
+    <color name="app_bg">#FAF7F2</color>
 </resources>

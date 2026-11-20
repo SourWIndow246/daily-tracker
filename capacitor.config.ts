@@ -8,7 +8,10 @@ const config: CapacitorConfig = {
   plugins: {
     // Edge-to-edge: Capacitor 8 draws the WebView under the system bars. With "css" it also exposes
     // --safe-area-inset-* variables; the app itself reads env(safe-area-inset-*) (viewport-fit=cover).
-    SystemBars: { insetsHandling: 'css' },
+    // The page uses viewport-fit=cover; telling Capacitor up front avoids a layout jump at start.
+    SystemBars: { insetsHandling: 'css', initialViewportFitValueHint: 'cover' },
+    // Edge-to-edge apps must opt in to resizing for the keyboard, or inputs end up behind it.
+    Keyboard: { resize: 'body', resizeOnFullScreen: true },
   },
 }
 

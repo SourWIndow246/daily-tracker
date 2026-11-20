@@ -176,7 +176,7 @@ export function Layout() {
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-5xl px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none lg:px-8 lg:pt-8 lg:pb-12"
+          className="mx-auto w-full max-w-5xl px-4 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] outline-none lg:px-8 lg:pt-8 lg:pb-12"
         >
           <ErrorBoundary resetKey={location.pathname}>
             {/* Quick crossfade and rise per route (keyed by pathname, not the query string). The
@@ -203,6 +203,7 @@ export function Layout() {
       {/* Phone tab bar: two tabs, the centre "+", two tabs. "+" opens quick-add; it is not a route. */}
       <nav
         aria-label="Tabs"
+        data-tabbar=""
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-[var(--surface-glass)] pb-safe backdrop-blur-md lg:hidden"
       >
         {tabs.slice(0, split).map((item) => (

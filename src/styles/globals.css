@@ -425,3 +425,12 @@ html.theme-fade *::after {
     scroll-behavior: auto !important;
   }
 }
+
+/* Android app: while the on-screen keyboard is up (set by NativeEvents), the phone tab bar steps
+   aside so the field being typed into keeps the room, and the bottom padding for it goes too. */
+html[data-keyboard='open'] [data-tabbar] {
+  display: none;
+}
+html[data-keyboard='open'] main#main {
+  padding-bottom: 1rem;
+}

@@ -13,6 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Behind the WebView (e.g. while Capacitor pads it for the status bar on older WebViews)
+             show the app's own background, never the launch image. -->
+        <item name="android:windowBackground">@color/app_bg</item>
     </style>
 
 

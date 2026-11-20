@@ -30,12 +30,23 @@ export function NativeEvents() {
     const keep = (h: Handle) => (cancelled ? void h.remove() : handles.push(h))
 
     void (async () => {
-      const [{ App }, { LocalNotifications }, { syncReminders }] = await Promise.all([
+      const [{ App }, { LocalNotifications }, { syncReminders }, { Keyboard }] = await Promise.all([
         import('@capacitor/app'),
         import('@capacitor/local-notifications'),
         import('@/core/reminders.native'),
+        import('@capacitor/keyboard'),
       ])
       if (cancelled) return
+
+      // While the keyboard is up, hide the tab bar (CSS keys off this attribute) so the field being
+      // typed into keeps the space, instead of the bar floating above the keyboard.
+      const root = document.documentElement
+      try {
+        keep(await Keyboard.addListener('keyboardWillShow', () => (root.dataset.keyboard = 'open')))
+        keep(await Keyboard.addListener('keyboardWillHide', () => delete root.dataset.keyboard))
+      } catch {
+        // Keyboard plugin unavailable: the tab bar just stays visible.
+      }
 
       keep(
         await App.addListener('backButton', () => {
