@@ -6,7 +6,7 @@ import type { ButtonVariant } from './Button'
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-ink shadow-1 hover:brightness-110 hover:shadow-2',
   secondary: 'bg-surface-2 text-ink border border-line shadow-1 hover:bg-line hover:shadow-2',
-  ghost: 'text-ink-muted hover:bg-surface-2 hover:text-ink',
+  ghost: 'text-ink-muted hover:bg-surface-2 hover:text-ink active:bg-line',
   danger: 'text-danger hover:bg-surface-2',
 }
 

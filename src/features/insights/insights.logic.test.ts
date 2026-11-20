@@ -257,6 +257,6 @@ describe('weeklyReview', () => {
     expect(r.join(' ')).toContain('3.8 out of 5')
     expect(r.join(' ')).toContain('73%')
     expect(r.join(' ')).toContain('1 workout.')
-    expect(r.join(' ')).toContain('₹1,250.00')
+    expect(r.join(' ')).toContain('₹1,250')
   })
 })

@@ -81,4 +81,82 @@ describe('Toast', () => {
     expect(() => render(<Trigger />)).toThrow(/ToastProvider/)
     spy.mockRestore()
   })
+  it('keeps at most two toasts visible', async () => {
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    )
+    await userEvent.click(screen.getByText('plain'))
+    await userEvent.click(screen.getByText('action'))
+    await userEvent.click(screen.getByText('error'))
+    expect(screen.queryByText('Saved')).toBeNull()
+    expect(screen.getByText('Update ready')).toBeInTheDocument()
+    expect(screen.getByText('Oops')).toBeInTheDocument()
+  })
+  it('renders errors in their own alert container, outside the status region', async () => {
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    )
+    await userEvent.click(screen.getByText('error'))
+    await userEvent.click(screen.getByText('plain'))
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Oops')
+    expect(alert).not.toContainElement(screen.getByText('Saved'))
+    expect(screen.getByRole('status')).not.toHaveTextContent('Oops')
+    expect(screen.getByRole('status')).not.toContainElement(alert)
+  })
+  it('pauses auto-dismiss while hovered and resumes after', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    )
+    await userEvent.click(screen.getByText('plain'))
+    const card = screen.getByText('Saved').parentElement as HTMLElement
+    await userEvent.hover(card)
+    act(() => {
+      vi.advanceTimersByTime(10000)
+    })
+    expect(screen.getByText('Saved')).toBeInTheDocument()
+    await userEvent.unhover(card)
+    act(() => {
+      vi.advanceTimersByTime(4100)
+    })
+    expect(screen.queryByText('Saved')).toBeNull()
+  })
+  it('pauses while focus is inside the toast', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    )
+    await userEvent.click(screen.getByText('action'))
+    act(() => screen.getByRole('button', { name: 'Reload' }).focus())
+    act(() => {
+      vi.advanceTimersByTime(30000)
+    })
+    expect(screen.getByText('Update ready')).toBeInTheDocument()
+  })
+  it('keeps action toasts for at least 10 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    )
+    await userEvent.click(screen.getByText('action'))
+    act(() => {
+      vi.advanceTimersByTime(9000)
+    })
+    expect(screen.getByText('Update ready')).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(1200)
+    })
+    expect(screen.queryByText('Update ready')).toBeNull()
+  })
 })

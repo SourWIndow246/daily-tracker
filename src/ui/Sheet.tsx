@@ -1,4 +1,11 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { animate, motion, useDragControls, useMotionValue } from 'motion/react'
 import { X } from 'lucide-react'
@@ -36,6 +43,14 @@ export function Sheet({ open, onOpenChange, title, description, children, origin
     setWasOpen(open)
     if (open) setDragged(false)
   }
+  // The element that had focus when the sheet opened, so focus can go back there on close.
+  const opener = useRef<HTMLElement | null>(null)
+  // Layout effects run before Radix moves focus into the dialog, so this still sees the opener.
+  useLayoutEffect(() => {
+    if (open) {
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    }
+  }, [open])
   useEffect(() => {
     if (open) y.set(0)
   }, [open, y])
@@ -44,7 +59,24 @@ export function Sheet({ open, onOpenChange, title, description, children, origin
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="sheet-overlay fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px]" />
-        <Dialog.Content asChild {...(description ? {} : { 'aria-describedby': undefined })}>
+        <Dialog.Content
+          asChild
+          onCloseAutoFocus={(e) => {
+            e.preventDefault()
+            const el = opener.current
+            opener.current = null
+            if (el?.isConnected && el !== document.body) {
+              el.focus()
+              return
+            }
+            const main = document.querySelector<HTMLElement>('main')
+            if (main) {
+              if (!main.hasAttribute('tabindex')) main.tabIndex = -1
+              main.focus({ preventScroll: true })
+            }
+          }}
+          {...(description ? {} : { 'aria-describedby': undefined })}
+        >
           <motion.div
             data-dragged={dragged}
             style={{
@@ -94,7 +126,7 @@ export function Sheet({ open, onOpenChange, title, description, children, origin
                 </Dialog.Close>
               </div>
             </div>
-            <div className="overflow-y-auto px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {children}
             </div>
           </motion.div>

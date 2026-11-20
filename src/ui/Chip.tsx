@@ -54,7 +54,7 @@ export function Chip({
       type={type}
       aria-pressed={selected}
       className={cn(
-        'press relative isolate inline-flex items-center border',
+        'press relative isolate inline-flex items-center border text-left [overflow-wrap:anywhere]',
         size === 'sm'
           ? "min-h-9 gap-1.5 rounded-md px-2.5 text-[13px] after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
           : 'min-h-11 gap-2 rounded-lg px-3 text-sm',
@@ -75,7 +75,7 @@ export function Chip({
         />
       )}
       {selected ? (
-        <AnimatedCheck className="size-4 text-accent" />
+        <AnimatedCheck className="size-4 shrink-0 text-accent" />
       ) : color ? (
         <ColorDot color={color} />
       ) : null}

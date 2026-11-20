@@ -51,7 +51,7 @@ describe('SpendToday', () => {
     await create('budgets', { category: 'Food', monthlyLimit: 100000 })
     wrap(<SpendToday date={todayKey()} />)
     expect((await screen.findAllByText(/₹120\.50/)).length).toBeGreaterThan(0)
-    expect(await screen.findByText(/of ₹1,000\.00 this month/)).toBeInTheDocument()
+    expect(await screen.findByText(/of ₹1,000 this month/)).toBeInTheDocument()
   })
 
   it('offers a real button-link to set a monthly budget when none exists', async () => {

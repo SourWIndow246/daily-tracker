@@ -6,6 +6,20 @@ import { Button } from './Button'
 import { IconButton } from './IconButton'
 
 describe('Button', () => {
+  it('loading sets aria-busy, shows a spinner and ignores clicks', async () => {
+    const onClick = vi.fn()
+    render(
+      <Button loading onClick={onClick}>
+        Save
+      </Button>,
+    )
+    const b = screen.getByRole('button')
+    expect(b).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByTestId('button-spinner')).toBeInTheDocument()
+    expect(b).toHaveTextContent('Save')
+    await userEvent.click(b)
+    expect(onClick).not.toHaveBeenCalled()
+  })
   it('defaults to type=button and fires onClick', async () => {
     const onClick = vi.fn()
     render(<Button onClick={onClick}>Save</Button>)

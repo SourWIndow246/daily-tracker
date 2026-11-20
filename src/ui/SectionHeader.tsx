@@ -27,7 +27,7 @@ export function SectionHeader({
   const H = level === 2 ? 'h2' : 'h3'
   const text = (
     <span className="min-w-0">
-      <H className="font-display text-lg leading-tight text-ink">{title}</H>
+      <H className="font-display text-lg font-medium leading-tight text-ink">{title}</H>
       {subtitle && <span className="mt-0.5 block text-sm text-ink-muted">{subtitle}</span>}
     </span>
   )
