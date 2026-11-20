@@ -38,7 +38,7 @@ export function Segmented<V extends string>({
             'transition-[color,background-color,border-color,box-shadow,translate] duration-150',
             value === o.value
               ? 'border-accent text-accent-ink'
-              : 'border-line bg-surface text-ink shadow-1 hover:-translate-y-px hover:bg-surface-2 hover:shadow-2',
+              : 'border-line-strong bg-surface text-ink hover:bg-surface-2',
           )}
         >
           {value === o.value && (
