@@ -176,7 +176,7 @@ export default function WeightPage() {
               ))}
             </div>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-sm text-ink-muted">Pinch or scroll to zoom, drag to pan.</p>
+              <p className="text-sm text-ink-muted">Pinch or Ctrl + scroll to zoom, drag to pan.</p>
               <div role="group" aria-label="Zoom" className="flex shrink-0 items-center">
                 <IconButton
                   icon={Minus}

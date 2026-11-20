@@ -70,7 +70,7 @@ function WeeklyRow({ row, onToggle }: { row: BoardHabit; onToggle: () => void })
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <HabitIcon name={habit.icon} className="size-4 shrink-0 text-ink-muted" />
-            <span className="truncate font-medium">{habit.name}</span>
+            <span className="min-w-0 font-medium break-words">{habit.name}</span>
           </span>
           <span className="mt-1 flex items-center gap-2 text-sm text-ink-muted">
             <TargetDots count={progress.count} target={progress.target} color={habit.color} />
@@ -170,7 +170,7 @@ export function WeeklyHabitsPage() {
                 key={h.id}
                 className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2"
               >
-                <Link to={`/habits/${h.id}/stats`} className="min-w-0 flex-1 truncate font-medium">
+                <Link to={`/habits/${h.id}/stats`} className="min-w-0 flex-1 font-medium break-words">
                   {h.name}
                 </Link>
                 <Button

@@ -41,7 +41,7 @@ function ArchivedTile({ habit }: { habit: Habit }) {
         <HabitIcon name={habit.icon} className="size-5" />
       </span>
       <span className="min-w-0">
-        <span className="block truncate font-medium">{habit.name}</span>
+        <span className="block font-medium break-words">{habit.name}</span>
         <span className="block text-sm text-ink-muted">{scheduleText(habit)}</span>
       </span>
     </>
@@ -84,7 +84,7 @@ function HabitRow({ row, editOrder, index, count, onToggle, onMove }: RowProps) 
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <HabitIcon name={habit.icon} className="size-4 shrink-0 text-ink-muted" />
-            <span className="truncate font-medium">{habit.name}</span>
+            <span className="min-w-0 font-medium break-words">{habit.name}</span>
           </span>
           <span className="mt-1 flex items-center gap-3 text-sm text-ink-muted">
             <WeekStrip days={week} color={habit.color} />
