@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import * as RadioGroup from '@radix-ui/react-radio-group'
-import { CATEGORY_COLORS, catBg } from '@/ui/colors'
+import { HABIT_COLORS, catBg } from '@/ui/colors'
 import { cn } from '@/ui/cn'
 import * as haptics from '@/core/haptics'
 import { create, remove, update } from '@/core/repo'
@@ -28,6 +28,13 @@ const optionClass = (selected: boolean) =>
       : 'border-line bg-surface text-ink-muted hover:bg-surface-2',
   )
 
+const WEEKLY_CHOICES = [
+  ['1', 'Once a week'],
+  ['2', 'Twice a week'],
+  ['3', '3 times'],
+  ['more', 'More'],
+] as const
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 interface FormProps {
@@ -48,9 +55,14 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
   const [name, setName] = useState(habit?.name ?? '')
   const [icon, setIcon] = useState(habit?.icon ?? 'Target')
   const [color, setColor] = useState<CategoryColor>(habit?.color ?? 'teal')
-  const [kind, setKind] = useState<'daily' | 'weekly'>(habit?.schedule.kind ?? 'daily')
+  // "Add weekly habit" opens the form with the weekly schedule preselected.
+  const startsWeekly =
+    typeof state === 'object' && state !== null && 'kind' in state && state.kind === 'weekly'
+  const [kind, setKind] = useState<'daily' | 'weekly'>(
+    habit?.schedule.kind ?? (startsWeekly ? 'weekly' : 'daily'),
+  )
   const [times, setTimes] = useState(
-    habit?.schedule.kind === 'weekly' ? habit.schedule.timesPerWeek : 3,
+    habit?.schedule.kind === 'weekly' ? habit.schedule.timesPerWeek : startsWeekly ? 1 : 3,
   )
   const [iconTouched, setIconTouched] = useState(Boolean(habit))
   const [error, setError] = useState<string>()
@@ -148,14 +160,18 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
             aria-labelledby="color-label"
             value={color}
             onValueChange={(v) => setColor(v as CategoryColor)}
-            className="flex flex-wrap gap-2"
+            className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2"
           >
-            {CATEGORY_COLORS.map((c) => (
+            {HABIT_COLORS.map((c) => (
               <RadioGroup.Item
                 key={c}
                 value={c}
                 aria-label={cap(c)}
-                className={optionClass(color === c)}
+                className={cn(
+                  optionClass(color === c),
+                  'w-full',
+                  color === c && 'ring-2 ring-accent ring-offset-1 ring-offset-bg',
+                )}
               >
                 <span className={cn('size-6 rounded-full', catBg[c])} />
                 <RadioGroup.Indicator className="sr-only">selected</RadioGroup.Indicator>
@@ -180,20 +196,43 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
                 value={k}
                 className={cn(optionClass(kind === k), 'w-auto px-4 text-sm')}
               >
-                {k === 'daily' ? 'Every day' : 'X times a week'}
+                {k === 'daily' ? 'Every day' : 'Weekly'}
               </RadioGroup.Item>
             ))}
           </RadioGroup.Root>
           {kind === 'weekly' && (
-            <NumberStepper
-              label="times per week"
-              value={times}
-              min={1}
-              max={7}
-              format={(n) => `${n} a week`}
-              onChange={setTimes}
-              className="mt-2"
-            />
+            <>
+              <RadioGroup.Root
+                aria-label="Times per week"
+                value={times <= 3 ? String(times) : 'more'}
+                onValueChange={(v) => setTimes(v === 'more' ? 4 : Number(v))}
+                className="mt-2 flex flex-wrap gap-2"
+              >
+                {WEEKLY_CHOICES.map(([v, label]) => (
+                  <RadioGroup.Item
+                    key={v}
+                    value={v}
+                    className={cn(
+                      optionClass((times <= 3 ? String(times) : 'more') === v),
+                      'w-auto px-4 text-sm',
+                    )}
+                  >
+                    {label}
+                  </RadioGroup.Item>
+                ))}
+              </RadioGroup.Root>
+              {times > 3 && (
+                <NumberStepper
+                  label="times per week"
+                  value={times}
+                  min={4}
+                  max={7}
+                  format={(n) => `${n} a week`}
+                  onChange={setTimes}
+                  className="mt-2"
+                />
+              )}
+            </>
           )}
         </div>
 

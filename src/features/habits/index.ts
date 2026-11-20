@@ -4,6 +4,9 @@ import type { FeatureModule } from '@/app/feature'
 import { HabitsToday } from './HabitsToday'
 
 const HabitsPage = lazy(() => import('./HabitsPage').then((m) => ({ default: m.HabitsPage })))
+const WeeklyHabitsPage = lazy(() =>
+  import('./WeeklyHabitsPage').then((m) => ({ default: m.WeeklyHabitsPage })),
+)
 const HabitForm = lazy(() => import('./HabitForm').then((m) => ({ default: m.HabitForm })))
 const HabitStatsPage = lazy(() =>
   import('./HabitStatsPage').then((m) => ({ default: m.HabitStatsPage })),
@@ -15,6 +18,7 @@ export const module: FeatureModule = {
   id: 'habits',
   routes: [
     { path: '/habits', element: el(HabitsPage) },
+    { path: '/habits/weekly', element: el(WeeklyHabitsPage) },
     { path: '/habits/new', element: el(HabitForm) },
     { path: '/habits/:id', element: el(HabitForm) },
     { path: '/habits/:id/stats', element: el(HabitStatsPage) },

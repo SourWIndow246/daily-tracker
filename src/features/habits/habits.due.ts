@@ -2,7 +2,14 @@ import { useMemo } from 'react'
 import { weekRange } from '@/core/dates'
 import { useSettings } from '@/core/settings'
 import type { DateKey, Habit, HabitLog } from '@/core/types'
-import { currentStreak, isDueOn, recentDays, type RecentDay } from './habits.logic'
+import {
+  currentStreak,
+  isDueOn,
+  recentDays,
+  weekProgress,
+  type RecentDay,
+  type WeekProgress,
+} from './habits.logic'
 import { useHabitLogs, useHabits } from './habits.data'
 
 export interface DueHabit {
@@ -40,6 +47,8 @@ export interface BoardHabit extends DueHabit {
   due: boolean
   /** Last 7 days ending at the viewed day. */
   week: RecentDay[]
+  /** Completions so far in the calendar week of the viewed day, against the weekly target. */
+  progress: WeekProgress
 }
 
 /** Every active habit with the day's state, streak and 7-day strip, plus archived ones. */
@@ -62,6 +71,7 @@ export function useHabitBoard(
           done: logs.some((l) => l.habitId === h.id && l.date === date && l.done),
           streak: currentStreak(h, logs, date, weekStartsOn),
           week: recentDays(h.id, logs, date, 7),
+          progress: weekProgress(h, logs, date, weekStartsOn),
         }
       })
     return { active, archived: habits.filter((h) => h.archived), logs }

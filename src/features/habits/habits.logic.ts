@@ -138,6 +138,36 @@ export function isDueOn(
   return done.size < habit.schedule.timesPerWeek
 }
 
+export interface WeekProgress {
+  /** Distinct days this week the habit was done. */
+  count: number
+  /** Target completions per week (1 for daily habits, which have no weekly target). */
+  target: number
+  /** Count has reached the target. */
+  met: boolean
+  /** Done on `date` itself. */
+  doneToday: boolean
+}
+
+/** How a habit stands in the week containing `date` (respects the week start). */
+export function weekProgress(
+  habit: Pick<Habit, 'id' | 'schedule'>,
+  logs: readonly HabitLog[],
+  date: DateKey,
+  weekStartsOn: WeekStart,
+): WeekProgress {
+  const { from, to } = weekRange(date, weekStartsOn)
+  const done = doneDates(habit.id, logs)
+  let count = 0
+  for (const d of done) if (d >= from && d <= to) count += 1
+  const target = habit.schedule.kind === 'weekly' ? habit.schedule.timesPerWeek : 1
+  return { count, target, met: count >= target, doneToday: done.has(date) }
+}
+
+/** "1 of 2 this week" / "Done for the week" style label. */
+export const weekProgressText = (p: Pick<WeekProgress, 'count' | 'target'>): string =>
+  `${Math.min(p.count, p.target)} of ${p.target} this week`
+
 export interface RecentDay {
   date: DateKey
   done: boolean

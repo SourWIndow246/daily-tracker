@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { describe, expect, it } from 'vitest'
-import { newRowSchemas, rowSchemas } from './schema'
+import { categoryColorSchema, newRowSchemas, rowSchemas } from './schema'
 
 // These limits mirror the CHECK constraints in supabase/migrations/0001_init.sql. A row that zod
 // accepts but Postgres refuses would fail every push and block sync, so the two must agree.
@@ -114,5 +114,25 @@ describe('schema matches the database constraints', () => {
 describe('zod under a strict CSP', () => {
   it('turns off zod JIT so it never probes eval (blocked by script-src without unsafe-eval)', () => {
     expect(z.config().jitless).toBe(true)
+  })
+})
+
+describe('habit colours', () => {
+  it('accepts original and new colours, rejects unknown ones', () => {
+    for (const c of [
+      'teal',
+      'orange',
+      'emerald',
+      'cyan',
+      'indigo',
+      'fuchsia',
+      'pink',
+      'red',
+      'yellow',
+      'stone',
+    ]) {
+      expect(categoryColorSchema.safeParse(c).success).toBe(true)
+    }
+    expect(categoryColorSchema.safeParse('magenta').success).toBe(false)
   })
 })

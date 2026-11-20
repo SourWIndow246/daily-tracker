@@ -32,6 +32,14 @@ const COLOR_NAMES: Record<CategoryColor, string> = {
   violet: 'Violet',
   slate: 'Slate',
   orange: 'Orange',
+  emerald: 'Emerald',
+  cyan: 'Cyan',
+  indigo: 'Indigo',
+  fuchsia: 'Fuchsia',
+  pink: 'Pink',
+  red: 'Red',
+  yellow: 'Yellow',
+  stone: 'Stone',
 }
 
 /** Name, look and feel, week start and daily goals. Every change is saved straight away. */

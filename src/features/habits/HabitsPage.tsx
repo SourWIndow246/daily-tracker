@@ -17,6 +17,7 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { Skeleton } from '@/ui/Skeleton'
 import { HabitCheck } from './HabitCheck'
 import { HabitIcon } from './HabitIcon'
+import { HabitsTabs } from './HabitsTabs'
 import { LinkButton } from './LinkButton'
 import { StreakBadge } from './StreakBadge'
 import { WeekStrip } from './WeekStrip'
@@ -87,7 +88,6 @@ function HabitRow({ row, editOrder, index, count, onToggle, onMove }: RowProps) 
           </span>
           <span className="mt-1 flex items-center gap-3 text-sm text-ink-muted">
             <WeekStrip days={week} color={habit.color} />
-            {!row.due && !done ? <span>Done for the week</span> : null}
           </span>
         </span>
         <StreakBadge streak={streak} unit={streakUnit(habit)} />
@@ -136,7 +136,8 @@ export function HabitsPage() {
     )
   }
 
-  const { active, archived } = board
+  const active = board.active.filter((r) => r.habit.schedule.kind === 'daily')
+  const archived = board.archived.filter((h) => h.schedule.kind === 'daily')
   const dueRows = active.filter((r) => r.due)
   const doneCount = dueRows.filter((r) => r.done).length
   const habitsOnly = active.map((r) => r.habit)
@@ -151,20 +152,21 @@ export function HabitsPage() {
     <>
       <PageHeader
         title="Habits"
-        subtitle="Your habits"
+        subtitle="Your daily habits"
         action={
-          <LinkButton to="/habits/new">
+          <LinkButton to="/habits/new" state={{ from: '/habits' }}>
             <Plus aria-hidden="true" className="size-4" />
             Add habit
           </LinkButton>
         }
       />
+      <HabitsTabs />
       {active.length === 0 ? (
         <Card>
           <EmptyState
             icon={Repeat}
-            title="No habits yet"
-            description="Pick one small thing you want to do regularly. You can tick it off from Today."
+            title="No daily habits yet"
+            description="Pick one small thing you want to do every day. You can tick it off from Today."
             action={<LinkButton to="/habits/new">Add a habit</LinkButton>}
           />
         </Card>
