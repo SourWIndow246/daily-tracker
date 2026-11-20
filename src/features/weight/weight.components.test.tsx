@@ -49,7 +49,8 @@ describe('WeightWidget (Today card)', () => {
     const [row] = await db.weightLogs.toArray()
     expect(row).toMatchObject({ date: TODAY, weightKg: 72.4, source: 'manual' })
     expect(await screen.findByText('72.4 kg')).toBeInTheDocument()
-    expect(input).toHaveValue('')
+    // The field keeps the logged value, ready for the next nudge.
+    expect(input).toHaveValue('72.4')
   })
 
   it('rejects a typo with a readable message and saves nothing', async () => {
@@ -94,10 +95,73 @@ describe('WeightQuickAdd', () => {
     const user = userEvent.setup()
     let done = 0
     wrap(<WeightQuickAdd date="2026-03-04" onDone={() => done++} />)
-    await user.type(screen.getByLabelText('Weight (kg)'), '71.8')
+    await user.type(await screen.findByLabelText('Weight (kg)'), '71.8')
     await user.click(screen.getByRole('button', { name: 'Log weight' }))
     await waitFor(() => expect(done).toBe(1))
     expect((await db.weightLogs.toArray())[0]).toMatchObject({ date: '2026-03-04', weightKg: 71.8 })
+  })
+})
+
+describe('weight entry prefill and steppers', () => {
+  it('prefills the latest weight, selected so typing replaces it', async () => {
+    await addWeight({ date: addDays(TODAY, -3), weightKg: 72.0 })
+    await addWeight({ date: addDays(TODAY, -1), weightKg: 71.5 })
+    const user = userEvent.setup()
+    wrap(<WeightWidget date={TODAY} />)
+    const input = await screen.findByLabelText('Weight (kg)')
+    expect(input).toHaveValue('71.5')
+    await user.click(input)
+    expect((input as HTMLInputElement).selectionStart).toBe(0)
+    expect((input as HTMLInputElement).selectionEnd).toBe(4)
+    await user.keyboard('70.2')
+    expect(input).toHaveValue('70.2')
+  })
+
+  it('has no prefill when nothing is logged yet, and the steppers do nothing', async () => {
+    const user = userEvent.setup()
+    wrap(<WeightWidget date={TODAY} />)
+    const input = await screen.findByLabelText('Weight (kg)')
+    expect(input).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Increase weight by 0.1 kg' }))
+    expect(input).toHaveValue('')
+  })
+
+  it('steps by 0.1 without floating-point drift and saves the nudged value', async () => {
+    await addWeight({ date: addDays(TODAY, -1), weightKg: 72.3 })
+    const user = userEvent.setup()
+    wrap(<WeightWidget date={TODAY} />)
+    const input = await screen.findByLabelText('Weight (kg)')
+    const plus = screen.getByRole('button', { name: 'Increase weight by 0.1 kg' })
+    await user.click(plus)
+    await user.click(plus)
+    await user.click(plus)
+    expect(input).toHaveValue('72.6')
+    await user.click(screen.getByRole('button', { name: 'Decrease weight by 0.1 kg' }))
+    expect(input).toHaveValue('72.5')
+    await user.click(screen.getByRole('button', { name: 'Log weight' }))
+    await waitFor(async () => expect(await db.weightLogs.count()).toBe(2))
+    const rows = await db.weightLogs.toArray()
+    expect(rows.find((r) => r.date === TODAY)?.weightKg).toBe(72.5)
+  })
+
+  it('respects pounds: prefill and steps are in lb', async () => {
+    await setSettings({ weightUnit: 'lb' })
+    await addWeight({ date: addDays(TODAY, -1), weightKg: 72.575 })
+    const user = userEvent.setup()
+    wrap(<WeightWidget date={TODAY} />)
+    const input = await screen.findByLabelText('Weight (lb)')
+    expect(input).toHaveValue('160.0')
+    await user.click(screen.getByRole('button', { name: 'Decrease weight by 0.1 lb' }))
+    expect(input).toHaveValue('159.9')
+  })
+
+  it('the quick-add sheet form is prefilled and focused with its text selected', async () => {
+    await addWeight({ date: addDays(TODAY, -1), weightKg: 80.0 })
+    wrap(<WeightQuickAdd date={TODAY} onDone={() => {}} />)
+    const input = (await screen.findByLabelText('Weight (kg)')) as HTMLInputElement
+    expect(input).toHaveValue('80.0')
+    await waitFor(() => expect(input).toHaveFocus())
+    expect(input.selectionEnd).toBe(4)
   })
 })
 

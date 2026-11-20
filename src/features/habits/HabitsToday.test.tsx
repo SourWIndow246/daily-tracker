@@ -1,10 +1,12 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/core/db'
 import { addDays, todayKey } from '@/core/dates'
 import { create } from '@/core/repo'
+import { getSettings } from '@/core/settings'
+import { LONG_PRESS_MS } from '@/ui/useLongPress'
 import { HabitsToday } from './HabitsToday'
 
 beforeEach(async () => {
@@ -114,5 +116,128 @@ describe('HabitsToday', () => {
     await user.click(tile)
     await waitFor(() => expect(tile).toHaveAttribute('aria-pressed', 'true'))
     expect(screen.getByText('1 of 2 done')).toBeInTheDocument()
+  })
+})
+
+describe('HabitsToday quick-action menu', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('long-press opens the menu without toggling; Undo clears a logged habit', async () => {
+    const h = await newHabit('Read')
+    await create('habitLogs', { habitId: h.id, date: todayKey(), done: true })
+    renderIt()
+    const tile = await screen.findByRole('button', { name: /Read/ })
+    await waitFor(() => expect(tile).toHaveAttribute('aria-pressed', 'true'))
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fireEvent.pointerDown(tile, { pointerType: 'touch', clientX: 5, clientY: 5, button: 0 })
+    act(() => void vi.advanceTimersByTime(LONG_PRESS_MS))
+    fireEvent.pointerUp(tile)
+    fireEvent.click(tile)
+    vi.useRealTimers()
+    const dialog = await screen.findByRole('dialog', { name: 'Read' })
+    expect(tile).toHaveAttribute('aria-pressed', 'true') // the hold did not toggle it
+    expect(within(dialog).getByRole('link', { name: 'Edit habit' })).toHaveAttribute(
+      'href',
+      `/habits/${h.id}`,
+    )
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: "Undo today's log" }))
+    await waitFor(() => expect(tile).toHaveAttribute('aria-pressed', 'false'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(tile).toHaveFocus())
+  })
+
+  it('a quick tap does not open the menu', async () => {
+    await newHabit('Read')
+    const user = userEvent.setup()
+    renderIt()
+    await user.click(await screen.findByRole('button', { name: /Read/ }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('offers no Undo for a habit that is not logged, and has no note or skip', async () => {
+    await newHabit('Read')
+    renderIt()
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /Read/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Read' })
+    expect(within(dialog).queryByRole('button', { name: /undo/i })).not.toBeInTheDocument()
+    expect(within(dialog).queryByText(/note|skip/i)).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'Edit habit' })).toBeInTheDocument()
+  })
+
+  it('keyboard route: the More actions button opens the same menu, Edit navigates', async () => {
+    await newHabit('Read')
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<HabitsToday date={todayKey()} />} />
+          <Route path="/habits/:id" element={<p>edit page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await user.click(await screen.findByRole('button', { name: 'More actions' }))
+    await user.click(await screen.findByRole('link', { name: 'Edit habit' }))
+    expect(await screen.findByText('edit page')).toBeInTheDocument()
+  })
+})
+
+describe('HabitsToday collapse', () => {
+  const seed = async (n: number) => {
+    for (let i = 0; i < n; i++) await newHabit(`Habit ${i + 1}`, { order: i })
+  }
+  const tiles = () => screen.getAllByRole('button', { name: /^Habit \d/, pressed: false })
+
+  it('hides the control with two habits or fewer', async () => {
+    await seed(2)
+    renderIt()
+    await screen.findByRole('button', { name: /Habit 1/ })
+    expect(screen.queryByRole('button', { name: /show (all|fewer)/i })).not.toBeInTheDocument()
+  })
+
+  it('is expanded by default, collapses to the first two with a count, and expands again', async () => {
+    await seed(5)
+    const user = userEvent.setup()
+    renderIt()
+    await screen.findByRole('button', { name: /Habit 1/ })
+    expect(tiles()).toHaveLength(5)
+    const toggle = screen.getByRole('button', { name: 'Show fewer' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAttribute('aria-controls')
+    await user.click(toggle)
+    const showAll = await screen.findByRole('button', { name: 'Show all 5 habits' })
+    expect(showAll).toHaveAttribute('aria-expanded', 'false')
+    expect(showAll).toHaveTextContent('Show all 5')
+    expect(tiles().map((t) => t.textContent)).toEqual([
+      expect.stringContaining('Habit 1'),
+      expect.stringContaining('Habit 2'),
+    ])
+    expect(screen.getByText('0 of 5 done')).toBeInTheDocument()
+    await user.click(showAll)
+    await waitFor(() => expect(tiles()).toHaveLength(5))
+  })
+
+  it('remembers the choice across restarts (stored in settings)', async () => {
+    await seed(4)
+    const user = userEvent.setup()
+    const first = renderIt()
+    await user.click(await screen.findByRole('button', { name: 'Show fewer' }))
+    await waitFor(async () => expect((await getSettings()).habitsCollapsed).toBe(true))
+    first.unmount()
+    renderIt()
+    expect(await screen.findByRole('button', { name: 'Show all 4 habits' })).toBeInTheDocument()
+    expect(tiles()).toHaveLength(2)
+  })
+
+  it('keeps the original order and long-press works on a revealed tile', async () => {
+    await seed(3)
+    renderIt()
+    await screen.findByRole('button', { name: /Habit 1/ })
+    expect(tiles().map((t) => t.textContent?.match(/Habit \d/)?.[0])).toEqual([
+      'Habit 1',
+      'Habit 2',
+      'Habit 3',
+    ])
+    fireEvent.contextMenu(screen.getByRole('button', { name: /Habit 3/ }))
+    expect(await screen.findByRole('dialog', { name: 'Habit 3' })).toBeInTheDocument()
   })
 })

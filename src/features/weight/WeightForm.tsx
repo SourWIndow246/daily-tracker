@@ -1,10 +1,21 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Minus, Plus } from 'lucide-react'
 import { todayKey } from '@/core/dates'
 import type { DateKey } from '@/core/types'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
+import { IconButton } from '@/ui/IconButton'
 import { TextInput } from '@/ui/TextInput'
-import { formatNumber, parseWeightInput, weightRangeMessage, type WeightUnit } from './units'
+import {
+  formatNumber,
+  parseNumberInput,
+  parseWeightInput,
+  weightRangeMessage,
+  type WeightUnit,
+} from './units'
+
+/** Size of the nudge buttons, in the viewer's unit. */
+export const WEIGHT_STEP = 0.1
 
 export interface WeightValues {
   weightKg: number
@@ -17,6 +28,13 @@ export interface WeightFormProps {
   date: DateKey
   unit: WeightUnit
   initial?: { weightKg: number; time?: string | undefined; note?: string | undefined }
+  /**
+   * Most recent logged weight (kg). Prefills the field (selected on focus, so typing replaces it)
+   * and stays in the field after a save so a similar weigh-in is one tap away.
+   */
+  prefillKg?: number
+  /** Focus the field and select its content when the form mounts (for sheets). */
+  autoSelect?: boolean
   /** Edit mode: also shows date, time and note. */
   full?: boolean
   /** Earliest date the edit form accepts. */
@@ -35,13 +53,22 @@ export function WeightForm({
   date,
   unit,
   initial,
+  prefillKg,
+  autoSelect,
   full,
   minDate,
   layout = 'stack',
   submitLabel,
   onSubmit,
 }: WeightFormProps) {
-  const [text, setText] = useState(initial ? formatNumber(initial.weightKg, unit) : '')
+  const startKg = initial?.weightKg ?? prefillKg
+  const [text, setText] = useState(startKg === undefined ? '' : formatNumber(startKg, unit))
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!autoSelect) return
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [autoSelect])
   const [day, setDay] = useState(date)
   const [time, setTime] = useState(initial?.time ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
@@ -64,18 +91,23 @@ export function WeightForm({
         time: time || undefined,
         note: note.trim() || undefined,
       })
-      if (!full) setText('')
+      if (!full) setText(formatNumber(kg, unit))
     } finally {
       setBusy(false)
     }
   }
 
-  const weightField = (
-    <Field
-      label={`Weight (${unit})`}
-      error={error}
-      className={layout === 'inline' ? 'min-w-0 flex-1' : ''}
-    >
+  function nudge(dir: -1 | 1) {
+    const current =
+      parseNumberInput(text) ?? (startKg === undefined ? null : Number(formatNumber(startKg, unit)))
+    if (current === null) return
+    const next = Math.max(0.1, Math.round((current + dir * WEIGHT_STEP) * 10) / 10)
+    setText(next.toFixed(1))
+    setError(undefined)
+  }
+
+  const field = (
+    <Field label={`Weight (${unit})`} error={error} className="min-w-0 flex-1">
       {(p) => (
         <TextInput
           {...p}
@@ -84,15 +116,47 @@ export function WeightForm({
           enterKeyHint="done"
           placeholder={unit === 'kg' ? 'e.g. 72.5' : 'e.g. 160.0'}
           value={text}
+          ref={inputRef}
+          onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setText(e.target.value)}
         />
       )}
     </Field>
   )
 
+  const weightField = (
+    <div
+      className={
+        layout === 'inline'
+          ? 'flex min-w-[13rem] flex-1 items-start gap-2'
+          : 'flex items-start gap-2'
+      }
+    >
+      <IconButton
+        icon={Minus}
+        variant="secondary"
+        label={`Decrease weight by ${WEIGHT_STEP} ${unit}`}
+        className="mt-[1.625rem]"
+        onClick={() => nudge(-1)}
+      />
+      {field}
+      <IconButton
+        icon={Plus}
+        variant="secondary"
+        label={`Increase weight by ${WEIGHT_STEP} ${unit}`}
+        className="mt-[1.625rem]"
+        onClick={() => nudge(1)}
+      />
+    </div>
+  )
+
   if (layout === 'inline') {
     return (
-      <form onSubmit={(e) => void submit(e)} noValidate className="flex items-start gap-2">
+      <form
+        onSubmit={(e) => void submit(e)}
+        noValidate
+        className="flex flex-wrap items-start gap-2"
+      >
         {weightField}
         {/* The label sits above the input, so the button is pushed down to line up with it. */}
         <Button type="submit" className="mt-[1.625rem] shrink-0" disabled={busy}>

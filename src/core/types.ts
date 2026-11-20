@@ -137,6 +137,8 @@ export interface Settings {
   reminders: Reminder[]
   /** True once the first-run flow has been finished or skipped. */
   onboarded: boolean
+  /** Today's habits section shows only the first two tiles (this device). */
+  habitsCollapsed: boolean
 }
 
 // ---- Generic helpers used by repo.ts and feature code ----

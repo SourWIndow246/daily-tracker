@@ -141,3 +141,9 @@ export const EDIT_WINDOW_DAYS = 2
 export function canEditWeight(date: DateKey, today: DateKey): boolean {
   return date <= today && date >= addDays(today, -EDIT_WINDOW_DAYS)
 }
+
+/** Most recent logged weight on or before `date` (else the newest overall), in kg; undefined when none. */
+export function latestWeightKg(daily: readonly DayWeight[], date: DateKey): number | undefined {
+  const onOrBefore = [...daily].reverse().find((d) => d.date <= date)
+  return (onOrBefore ?? daily[daily.length - 1])?.kg
+}
