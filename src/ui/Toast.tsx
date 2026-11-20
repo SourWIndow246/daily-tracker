@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { cn } from './cn'
-import { CAN_ANIMATE, EASE_OUT, spring } from './motionTokens'
+import { CAN_ANIMATE, EASE_IN, spring } from './motionTokens'
 
 export interface ToastOptions {
   message: string
@@ -101,7 +101,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                       opacity: 0,
                       y: 8,
                       scale: 0.98,
-                      transition: { duration: 0.16, ease: EASE_OUT },
+                      transition: { duration: 0.14, ease: EASE_IN },
                     }
                   : undefined
               }

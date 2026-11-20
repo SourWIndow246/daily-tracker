@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import type { Key, ReactNode } from 'react'
 import { cn } from './cn'
-import { CAN_ANIMATE, EASE_OUT, spring } from './motionTokens'
+import { CAN_ANIMATE, EASE_IN, spring } from './motionTokens'
 
 export interface AnimatedListProps<T> {
   items: readonly T[]
@@ -43,7 +43,8 @@ export function AnimatedList<T>({
             layout
             initial={{ opacity: 0, y: 8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, x: -16, transition: { duration: 0.18, ease: EASE_OUT } }}
+            // Leaving: ease-in and quicker than the entrance (it is done with; get out of the way).
+            exit={{ opacity: 0, x: -16, transition: { duration: 0.14, ease: EASE_IN } }}
             transition={spring.snappy}
             className={cn(itemClassName)}
           >

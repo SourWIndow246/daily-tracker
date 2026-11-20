@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ChevronDown } from 'lucide-react'
 import { Card } from '@/ui/Card'
 import { SummaryRow } from '@/ui/SummaryRow'
-import { CAN_ANIMATE, EASE_OUT, spring } from '@/ui/motionTokens'
+import { CAN_ANIMATE, EASE_IN, spring } from '@/ui/motionTokens'
 import { cn } from '@/ui/cn'
 
 /** Wait this long after a band is completed before folding it, so a final tap isn't yanked away. */
@@ -91,7 +91,7 @@ export function BandSection({
             key={folded ? 'folded' : 'open'}
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
+            exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_IN } }}
             transition={spring.gentle}
           >
             {body}

@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { cn } from './cn'
 import { IconButton } from './IconButton'
-import { CAN_ANIMATE, EASE_OUT, spring } from './motionTokens'
+import { CAN_ANIMATE, EASE_IN, spring } from './motionTokens'
 
 export interface CardProps extends ComponentProps<'section'> {
   /** Adds a touch press-in; use when the whole card is a tap target. */
@@ -63,7 +63,7 @@ export function Card({
       id={bodyId}
       initial={CAN_ANIMATE ? { height: 0, opacity: 0 } : false}
       animate={{ height: 'auto', opacity: 1 }}
-      exit={{ height: 0, opacity: 0, transition: { duration: 0.18, ease: EASE_OUT } }}
+      exit={{ height: 0, opacity: 0, transition: { duration: 0.16, ease: EASE_IN } }}
       transition={t}
       className="overflow-hidden"
     >
