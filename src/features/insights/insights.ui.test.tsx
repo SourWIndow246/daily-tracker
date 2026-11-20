@@ -235,6 +235,10 @@ describe('Delta', () => {
     expect(screen.getByText('First this period')).toBeInTheDocument()
     expect(screen.queryByText(/vs previous/)).toBeNull()
   })
+  it('renders nothing when both periods are zero', () => {
+    const { container } = render(<Delta current={0} previous={0} format={f} />)
+    expect(container).toBeEmptyDOMElement()
+  })
   it('still reports real changes', () => {
     render(<Delta current={5} previous={3} format={f} />)
     expect(screen.getByText('Up 2 vs previous')).toBeInTheDocument()

@@ -17,6 +17,8 @@ export function Delta({ current, previous, format }: DeltaProps) {
   if (current === null) return <span className="text-sm text-ink-muted">No data yet</span>
   // Nothing to compare against: say nothing rather than repeat "no earlier data" on every tile.
   if (previous === null) return null
+  // Zero then and zero now (e.g. no workouts): a "no change" line is just noise.
+  if (previous === 0 && current === 0) return null
   if (previous === 0 && current > 0) {
     return (
       <span className="inline-flex items-center gap-1 text-sm text-ink-muted">
