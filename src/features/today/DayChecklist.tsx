@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { cn } from '@/ui/cn'
@@ -15,17 +16,31 @@ export interface DayChecklistProps {
 /** "What counts" sheet behind the day ring: each part with its tick; tap one to jump to it. */
 export function DayChecklist({ open, onOpenChange, parts, summary }: DayChecklistProps) {
   const reduce = useReducedMotion()
+  /** The band a tapped item jumps to: the sheet hands focus there instead of back to the ring. */
+  const target = useRef<HTMLElement | null>(null)
   const jump = (id: DayPartId) => {
+    const band = document.getElementById(bandAnchor(id))
+    if (band && !band.hasAttribute('tabindex')) band.setAttribute('tabindex', '-1')
+    target.current = band
     onOpenChange(false)
     // Wait for the sheet to release focus and scroll lock before scrolling the page.
     window.setTimeout(() => {
-      document
-        .getElementById(bandAnchor(id))
-        ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+      band?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
     }, 120)
   }
+  const focusOnClose = () => {
+    const el = target.current
+    target.current = null
+    return el
+  }
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Today's checklist" description={summary}>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Today's checklist"
+      description={summary}
+      focusOnClose={focusOnClose}
+    >
       <ul className="flex flex-col gap-1">
         {parts.map((p, i) => (
           <motion.li

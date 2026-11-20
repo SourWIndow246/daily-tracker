@@ -23,6 +23,11 @@ export interface SheetProps {
    * for a shared-element feel. Ignored on phones, where the sheet rises from the bottom.
    */
   origin?: { x: number; y: number }
+  /**
+   * Where focus goes when the sheet closes, when that is not the opener (e.g. the section a menu
+   * item jumped to). Return null to fall back to the opener.
+   */
+  focusOnClose?: () => HTMLElement | null
 }
 
 const DISMISS_OFFSET = 110
@@ -32,7 +37,15 @@ const DISMISS_VELOCITY = 600
  * Bottom sheet below md (drag the handle or header down to dismiss), centred dialog from md up.
  * Focus is trapped and Escape closes. Enter and exit are CSS keyframes (see globals.css); pass `origin` to grow the desktop dialog from a tapped control.
  */
-export function Sheet({ open, onOpenChange, title, description, children, origin }: SheetProps) {
+export function Sheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  origin,
+  focusOnClose,
+}: SheetProps) {
   const y = useMotionValue(0)
   const controls = useDragControls()
   const [dragged, setDragged] = useState(false)
@@ -63,7 +76,8 @@ export function Sheet({ open, onOpenChange, title, description, children, origin
           asChild
           onCloseAutoFocus={(e) => {
             e.preventDefault()
-            const el = opener.current
+            const target = focusOnClose?.()
+            const el = target?.isConnected ? target : opener.current
             opener.current = null
             if (el?.isConnected && el !== document.body) {
               el.focus()

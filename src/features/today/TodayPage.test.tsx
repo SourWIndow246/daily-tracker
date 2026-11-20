@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -90,6 +90,20 @@ describe('TodayPage', () => {
     expect(dialog).toHaveTextContent("Today's checklist")
     expect(dialog).toHaveTextContent('Mood')
     expect(dialog).toHaveTextContent('Water')
+  })
+
+  it('moves focus to the section a checklist item jumps to', async () => {
+    const user = userEvent.setup()
+    await setSettings({ name: 'Sam' })
+    renderAt()
+    await user.click(await screen.findByRole('button', { name: /show checklist/i }))
+    const dialog = await screen.findByRole('dialog')
+    const journal = within(dialog)
+      .getAllByRole('button')
+      .find((b) => /journal/i.test(b.textContent ?? ''))
+    expect(journal).toBeDefined()
+    await user.click(journal!)
+    await waitFor(() => expect(document.activeElement?.id).toBe('band-capture'))
   })
 
   it('passes the selected date to widgets and can switch days', async () => {
