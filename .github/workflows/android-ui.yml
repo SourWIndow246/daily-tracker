@@ -10,7 +10,7 @@ on:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -55,8 +55,14 @@ jobs:
           profile: pixel_6
           disable-animations: false
           script: |
+            mkdir -p android-shots
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            node scripts/android-ui-check.mjs android-shots
+            adb logcat -c
+            adb shell am start -W -n com.dailytracker.app/.MainActivity || true
+            sleep 15
+            adb exec-out screencap -p > android-shots/launch-plain.png || true
+            adb logcat -d -b crash > android-shots/crash.txt || true
+            timeout 15m node scripts/android-ui-check.mjs android-shots
 
       - uses: actions/upload-artifact@v4
         if: always()

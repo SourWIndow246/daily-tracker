@@ -114,6 +114,21 @@ function seedSample() {
 
 const [device] = await android.devices()
 if (!device) throw new Error('No Android device/emulator found')
+
+// Never hang silently: every adb shell call gets a time limit, and a watchdog saves what we have.
+const rawShell = device.shell.bind(device)
+device.shell = (cmd) =>
+  Promise.race([
+    rawShell(cmd),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`adb shell timed out: ${cmd}`)), 20_000),
+    ),
+  ])
+setTimeout(() => {
+  log.push('WATCHDOG: 12 minutes elapsed, saving results and exiting')
+  fs.writeFileSync(`${out}/log.txt`, log.join(String.fromCharCode(10)))
+  process.exit(1)
+}, 12 * 60_000).unref()
 const shot = async (name) => {
   await sleep(1500)
   // The emulator's own System UI sometimes stalls on CI machines; never let its dialog cover a shot.
