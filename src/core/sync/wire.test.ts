@@ -68,7 +68,8 @@ describe('wire mapping', () => {
 
   it('names every table', () => {
     expect(PG_TABLE.habitLogs).toBe('habit_logs')
-    expect(Object.keys(PG_TABLE)).toHaveLength(10)
+    expect(PG_TABLE.weightLogs).toBe('weight_logs')
+    expect(Object.keys(PG_TABLE)).toHaveLength(11)
   })
 
   it('sends explicit null for a cleared optional column so the server forgets the old text', () => {
@@ -89,6 +90,19 @@ describe('wire mapping', () => {
     expect(toWire('expenses', expense)).toHaveProperty('note', null)
     const journal = { ...base, date: '2026-01-01', body: '' }
     expect(toWire('journal', journal)).toHaveProperty('prompt', null)
+    const weight = { ...base, date: '2026-01-01', weightKg: 72.4 }
+    expect(toWire('weightLogs', weight)).toMatchObject({
+      weight_kg: 72.4,
+      time: null,
+      note: null,
+      source: null,
+    })
+    expect(
+      toWire('weightLogs', { ...weight, time: '07:30', source: 'import' as const }),
+    ).toMatchObject({
+      time: '07:30',
+      source: 'import',
+    })
     // Tables without optional columns gain nothing.
     expect(toWire('habits', habit)).not.toHaveProperty('note')
   })

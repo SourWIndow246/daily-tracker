@@ -211,6 +211,28 @@ describe('syncOnce', () => {
     expect(backend.rows(ME, 'habits').map((r) => r.id)).toEqual([mine.id])
   })
 
+  it('syncs weight logs, and keeps every entry when a day has several (it is not a daily table)', async () => {
+    const adapter = await signedIn()
+    await create('weightLogs', { date: '2026-03-01', weightKg: 72.4, time: '07:00' })
+    await create('weightLogs', {
+      date: '2026-03-01',
+      weightKg: 72.9,
+      time: '21:00',
+      source: 'manual',
+    })
+    const res = await syncOnce(adapter)
+    expect(res).toMatchObject({ pushed: 2, rejected: 0, invalid: 0 })
+    expect(backend.rows(ME, 'weightLogs')).toHaveLength(2)
+    const live = (await tableOf('weightLogs').toArray()).filter((r) => r.deletedAt === null)
+    expect(live).toHaveLength(2)
+    expect(live.every((r) => r.dirty === 0)).toBe(true)
+    // A second pass pulls the same rows back without duplicating or retiring any.
+    await syncOnce(adapter)
+    expect(
+      (await tableOf('weightLogs').toArray()).filter((r) => r.deletedAt === null),
+    ).toHaveLength(2)
+  })
+
   it('keeps pushing the rest of a table when one row is refused, and says so', async () => {
     const adapter = await signedIn()
     const rows = [

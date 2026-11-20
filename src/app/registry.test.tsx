@@ -91,7 +91,7 @@ describe('nav overrides', () => {
 })
 
 describe('registry (real stubs)', () => {
-  it('registers every feature, with Tasks, Money and Journal off the tab bar', () => {
+  it('registers every feature, with Tasks, Money, Journal and Weight off the tab bar', () => {
     expect(registry.nav.map((n) => [n.sidebarLabel, n.path])).toEqual([
       ['Today', '/'],
       ['Habits', '/habits'],
@@ -99,9 +99,10 @@ describe('registry (real stubs)', () => {
       ['Money', '/money'],
       ['Journal', '/journal'],
       ['Trends', '/insights'],
+      ['Weight', '/weight'],
       ['Settings', '/settings'],
     ])
     expect(registry.mobileTabs.map((n) => n.label)).toEqual(['Today', 'Habits', 'Trends', 'Me'])
-    expect(registry.meLinks.map((n) => n.label)).toEqual(['Tasks', 'Money', 'Journal'])
+    expect(registry.meLinks.map((n) => n.label)).toEqual(['Tasks', 'Money', 'Journal', 'Weight'])
   })
 })

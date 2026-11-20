@@ -31,13 +31,13 @@ describe('Me page', () => {
       'Install and about',
     ])
   })
-  it('links to Tasks, Money, Journal and Health (which lives in Trends)', () => {
+  it('links to Tasks, Money, Journal, Weight and Health (which lives in Trends)', () => {
     renderPage()
     const logs = screen.getByRole('heading', { name: 'Your logs' }).closest('section')
     if (!logs) throw new Error('missing section')
     const hrefs = within(logs)
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/tasks', '/money', '/journal', '/health'])
+    expect(hrefs).toEqual(['/tasks', '/money', '/journal', '/weight', '/health'])
   })
 })

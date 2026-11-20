@@ -82,6 +82,7 @@ describe('export', () => {
         'sleepLogs',
         'tasks',
         'waterLogs',
+        'weightLogs',
         'workouts',
       ].sort(),
     )

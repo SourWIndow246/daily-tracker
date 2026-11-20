@@ -61,6 +61,23 @@ describe('schema matches the database constraints', () => {
     expect(newRowSchemas.workouts.safeParse({ ...w, minutes: 1_000_001 }).success).toBe(false)
   })
 
+  it('weight logs: kg bounds, optional time, source and note', () => {
+    const ok = { date: D, weightKg: 72.4 }
+    expect(newRowSchemas.weightLogs.safeParse(ok).success).toBe(true)
+    expect(
+      newRowSchemas.weightLogs.safeParse({ ...ok, time: '07:30', note: 'x', source: 'import' })
+        .success,
+    ).toBe(true)
+    for (const bad of [0, 0.99, 1000.1, -5, Number.NaN]) {
+      expect(newRowSchemas.weightLogs.safeParse({ ...ok, weightKg: bad }).success).toBe(false)
+    }
+    expect(newRowSchemas.weightLogs.safeParse({ ...ok, time: '25:00' }).success).toBe(false)
+    expect(newRowSchemas.weightLogs.safeParse({ ...ok, source: 'scraped' }).success).toBe(false)
+    expect(newRowSchemas.weightLogs.safeParse({ ...ok, note: 'n'.repeat(5001) }).success).toBe(
+      false,
+    )
+  })
+
   it('timestamps and doneAt must be integers', () => {
     const base = { id: UUID, userId: null, dirty: 0, createdAt: 1, updatedAt: 1, deletedAt: null }
     const row = { ...base, date: D, glasses: 1 }

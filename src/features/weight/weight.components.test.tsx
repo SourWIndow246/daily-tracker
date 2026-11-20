@@ -1,0 +1,301 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { addDays, todayKey } from '@/core/dates'
+import { db } from '@/core/db'
+import { setSettings } from '@/core/settings'
+import { WeightPreferences } from '@/features/settings/WeightPreferences'
+import { ToastProvider } from '@/ui/Toast'
+import { WeightQuickAdd } from './WeightQuickAdd'
+import WeightPage from './WeightPage'
+import { WeightWidget } from './WeightWidget'
+import { addWeight } from './weight.data'
+
+const TODAY = todayKey()
+const wrap = (ui: React.ReactNode) =>
+  render(
+    <MemoryRouter>
+      <ToastProvider>{ui}</ToastProvider>
+    </MemoryRouter>,
+  )
+
+beforeEach(async () => {
+  await Promise.all(db.tables.map((t) => t.clear()))
+})
+
+describe('WeightWidget (Today card)', () => {
+  it('invites the first weigh-in and writes nothing until asked', async () => {
+    wrap(<WeightWidget date={TODAY} />)
+    expect(await screen.findByText('Not logged yet')).toBeInTheDocument()
+    expect(screen.getByText('No weight yet')).toBeInTheDocument()
+    expect(await db.weightLogs.count()).toBe(0)
+  })
+
+  it('the number field opens the decimal keypad and is labelled with the unit', async () => {
+    wrap(<WeightWidget date={TODAY} />)
+    const input = await screen.findByLabelText('Weight (kg)')
+    expect(input).toHaveAttribute('inputmode', 'decimal')
+    expect(input).toHaveAttribute('autocomplete', 'off')
+  })
+
+  it('logs a weight (comma decimals work), shows it, and clears the field', async () => {
+    const user = userEvent.setup()
+    wrap(<WeightWidget date={TODAY} />)
+    const input = await screen.findByLabelText('Weight (kg)')
+    await user.type(input, '72,4')
+    await user.click(screen.getByRole('button', { name: 'Log weight' }))
+    await waitFor(async () => expect(await db.weightLogs.count()).toBe(1))
+    const [row] = await db.weightLogs.toArray()
+    expect(row).toMatchObject({ date: TODAY, weightKg: 72.4, source: 'manual' })
+    expect(await screen.findByText('72.4 kg')).toBeInTheDocument()
+    expect(input).toHaveValue('')
+  })
+
+  it('rejects a typo with a readable message and saves nothing', async () => {
+    const user = userEvent.setup()
+    wrap(<WeightWidget date={TODAY} />)
+    await user.type(await screen.findByLabelText('Weight (kg)'), '7')
+    await user.click(screen.getByRole('button', { name: 'Log weight' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Enter a weight between 20 and 500 kg.',
+    )
+    expect(await db.weightLogs.count()).toBe(0)
+  })
+
+  it('shows the change against a week ago', async () => {
+    await addWeight({ date: addDays(TODAY, -7), weightKg: 73.0 })
+    await addWeight({ date: TODAY, weightKg: 72.4 })
+    wrap(<WeightWidget date={TODAY} />)
+    expect(await screen.findByText('72.4 kg')).toBeInTheDocument()
+    expect(screen.getByText(/-0\.6 kg vs 7 days ago/)).toBeInTheDocument()
+  })
+
+  it('reads and writes in pounds when that is the chosen unit, storing kg', async () => {
+    await setSettings({ weightUnit: 'lb' })
+    const user = userEvent.setup()
+    wrap(<WeightWidget date={TODAY} />)
+    await user.type(await screen.findByLabelText('Weight (lb)'), '160')
+    await user.click(screen.getByRole('button', { name: 'Log weight' }))
+    await waitFor(async () => expect(await db.weightLogs.count()).toBe(1))
+    expect((await db.weightLogs.toArray())[0]?.weightKg).toBe(72.575)
+    expect(await screen.findByText('160.0 lb')).toBeInTheDocument()
+  })
+
+  it('says when the latest weigh-in is from an earlier day', async () => {
+    await addWeight({ date: addDays(TODAY, -3), weightKg: 72.0 })
+    wrap(<WeightWidget date={TODAY} />)
+    expect(await screen.findByText(/last logged/)).toBeInTheDocument()
+  })
+})
+
+describe('WeightQuickAdd', () => {
+  it('saves for the given day and closes', async () => {
+    const user = userEvent.setup()
+    let done = 0
+    wrap(<WeightQuickAdd date="2026-03-04" onDone={() => done++} />)
+    await user.type(screen.getByLabelText('Weight (kg)'), '71.8')
+    await user.click(screen.getByRole('button', { name: 'Log weight' }))
+    await waitFor(() => expect(done).toBe(1))
+    expect((await db.weightLogs.toArray())[0]).toMatchObject({ date: '2026-03-04', weightKg: 71.8 })
+  })
+})
+
+describe('WeightPage', () => {
+  it('empty state invites logging or importing', async () => {
+    wrap(<WeightPage />)
+    expect(await screen.findByText('No weight logged yet')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Log weight$/ }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: /import/i }).length).toBeGreaterThan(0)
+  })
+
+  it('lists entries newest first with edit and delete, and Undo brings the same row back', async () => {
+    const user = userEvent.setup()
+    const a = await addWeight({ date: addDays(TODAY, -2), weightKg: 73.0 })
+    await addWeight({ date: addDays(TODAY, -1), weightKg: 72.0 })
+    wrap(<WeightPage />)
+    const list = await screen.findByRole('list', { name: 'Weight entries' })
+    const items = within(list).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('72.0 kg')
+    expect(items[1]).toHaveTextContent('73.0 kg')
+
+    await user.click(within(list).getByRole('button', { name: /^Delete 73\.0 kg on/ }))
+    await waitFor(() => expect(within(list).queryByText('73.0 kg')).toBeNull())
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await within(list).findByText('73.0 kg')).toBeInTheDocument()
+    expect(await db.weightLogs.count()).toBe(2)
+    expect((await db.weightLogs.get(a.id))?.deletedAt).toBeNull()
+  })
+
+  it('edits an entry in the entered unit', async () => {
+    const user = userEvent.setup()
+    const a = await addWeight({ date: addDays(TODAY, -1), weightKg: 73.0 })
+    wrap(<WeightPage />)
+    await user.click(await screen.findByRole('button', { name: /^Edit 73\.0 kg on/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit weight' })
+    const input = within(dialog).getByLabelText('Weight (kg)')
+    expect(input).toHaveValue('73.0')
+    await user.clear(input)
+    await user.type(input, '72.2')
+    await user.type(within(dialog).getByLabelText('Note (optional)'), 'morning')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await waitFor(async () => expect((await db.weightLogs.get(a.id))?.weightKg).toBe(72.2))
+    expect((await db.weightLogs.get(a.id))?.note).toBe('morning')
+  })
+
+  it('offers the four ranges and shows the data as a text summary and table too', async () => {
+    const user = userEvent.setup()
+    await addWeight({ date: addDays(TODAY, -3), weightKg: 73.0 })
+    await addWeight({ date: addDays(TODAY, -1), weightKg: 72.0 })
+    wrap(<WeightPage />)
+    const group = await screen.findByRole('group', { name: 'Date range' })
+    const labels = within(group)
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+    expect(labels).toEqual(['30 days', '90 days', '1 year', 'All'])
+    expect(within(group).getByRole('button', { name: '90 days' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(within(group).getByRole('button', { name: 'All' }))
+    expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(await screen.findByText(/2 days with a weigh-in/)).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Weight by day (kg)' })).toBeInTheDocument()
+  })
+
+  it('shows the distance to a goal when one is set', async () => {
+    await setSettings({ goalWeightKg: 70 })
+    await addWeight({ date: TODAY, weightKg: 72.4 })
+    wrap(<WeightPage />)
+    expect(await screen.findByText('To goal')).toBeInTheDocument()
+    expect(screen.getByText('+2.4 kg')).toBeInTheDocument()
+    expect(screen.getByText('Goal 70.0 kg')).toBeInTheDocument()
+  })
+})
+
+describe('Import weight flow', () => {
+  const csv = (rows: string[]) => ['date,weight', ...rows].join('\n')
+  async function openImport(user: ReturnType<typeof userEvent.setup>) {
+    wrap(<WeightPage />)
+    await user.click((await screen.findAllByRole('button', { name: /import/i }))[0] as HTMLElement)
+    return screen.findByRole('dialog', { name: 'Import weight' })
+  }
+  const file = (text: string, name = 'weights.csv') => new File([text], name, { type: 'text/csv' })
+
+  it('previews rows, then imports them as source "import" and skips what already exists', async () => {
+    const user = userEvent.setup()
+    await addWeight({ date: '2024-03-06', weightKg: 72.2 })
+    const dialog = await openImport(user)
+    await user.upload(
+      within(dialog).getByLabelText(/Weight file/),
+      file(csv(['2024-03-05,72.4', '2024-03-06,72.2', '2024-03-07,abc', '2024-03-08,72.0'])),
+    )
+    const preview = await within(dialog).findByRole('region', { name: 'Import preview' })
+    expect(preview).toHaveTextContent('weights.csv')
+    expect(preview).toHaveTextContent('3 entries ready')
+    expect(preview).toHaveTextContent('5 Mar 2024 to 8 Mar 2024')
+    // The duplicate count comes from a live query, so it lands a moment after the preview.
+    await waitFor(() =>
+      expect(preview).toHaveTextContent('1 already in your log and will be skipped'),
+    )
+    expect(preview).toHaveTextContent('1 row skipped')
+    expect(preview).toHaveTextContent('Weight is not a number: 1 (line 4)')
+    expect(within(preview).getAllByRole('row')).toHaveLength(4) // header + 3 rows
+    expect(await db.weightLogs.count()).toBe(1) // nothing written yet
+
+    await user.click(await within(dialog).findByRole('button', { name: 'Import 2 entries' }))
+    await waitFor(async () => expect(await db.weightLogs.count()).toBe(3))
+    const imported = (await db.weightLogs.toArray()).filter((r) => r.source === 'import')
+    expect(imported.map((r) => r.date).sort()).toEqual(['2024-03-05', '2024-03-08'])
+    expect(screen.queryByRole('dialog', { name: 'Import weight' })).toBeNull()
+  })
+
+  it('lets the user switch the unit and the preview follows', async () => {
+    const user = userEvent.setup()
+    const dialog = await openImport(user)
+    await user.upload(
+      within(dialog).getByLabelText(/Weight file/),
+      file(csv(['2024-03-05,160.2', '2024-03-06,159.8'])),
+    )
+    const preview = await within(dialog).findByRole('region', { name: 'Import preview' })
+    expect(preview).toHaveTextContent('we assumed kilograms')
+    await user.click(within(preview).getByRole('radio', { name: 'Kilograms' }))
+    expect(preview).toHaveTextContent('160.2 kg')
+    await user.click(within(preview).getByRole('radio', { name: 'Pounds' }))
+    expect(await within(preview).findByText('Using the unit you chose.')).toBeInTheDocument()
+    expect(preview).toHaveTextContent('72.7 kg')
+  })
+
+  it('asks which way round ambiguous dates go', async () => {
+    const user = userEvent.setup()
+    const dialog = await openImport(user)
+    await user.upload(
+      within(dialog).getByLabelText(/Weight file/),
+      file(csv(['03/04/2024,72.4', '05/04/2024,72.0'])),
+    )
+    const preview = await within(dialog).findByRole('region', { name: 'Import preview' })
+    expect(preview).toHaveTextContent('3 Apr 2024')
+    await user.click(within(preview).getByRole('radio', { name: 'Month first' }))
+    await waitFor(() => expect(preview).toHaveTextContent('4 Mar 2024'))
+  })
+
+  it('shows a readable error for a file with no weight column and does not offer to import', async () => {
+    const user = userEvent.setup()
+    const dialog = await openImport(user)
+    await user.upload(within(dialog).getByLabelText(/Weight file/), file('name,age\nSam,31'))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /date column and a weight column/,
+    )
+    expect(within(dialog).getByRole('button', { name: 'Import' })).toBeDisabled()
+  })
+})
+
+describe('weight preferences', () => {
+  it('switches the unit and keeps the goal the same weight', async () => {
+    const user = userEvent.setup()
+    await setSettings({ goalWeightKg: 70 })
+    render(<WeightPreferences />)
+    const goal = await screen.findByLabelText('Goal weight (kg)')
+    await waitFor(() => expect(goal).toHaveValue('70.0'))
+    await user.click(screen.getByRole('radio', { name: 'Pounds (lb)' }))
+    const goalLb = await screen.findByLabelText('Goal weight (lb)')
+    await waitFor(() => expect(goalLb).toHaveValue('154.3'))
+    const stored = await db.meta.get('settings')
+    expect(stored?.value).toMatchObject({ weightUnit: 'lb', goalWeightKg: 70 })
+  })
+
+  it('saves a typed goal in kg on blur, and clears it when emptied', async () => {
+    const user = userEvent.setup()
+    await setSettings({ weightUnit: 'lb' })
+    render(<WeightPreferences />)
+    const goal = await screen.findByLabelText('Goal weight (lb)')
+    await user.type(goal, '154')
+    await user.tab()
+    await waitFor(
+      async () =>
+        expect((await db.meta.get('settings'))?.value).toMatchObject({ goalWeightKg: 69.853 }),
+      { timeout: 4000 },
+    )
+    await waitFor(() => expect(goal).toHaveValue('154.0'), { timeout: 4000 })
+    await user.clear(goal)
+    expect(goal).toHaveValue('')
+    await user.tab()
+    await waitFor(
+      async () =>
+        expect((await db.meta.get('settings'))?.value).toMatchObject({ goalWeightKg: null }),
+      { timeout: 4000 },
+    )
+  })
+
+  it('refuses a goal that is not a sensible weight', async () => {
+    const user = userEvent.setup()
+    render(<WeightPreferences />)
+    await user.type(await screen.findByLabelText('Goal weight (kg)'), '5')
+    await user.tab()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a weight between')
+    expect((await db.meta.get('settings'))?.value ?? {}).not.toHaveProperty('goalWeightKg', 5)
+  })
+})

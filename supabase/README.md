@@ -69,5 +69,6 @@ psql -v ON_ERROR_STOP=1 "$(supabase status -o env | grep DB_URL | cut -d= -f2- |
 | budgets     | `budgets`      |
 | tasks       | `tasks`        |
 | journal     | `journal`      |
+| weightLogs  | `weight_logs`  |
 
 Column names are snake_case versions of the app's field names (`createdAt` becomes `created_at`); `order` is stored as `sort_order` because `order` is a reserved word. Money is stored in paise (integer minor units), always INR.
