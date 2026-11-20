@@ -13,7 +13,7 @@ Plan & rationale: [`PLAN.md`](PLAN.md)
 > **Skills to load:** `superpowers:dispatching-parallel-agents`, `superpowers:subagent-driven-development`, `superpowers:verification-before-completion`, `superpowers:systematic-debugging`, `example-skills:webapp-testing`, `security-review`.
 >
 > **Workflow**
-> 1. `git init` the project and commit after every green gate (one commit per phase/agent; message ends with the Co-Authored-By line).
+> 1. `git init` the project and commit after every green gate (one commit per phase/agent; plain commit messages, no AI attribution lines).
 > 2. **Phase 0:** dispatch `agents/00-foundation.md` to ONE Sonnet agent (`model: "sonnet"`). Wait. Then run Gate 0.
 > 3. **Phase 1:** dispatch agents A, B, C, D, E **in a single message** (parallel), each with `model: "sonnet"` and `isolation: "worktree"`. Each prompt = Builder Rules + Shared Contracts + its brief.
 > 4. As each finishes: run Gate 1 on its worktree, check it touched **only** its allowed paths (`git diff --name-only`), review with `ecc:react-reviewer` + `ecc:typescript-reviewer`, send fixes back via `SendMessage` to the same agent (max 2 rounds; after that fix it yourself), then merge into `main`.
