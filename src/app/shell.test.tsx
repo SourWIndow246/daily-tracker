@@ -78,7 +78,7 @@ describe('Layout', () => {
       within(side)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Today', 'Habits', 'Tasks', 'Money', 'Journal', 'Trends', 'Settings'])
+    ).toEqual(['Today', 'Habits', 'Tasks', 'Money', 'Journal', 'Trends', 'Weight', 'Settings'])
   })
   it('renders the 404 page for unknown routes', () => {
     shell('/nope')

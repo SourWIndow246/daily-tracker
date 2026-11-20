@@ -19,6 +19,7 @@ export class TrackerDB extends Dexie implements Tables {
   budgets!: Table<RowMap['budgets'], string>
   tasks!: Table<RowMap['tasks'], string>
   journal!: Table<RowMap['journal'], string>
+  weightLogs!: Table<RowMap['weightLogs'], string>
   meta!: Table<MetaRow, string>
 
   constructor() {
@@ -38,6 +39,9 @@ export class TrackerDB extends Dexie implements Tables {
       journal: `${base}, date`,
       meta: 'key',
     })
+    // v2 adds weightLogs (several rows per day are allowed, unlike the daily tables). Dexie creates the
+    // new store on upgrade and leaves every other table and row untouched, so no upgrade function is needed.
+    this.version(2).stores({ weightLogs: `${base}, date` })
   }
 }
 

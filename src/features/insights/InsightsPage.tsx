@@ -9,6 +9,7 @@ import { SleepVsMoodCard } from '@/features/health/InsightCards'
 import { WaterTab } from '@/features/health/WaterTab'
 import { WorkoutQuickAdd } from '@/features/health/WorkoutQuickAdd'
 import { WorkoutsTab } from '@/features/health/WorkoutsTab'
+import { WeightTrendView } from '@/features/weight/WeightTrendView'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Chip'
 import { PageHeader } from '@/ui/PageHeader'
@@ -26,6 +27,7 @@ const VIEWS = [
   { id: 'habits', label: 'Habits' },
   { id: 'money', label: 'Money' },
   { id: 'workouts', label: 'Workouts' },
+  { id: 'weight', label: 'Weight' },
 ] as const
 type ViewId = (typeof VIEWS)[number]['id']
 
@@ -103,6 +105,9 @@ export default function InsightsPage() {
         </TabsContent>
         <TabsContent value="workouts">
           <WorkoutsTab days={days} onLog={() => setLogging(true)} />
+        </TabsContent>
+        <TabsContent value="weight">
+          <WeightTrendView />
         </TabsContent>
       </Tabs>
       <Sheet open={logging} onOpenChange={setLogging} title="Log workout">

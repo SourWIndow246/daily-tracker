@@ -12,6 +12,7 @@ export const PG_TABLE: Record<TableName, string> = {
   budgets: 'budgets',
   tasks: 'tasks',
   journal: 'journal',
+  weightLogs: 'weight_logs',
 }
 
 // `order` is a reserved word in SQL, so its column is `sort_order`.
@@ -19,13 +20,14 @@ const RENAMED: Record<string, string> = { order: 'sort_order' }
 const RENAMED_BACK: Record<string, string> = { sort_order: 'order' }
 
 /** Columns that are `undefined` locally but NULL on the server. Every other null is a real value. */
-const OPTIONAL_KEYS = new Set(['note', 'prompt'])
+const OPTIONAL_KEYS = new Set(['note', 'prompt', 'time', 'source'])
 /** Optional columns per table: always sent, as NULL when cleared, so the server forgets the old value. */
 const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   moodLogs: ['note'],
   workouts: ['note'],
   expenses: ['note'],
   journal: ['prompt'],
+  weightLogs: ['time', 'note', 'source'],
 }
 /** Bookkeeping that never travels: `dirty` is local, `synced_at` is the server's own cursor. */
 const LOCAL_ONLY = new Set(['dirty'])

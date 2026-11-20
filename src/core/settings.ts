@@ -14,6 +14,8 @@ export const DEFAULT_SETTINGS: Settings = {
   weekStartsOn: 1,
   waterGoal: 8,
   sleepGoalHours: 8,
+  weightUnit: 'kg',
+  goalWeightKg: null,
   lastPulledAt: 0,
   reminders: DEFAULT_REMINDERS,
   onboarded: false,

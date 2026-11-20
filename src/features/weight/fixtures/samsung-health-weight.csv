@@ -1,0 +1,6 @@
+com.samsung.health.weight,6302001,4
+com.samsung.health.weight.create_sh_ver,com.samsung.health.weight.start_time,com.samsung.health.weight.time_offset,com.samsung.health.weight.weight,com.samsung.health.weight.height,com.samsung.health.weight.body_fat,com.samsung.health.weight.skeletal_muscle_mass,com.samsung.health.weight.update_time,com.samsung.health.weight.create_time,com.samsung.health.weight.datauuid
+1.0,2024-03-04 23:30:00.000,UTC+0530,72.4,178,18.2,31.5,2024-03-05 05:00:00.000,2024-03-05 05:00:00.000,6f1c
+1.0,2024-03-10 02:15:00.000,UTC+0530,72.1,178,18.0,31.6,2024-03-10 07:45:00.000,2024-03-10 07:45:00.000,6f1d
+1.0,2024-03-12 03:00:00.000,UTC+0530,,178,,,2024-03-12 08:30:00.000,2024-03-12 08:30:00.000,6f1e
+1.0,2024-03-17 01:00:00.000,UTC+0530,71.8,178,17.9,31.7,2024-03-17 06:30:00.000,2024-03-17 06:30:00.000,6f1f

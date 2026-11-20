@@ -54,6 +54,7 @@ export const TABLE_LABELS: Record<TableName, string> = {
   budgets: 'Budgets',
   tasks: 'Tasks',
   journal: 'Journal',
+  weightLogs: 'Weight',
 }
 
 /** Copy of an object without the named keys. */

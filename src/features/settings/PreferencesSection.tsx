@@ -10,6 +10,7 @@ import { TextInput } from '@/ui/TextInput'
 import { catBg, CATEGORY_COLORS } from '@/ui/colors'
 import { cn } from '@/ui/cn'
 import { Segmented } from './Segmented'
+import { WeightPreferences } from './WeightPreferences'
 
 const THEMES = [
   { value: 'light', label: 'Light' },
@@ -135,6 +136,8 @@ export function PreferencesSection() {
             onChange={(sleepGoalHours) => void setSettings({ sleepGoalHours })}
           />
         </div>
+
+        <WeightPreferences />
       </div>
     </Card>
   )

@@ -30,6 +30,11 @@ function build<T extends TableName>(data: NewRow<T>): RowOf<T> {
   } as unknown as RowOf<T>
 }
 
+/** A validated, not-yet-stored row with a fresh id and bookkeeping, for bulk writes inside one transaction. */
+export function buildRow<T extends TableName>(table: T, data: NewRow<T>): RowOf<T> {
+  return build<T>(parseNew(table, data))
+}
+
 export async function create<T extends TableName>(table: T, data: NewRow<T>): Promise<RowOf<T>> {
   const row = build<T>(parseNew(table, data))
   await tableOf(table).add(row)

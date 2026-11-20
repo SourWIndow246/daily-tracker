@@ -93,6 +93,13 @@ export const newRowSchemas = {
     body: z.string().max(200_000),
     prompt: z.string().max(1000).optional(),
   }),
+  weightLogs: z.object({
+    date: dateKeySchema,
+    time: timeSchema.optional(),
+    weightKg: z.number().min(1).max(1000),
+    note: note.optional(),
+    source: z.enum(['manual', 'import']).optional(),
+  }),
 } satisfies { [T in TableName]: z.ZodType<NewRow<T>> }
 
 // ---- Full row schemas (use on imports and rows pulled from the server) ----
@@ -116,6 +123,7 @@ export const rowSchemas = {
   budgets: baseRowSchema.extend(newRowSchemas.budgets.shape),
   tasks: baseRowSchema.extend(newRowSchemas.tasks.shape),
   journal: baseRowSchema.extend(newRowSchemas.journal.shape),
+  weightLogs: baseRowSchema.extend(newRowSchemas.weightLogs.shape),
 } satisfies { [T in TableName]: z.ZodType<RowOf<T>> }
 
 // ---- Reminders (device-local, part of settings) ----
@@ -136,6 +144,8 @@ export const settingsSchema = z
     weekStartsOn: z.union([z.literal(0), z.literal(1)]),
     waterGoal: z.number().int().min(1).max(50),
     sleepGoalHours: z.number().min(1).max(24),
+    weightUnit: z.enum(['kg', 'lb']),
+    goalWeightKg: z.number().min(1).max(1000).nullable(),
     lastPulledAt: z.number().min(0),
     reminders: z.array(reminderSchema).max(3),
     onboarded: z.boolean(),

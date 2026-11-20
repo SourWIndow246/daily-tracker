@@ -1,0 +1,4 @@
+timestamp,weight,height,bmi,fatRate,bodyWaterRate,boneMass,metabolism,muscleRate,visceralFat
+1709640000,72.4,178,22.8,18.2,55.1,3.1,1620,40.2,8
+1710244800,72.1,178,22.7,18.1,55.2,3.1,1618,40.3,8
+1710849600,71.8,178,22.6,17.9,55.3,3.1,1617,40.4,8

@@ -8,6 +8,7 @@ const BLURB: Record<string, string> = {
   tasks: 'Things to do',
   money: 'Spending and budget',
   journal: 'Notes about your days',
+  weight: 'Log, chart and import',
 }
 
 interface LinkItem {

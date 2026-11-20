@@ -61,6 +61,15 @@ export interface Budget extends BaseRow {
   category: string
   monthlyLimit: number /* minor units */
 }
+export type WeightSource = 'manual' | 'import'
+/** One weighing. Several per day are allowed; the day's value is the latest. Always stored in kg. */
+export interface WeightLog extends BaseRow {
+  date: DateKey
+  time?: string /* 'HH:mm' */
+  weightKg: number
+  note?: string
+  source?: WeightSource
+}
 export interface Task extends BaseRow {
   title: string
   dueDate: DateKey | null
@@ -84,6 +93,7 @@ export type TableName =
   | 'budgets'
   | 'tasks'
   | 'journal'
+  | 'weightLogs'
 
 /** A daily local notification. Device-local: never synced or exported. */
 export interface Reminder {
@@ -103,6 +113,10 @@ export interface Settings {
   weekStartsOn: 0 | 1
   waterGoal: number
   sleepGoalHours: number
+  /** Display and input unit for body weight. Weights are always stored in kg. */
+  weightUnit: 'kg' | 'lb'
+  /** Goal body weight in kg, or null when none is set. */
+  goalWeightKg: number | null
   lastPulledAt: number // sync cursor
   /** Android app only; lives in this device's settings, not in the synced tables. */
   reminders: Reminder[]
@@ -123,6 +137,7 @@ export interface RowMap {
   budgets: Budget
   tasks: Task
   journal: JournalEntry
+  weightLogs: WeightLog
 }
 
 /** The stored row type for a table. */
@@ -132,7 +147,14 @@ export type NewRow<T extends TableName> = Omit<RowMap[T], keyof BaseRow>
 
 /** Tables whose rows carry a `date`. */
 export type DatedTable =
-  'habitLogs' | 'moodLogs' | 'sleepLogs' | 'waterLogs' | 'workouts' | 'expenses' | 'journal'
+  | 'habitLogs'
+  | 'moodLogs'
+  | 'sleepLogs'
+  | 'waterLogs'
+  | 'workouts'
+  | 'expenses'
+  | 'journal'
+  | 'weightLogs'
 /** Tables with exactly one live row per day. */
 export type DailyTable = 'moodLogs' | 'sleepLogs' | 'waterLogs' | 'journal'
 
@@ -147,4 +169,5 @@ export const TABLE_NAMES = [
   'budgets',
   'tasks',
   'journal',
+  'weightLogs',
 ] as const satisfies readonly TableName[]

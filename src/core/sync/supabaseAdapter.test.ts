@@ -168,7 +168,7 @@ describe('supabase adapter transport', () => {
   it('deletes only the signed-in user rows from every table', async () => {
     const { client, calls } = fakeClient()
     await supabaseAdapterFromClient(client).deleteAll()
-    expect(calls.deleted).toHaveLength(10)
+    expect(calls.deleted).toHaveLength(11)
     expect(calls.deleted.every((d) => d.endsWith('user_id=u1'))).toBe(true)
   })
 
