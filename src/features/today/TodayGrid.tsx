@@ -35,7 +35,7 @@ const LIST_CLASS: Record<Band, string> = {
 /** The grid counts as settled once its content has stopped changing for this long... */
 const QUIET_MS = 100
 /** ...or after this long at most, so a chatty widget can never keep it hidden. */
-const MAX_WAIT_MS = 600
+const MAX_WAIT_MS = 350
 
 /**
  * Each widget fills in when its own database query resolves, a few frames apart, and every fill-in
