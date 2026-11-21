@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { animate, useReducedMotion } from 'motion/react'
 import { registry } from '@/app/registry'
 import { useSelectedDate } from '@/app/selectedDate'
@@ -7,11 +7,21 @@ import { useForDate } from '@/core/repo'
 import { useSettingsStatus } from '@/core/settings'
 import { useDueHabits } from '@/features/habits/habits.due'
 import { CAN_ANIMATE, EASE_OUT } from '@/ui/motionTokens'
+import { SlidersHorizontal } from 'lucide-react'
+import { EditTodaySheet } from './EditToday'
 import { FirstRun } from './FirstRun'
 import { HabitTeachRow } from './HabitTeachRow'
 import { TodayGrid } from './TodayGrid'
 import { TodayHeader } from './TodayHeader'
-import { checkinSummary, dayProgress, swipeDirection } from './today.logic'
+import {
+  dayProgress,
+  swipeDirection,
+  visibleCards,
+  widgetOfPart,
+  type DayPartId,
+} from './today.logic'
+
+const PART_IDS: readonly DayPartId[] = ['habits', 'mood', 'sleep', 'water', 'journal']
 
 export function TodayPage() {
   const { date, setDate, isToday } = useSelectedDate()
@@ -25,6 +35,7 @@ export function TodayPage() {
   const content = useRef<HTMLDivElement>(null)
   const prevDate = useRef(date)
   const reduce = useReducedMotion()
+  const [editing, setEditing] = useState(false)
 
   // Slide the day's content in the direction of travel.
   useEffect(() => {
@@ -41,6 +52,15 @@ export function TodayPage() {
 
   const due = habitData?.due ?? []
   const waterDone = !!water && water.glasses >= settings.waterGoal
+  const noHabits = habitData !== undefined && habitData.habits.length === 0
+  // Anyone who already has a habit or a name is not new, whatever the flag says.
+  const firstRun = ready && noHabits && !settings.onboarded && settings.name.trim() === ''
+  // Cards can opt out for some people (the cycle card is only shown when the tracker is on)...
+  const eligible = registry.todayWidgets.filter((w) => !w.when || w.when(settings))
+  // ...and everyone can hide and reorder them (Edit Today).
+  const widgets = visibleCards(eligible, settings.todayCards)
+  // A hidden card's area no longer counts toward the day.
+  const skip = PART_IDS.filter((p) => !widgets.some((w) => w.id === widgetOfPart(p)))
   const progress = dayProgress({
     habitsDue: due.length,
     habitsDone: due.filter((d) => d.done).length,
@@ -48,27 +68,8 @@ export function TodayPage() {
     sleep: !!sleep,
     water: waterDone,
     journal: !!journal,
+    skip,
   })
-  const noHabits = habitData !== undefined && habitData.habits.length === 0
-  // Anyone who already has a habit or a name is not new, whatever the flag says.
-  const firstRun = ready && noHabits && !settings.onboarded && settings.name.trim() === ''
-  // Widgets can opt out for some people (the cycle card is only shown when the tracker is on).
-  const widgets = registry.todayWidgets.filter(
-    (w) => (!noHabits || w.id !== 'habits') && (!w.when || w.when(settings)),
-  )
-
-  const checkinDone = !!mood && !!sleep && waterDone
-  const checkinEmpty = mood === null && sleep === null && water === null
-  const summaries = checkinDone
-    ? {
-        checkin: checkinSummary({
-          mood: mood.mood,
-          sleepHours: sleep.hours,
-          glasses: water.glasses,
-          waterGoal: settings.waterGoal,
-        }),
-      }
-    : undefined
 
   const onPointerDown = (e: PointerEvent) => {
     // Drags that start on a gesture surface of their own (the sky island scrubs) are not day swipes.
@@ -109,11 +110,25 @@ export function TodayPage() {
         <TodayGrid
           widgets={widgets}
           date={date}
-          summaries={summaries}
-          notes={checkinEmpty ? { checkin: 'Takes 5 seconds' } : undefined}
-          leading={noHabits ? { do: <HabitTeachRow /> } : undefined}
+          replace={noHabits ? { habits: <HabitTeachRow /> } : undefined}
         />
+        <div className="mt-2 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            <SlidersHorizontal aria-hidden="true" className="size-4" />
+            Edit Today
+          </button>
+        </div>
       </div>
+      <EditTodaySheet
+        open={editing}
+        onOpenChange={setEditing}
+        widgets={eligible}
+        cards={settings.todayCards}
+      />
     </div>
   )
 }

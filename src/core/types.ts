@@ -177,8 +177,10 @@ export interface Settings {
   reminders: Reminder[]
   /** True once the first-run flow has been finished or skipped. */
   onboarded: boolean
-  /** Today's habits section shows only the first two tiles (this device). */
+  /** Today's habits card shows only its first few rows (this device). */
   habitsCollapsed: boolean
+  /** Which Today cards show and in what order ("Edit Today"). Ids missing from `order` keep their registry position. */
+  todayCards: TodayCards
   /** Asked once in first run; null until answered (or skipped). Stays on this device. */
   gender: Gender | null
   /**
@@ -188,6 +190,11 @@ export interface Settings {
   cycleTracking: boolean | null
   /** Where the Today island looks up the weather; null = weather off. Stays on this device. */
   weatherLocation: WeatherLocation | null
+}
+
+export interface TodayCards {
+  order: string[]
+  hidden: string[]
 }
 
 export interface WeatherLocation {

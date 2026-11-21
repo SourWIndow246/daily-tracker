@@ -13,6 +13,8 @@ export interface DayProgressInput {
   sleep: boolean
   water: boolean
   journal: boolean
+  /** Areas whose card is hidden from Today; they do not count toward the day. */
+  skip?: readonly DayPartId[]
 }
 
 export interface DayPart {
@@ -53,7 +55,7 @@ export function dayParts(i: DayProgressInput): DayPart[] {
     part('water', i.water ? 1 : 0),
     part('journal', i.journal ? 1 : 0),
   )
-  return parts
+  return parts.filter((p) => !i.skip?.includes(p.id))
 }
 
 /** Share of the day complete, plus the whole parts finished ("3 of 5") and the first one left. */
@@ -67,7 +69,7 @@ export function dayProgress(i: DayProgressInput): {
   const parts = dayParts(i)
   const total = parts.length
   const done = parts.filter((p) => p.complete).length
-  const ratio = parts.reduce((sum, p) => sum + p.done, 0) / total
+  const ratio = total === 0 ? 0 : parts.reduce((sum, p) => sum + p.done, 0) / total
   return { parts, done, total, ratio, next: parts.find((p) => !p.complete) ?? null }
 }
 
@@ -77,32 +79,11 @@ export function dayProgress(i: DayProgressInput): {
  * Habits card showing 2 of 5 ticked.
  */
 export function progressLine(p: { done: number; total: number; next: DayPart | null }): string {
+  if (p.total === 0) return 'Nothing on your list today'
   if (!p.next) return `All ${p.total} areas done`
   const next =
     p.next.detail && p.next.done > 0 ? `${p.next.label} (${p.next.detail})` : p.next.label
   return `${p.done} of ${p.total} areas done. Next: ${next}`
-}
-
-const MOOD_WORD = ['Rough', 'Low', 'Okay', 'Good', 'Great'] as const
-
-export function moodWord(mood: number): string {
-  return MOOD_WORD[Math.min(5, Math.max(1, Math.round(mood))) - 1] ?? 'Okay'
-}
-
-export interface CheckinSummaryInput {
-  mood: number | null
-  sleepHours: number | null
-  glasses: number | null
-  waterGoal: number
-}
-
-/** One-line summary of a finished check-in: "Mood Good, Slept 7.7 h, Water 8/8". */
-export function checkinSummary(i: CheckinSummaryInput): string {
-  const parts: string[] = []
-  if (i.mood !== null) parts.push(`Mood ${moodWord(i.mood)}`)
-  if (i.sleepHours !== null) parts.push(`Slept ${i.sleepHours.toFixed(1)} h`)
-  if (i.glasses !== null) parts.push(`Water ${i.glasses}/${i.waterGoal}`)
-  return parts.join(', ')
 }
 
 const WIDGET_OF: Record<DayPartId, string> = {
@@ -113,27 +94,70 @@ const WIDGET_OF: Record<DayPartId, string> = {
   journal: 'journal-today',
 }
 
-export type Band = 'checkin' | 'do' | 'capture'
+/** The Today card each ring part lives in. */
+export const widgetOfPart = (id: DayPartId): string => WIDGET_OF[id]
 
-/** Which band a Today widget sits in. Unknown (future) widgets land in Capture. */
-const BAND_OF: Record<string, Band> = {
-  habits: 'do',
-  'tasks-today': 'do',
-  'bad-habits': 'do',
-  'health-mood': 'checkin',
-  'health-sleep': 'checkin',
-  'health-water': 'checkin',
-  'money-spend-today': 'capture',
-  'journal-today': 'capture',
+/** Plain names for the Edit Today list. Unknown (future) cards get a tidied version of their id. */
+const WIDGET_LABEL: Record<string, string> = {
+  habits: 'Habits',
+  'bad-habits': 'Habits to quit',
+  'tasks-today': 'Tasks',
+  'health-mood': 'Mood and energy',
+  'health-sleep': 'Sleep',
+  'health-water': 'Water',
+  'weight-today': 'Weight',
+  'cycle-today': 'Cycle',
+  'money-spend-today': 'Spending',
+  'journal-today': 'Journal',
 }
 
-export const bandOf = (widgetId: string): Band => BAND_OF[widgetId] ?? 'capture'
+export function widgetLabel(id: string): string {
+  const known = WIDGET_LABEL[id]
+  if (known) return known
+  const words = id
+    .replace(/-today$/, '')
+    .replace(/[-_]+/g, ' ')
+    .trim()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : id
+}
 
-export const BANDS: readonly { id: Band; title: string }[] = [
-  { id: 'checkin', title: 'Check-in' },
-  { id: 'do', title: 'Do' },
-  { id: 'capture', title: 'Capture' },
-]
+export interface TodayCardsPref {
+  order: readonly string[]
+  hidden: readonly string[]
+}
+
+/**
+ * Cards in the order the person chose. Saved ids take the slots saved ids occupy in registry order,
+ * in their saved sequence; ids the saved order has never seen (new features, a card that was gated
+ * off when it was saved) keep their registry position.
+ */
+export function orderCards<T extends { id: string }>(
+  items: readonly T[],
+  order: readonly string[],
+): T[] {
+  const rank = (id: string) => order.indexOf(id)
+  const queue = items.filter((w) => rank(w.id) !== -1).sort((a, b) => rank(a.id) - rank(b.id))
+  return items.map((w) => (rank(w.id) === -1 ? w : (queue.shift() ?? w)))
+}
+
+/** Cards that show, in order: ordered, then minus the hidden ones. */
+export function visibleCards<T extends { id: string }>(
+  items: readonly T[],
+  pref: TodayCardsPref,
+): T[] {
+  return orderCards(items, pref.order).filter((w) => !pref.hidden.includes(w.id))
+}
+
+/** Swap a card with its neighbour; returns the new full id order (unchanged at the ends). */
+export function moveCard(ids: readonly string[], id: string, dir: -1 | 1): string[] {
+  const at = ids.indexOf(id)
+  const to = at + dir
+  const out = [...ids]
+  if (at === -1 || to < 0 || to >= out.length) return out
+  out[at] = out[to] ?? id
+  out[to] = id
+  return out
+}
 
 const SWIPE_MIN = 60
 
@@ -143,5 +167,8 @@ export function swipeDirection(dx: number, dy: number): 'left' | 'right' | null 
   return dx < 0 ? 'left' : 'right'
 }
 
-/** DOM id of the band a ring part lives in, so the checklist can scroll you to it. */
-export const bandAnchor = (id: DayPartId): string => `band-${bandOf(WIDGET_OF[id])}`
+/** DOM id of a Today card, so the checklist and shortcuts can scroll to it. */
+export const cardAnchor = (widgetId: string): string => `card-${widgetId}`
+
+/** DOM id of the card a ring part lives in. */
+export const partAnchor = (id: DayPartId): string => cardAnchor(WIDGET_OF[id])

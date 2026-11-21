@@ -192,6 +192,10 @@ export const settingsSchema = z
     reminders: z.array(reminderSchema).max(3),
     onboarded: z.boolean(),
     habitsCollapsed: z.boolean(),
+    todayCards: z.object({
+      order: z.array(z.string().max(80)).max(100),
+      hidden: z.array(z.string().max(80)).max(100),
+    }),
     gender: z.enum(['female', 'male', 'nonbinary', 'unspecified']).nullable(),
     cycleTracking: z.boolean().nullable(),
     weatherLocation: weatherLocationSchema.nullable(),
