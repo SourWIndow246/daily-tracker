@@ -156,6 +156,8 @@ export const reminderSchema = z.object({
   body: z.string().max(120),
   time: timeSchema,
   enabled: z.boolean(),
+  everyMinutes: z.number().int().min(30).max(720).optional(),
+  until: timeSchema.optional(),
 }) satisfies z.ZodType<Reminder>
 
 // ---- Settings (partial; every field optional) ----

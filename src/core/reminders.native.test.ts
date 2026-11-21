@@ -43,14 +43,26 @@ describe('requestReminderPermission', () => {
 })
 
 describe('syncReminders', () => {
-  it('creates the channel, cancels ids 1 to 3, then schedules the enabled ones', async () => {
+  it('creates the channel, cancels every reminder id, then schedules the enabled ones', async () => {
     await syncReminders(on(1, 3))
     expect(plugin.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: 'reminders' }))
-    expect(plugin.cancel).toHaveBeenCalledWith({
-      notifications: [{ id: 1 }, { id: 2 }, { id: 3 }],
-    })
+    const cancelled = (
+      plugin.cancel.mock.calls[0] as unknown as [{ notifications: { id: number }[] }]
+    )[0].notifications.map((n) => n.id)
+    expect(cancelled).toEqual(expect.arrayContaining([1, 2, 3, 300, 320, 339]))
     const call = plugin.schedule.mock.calls[0] as unknown as [{ notifications: { id: number }[] }]
-    expect(call[0].notifications.map((n) => n.id)).toEqual([1, 3])
+    expect(call[0].notifications.map((n) => n.id)).toEqual([
+      1, 300, 301, 302, 303, 304, 305, 306, 307, 308,
+    ])
+  })
+  it('turning water off still cancels its slots and schedules none of them', async () => {
+    await syncReminders(on(2))
+    const cancelled = (
+      plugin.cancel.mock.calls[0] as unknown as [{ notifications: { id: number }[] }]
+    )[0].notifications.map((n) => n.id)
+    expect(cancelled).toContain(308)
+    const call = plugin.schedule.mock.calls[0] as unknown as [{ notifications: { id: number }[] }]
+    expect(call[0].notifications.map((n) => n.id)).toEqual([2])
   })
   it('only cancels when everything is off', async () => {
     await syncReminders(on())

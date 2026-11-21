@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
-import { DEFAULT_REMINDERS } from './reminders'
+import { DEFAULT_REMINDERS, migrateReminders } from './reminders'
 import { settingsSchema } from './schema'
 import type { Settings } from './types'
 
@@ -32,7 +32,9 @@ export function cycleTrackerOn(s: Pick<Settings, 'gender' | 'cycleTracking'>): b
 async function readStored(): Promise<Partial<Settings>> {
   const row = await db.meta.get(KEY)
   const parsed = settingsSchema.safeParse(row?.value)
-  return parsed.success ? parsed.data : {}
+  if (!parsed.success) return {}
+  const { reminders } = parsed.data
+  return reminders ? { ...parsed.data, reminders: migrateReminders(reminders) } : parsed.data
 }
 
 /** Non-hook read, for the sync engine and exports. */

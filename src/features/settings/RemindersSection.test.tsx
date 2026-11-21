@@ -81,11 +81,44 @@ describe('RemindersSection in the app', () => {
 
   it('saves a new time', async () => {
     renderSection()
-    fireEvent.change(screen.getByLabelText('Water time'), { target: { value: '16:30' } })
+    fireEvent.change(screen.getByLabelText('Evening log time'), { target: { value: '20:30' } })
     await waitFor(async () => {
-      expect((await getSettings()).reminders.find((r) => r.id === 3)?.time).toBe('16:30')
+      expect((await getSettings()).reminders.find((r) => r.id === 2)?.time).toBe('20:30')
     })
     expect(within(document.body).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the water window and saves From, To and the interval', async () => {
+    const user = userEvent.setup()
+    renderSection()
+    expect(screen.getByText('Every 1½ hours, 9:00 AM – 9:00 PM')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Water from'), { target: { value: '08:00' } })
+    await waitFor(async () => {
+      expect((await getSettings()).reminders.find((r) => r.id === 3)?.time).toBe('08:00')
+    })
+    fireEvent.change(screen.getByLabelText('Water until'), { target: { value: '20:00' } })
+    const every = screen.getByRole('radiogroup', { name: 'Water interval' })
+    await user.click(within(every).getByRole('radio', { name: '2 h' }))
+    await waitFor(async () => {
+      const w = (await getSettings()).reminders.find((r) => r.id === 3)
+      expect(w).toMatchObject({ time: '08:00', until: '20:00', everyMinutes: 120 })
+    })
+    expect(await screen.findByText('Every 2 hours, 8:00 AM – 8:00 PM')).toBeInTheDocument()
+  })
+
+  it('refuses an end time before the start and says why', async () => {
+    renderSection()
+    fireEvent.change(screen.getByLabelText('Water until'), { target: { value: '08:00' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/after the start/i)
+    expect((await getSettings()).reminders.find((r) => r.id === 3)?.until).toBe('21:00')
+  })
+
+  it('hints at the next water times once it is on', async () => {
+    const user = userEvent.setup()
+    renderSection()
+    expect(screen.queryByText(/^Next:/)).not.toBeInTheDocument()
+    await user.click(within(screen.getByRole('group', { name: 'Water' })).getByRole('switch'))
+    expect(await screen.findByText(/^Next: \d+:\d\d (AM|PM), /)).toBeInTheDocument()
   })
 })
 

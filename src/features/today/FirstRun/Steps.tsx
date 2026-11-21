@@ -180,7 +180,9 @@ export function NudgeStep({ onFinish }: { onFinish: (to?: string) => void }) {
             Set up
           </Button>
         ) : (
-          <span className="block text-right text-sm text-ink-muted text-balance">Android app only</span>
+          <span className="block text-right text-sm text-ink-muted text-balance">
+            Android app only
+          </span>
         )}
       </Row>
       <Row title="Sync across devices" body="Sign in to keep your phone and laptop in step.">
