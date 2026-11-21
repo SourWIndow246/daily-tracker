@@ -171,9 +171,11 @@ describe('database upgrade', () => {
 
     const upgraded = new TrackerDB()
     await upgraded.open()
-    expect(upgraded.verno).toBe(3)
+    expect(upgraded.verno).toBe(4)
     expect(upgraded.tables.map((t) => t.name)).toContain('weightLogs')
     expect(upgraded.tables.map((t) => t.name)).toContain('periodLogs')
+    expect(upgraded.tables.map((t) => t.name)).toContain('badHabits')
+    expect(upgraded.tables.map((t) => t.name)).toContain('badHabitLogs')
     expect(await upgraded.waterLogs.get('w1')).toMatchObject({ glasses: 3 })
     expect(await upgraded.meta.get('settings')).toEqual({
       key: 'settings',

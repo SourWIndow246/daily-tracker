@@ -99,7 +99,7 @@ export function TodayGrid({ widgets, date, summaries, notes, leading }: TodayGri
                   as="li"
                   key={wid}
                   className={cn(
-                    'min-w-0 *:h-full',
+                    'min-w-0 *:h-full empty:hidden',
                     id === 'checkin' && size !== 'sm' && 'md:col-span-2 lg:col-span-1',
                   )}
                 >

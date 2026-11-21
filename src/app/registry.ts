@@ -3,6 +3,7 @@ import { useSettings } from '@/core/settings'
 import type { Settings } from '@/core/types'
 import type { FeatureModule, ShownWhen } from './feature'
 import { NAV_OVERRIDES, QUICK_ADD_ORDER, type NavOverride, type NavPlacement } from './navConfig'
+import { module as badHabits } from '@/features/badHabits'
 import { module as cycle } from '@/features/cycle'
 import { module as habits } from '@/features/habits'
 import { module as health } from '@/features/health'
@@ -18,6 +19,7 @@ import { module as weight } from '@/features/weight'
 export const features: readonly FeatureModule[] = [
   today,
   habits,
+  badHabits,
   insights,
   tasks,
   money,

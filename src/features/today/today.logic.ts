@@ -119,6 +119,7 @@ export type Band = 'checkin' | 'do' | 'capture'
 const BAND_OF: Record<string, Band> = {
   habits: 'do',
   'tasks-today': 'do',
+  'bad-habits': 'do',
   'health-mood': 'checkin',
   'health-sleep': 'checkin',
   'health-water': 'checkin',

@@ -73,6 +73,8 @@ describe('export', () => {
     })
     expect(Object.keys(file.tables).sort()).toEqual(
       [
+        'badHabitLogs',
+        'badHabits',
         'budgets',
         'expenses',
         'habitLogs',

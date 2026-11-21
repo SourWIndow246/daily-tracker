@@ -122,6 +122,13 @@ export const newRowSchemas = {
     symptoms: z.array(z.enum(CYCLE_SYMPTOMS)).max(CYCLE_SYMPTOMS.length),
     note: note.optional(),
   }),
+  badHabits: z.object({
+    name: nonEmpty.max(80),
+    note: note.optional(),
+    archived: z.boolean(),
+    order: z.number(),
+  }),
+  badHabitLogs: z.object({ badHabitId: z.uuid(), date: dateKeySchema, clean: z.boolean() }),
 } satisfies { [T in TableName]: z.ZodType<NewRow<T>> }
 
 // ---- Full row schemas (use on imports and rows pulled from the server) ----
@@ -147,6 +154,8 @@ export const rowSchemas = {
   journal: baseRowSchema.extend(newRowSchemas.journal.shape),
   weightLogs: baseRowSchema.extend(newRowSchemas.weightLogs.shape),
   periodLogs: baseRowSchema.extend(newRowSchemas.periodLogs.shape),
+  badHabits: baseRowSchema.extend(newRowSchemas.badHabits.shape),
+  badHabitLogs: baseRowSchema.extend(newRowSchemas.badHabitLogs.shape),
 } satisfies { [T in TableName]: z.ZodType<RowOf<T>> }
 
 // ---- Reminders (device-local, part of settings) ----
