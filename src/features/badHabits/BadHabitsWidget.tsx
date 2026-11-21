@@ -24,7 +24,7 @@ export function BadHabitsWidget({ date }: { date: DateKey }) {
   const dayWord = date === today ? 'today' : 'that day'
 
   return (
-    <Card>
+    <Card compact>
       <SectionHeader
         title="Bad habits"
         to="/habits/bad"
@@ -34,7 +34,7 @@ export function BadHabitsWidget({ date }: { date: DateKey }) {
           </span>
         }
       />
-      <ul className="mt-2 flex flex-col">
+      <ul className="mt-1 flex flex-col">
         {rows.map(({ habit, clean }) => (
           <li key={habit.id}>
             <button

@@ -6,5 +6,9 @@ export function moodSummary(row: Pick<MoodLog, 'mood' | 'energy'>): string {
 }
 
 export function sleepSummary(row: Pick<SleepLog, 'hours' | 'quality'>): string {
-  return `${Number(row.hours.toFixed(1))} h · ${SLEEP_QUALITY_LABELS[row.quality - 1]}`
+  const total = Math.round(row.hours * 60)
+  const h = Math.floor(total / 60)
+  const m = total % 60
+  const dur = m === 0 ? `${h} h` : h === 0 ? `${m} m` : `${h} h ${m} m`
+  return `${dur} · ${SLEEP_QUALITY_LABELS[row.quality - 1]}`
 }

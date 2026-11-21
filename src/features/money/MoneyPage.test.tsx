@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -71,12 +71,16 @@ describe('SpendToday', () => {
     expect(screen.queryByText(/this month/)).toBeNull()
   })
 
-  it('offers a real button-link to set a monthly budget when none exists', async () => {
+  it('has no budget link on Today, and Add opens the expense form in a sheet', async () => {
+    const user = userEvent.setup()
     wrap(<SpendToday date={todayKey()} />)
-    expect(await screen.findByRole('link', { name: 'Set a monthly budget' })).toHaveAttribute(
-      'href',
-      '/money/budgets',
-    )
-    expect(screen.getByRole('link', { name: /spend/i })).toHaveAttribute('href', '/money')
+    expect(await screen.findByText('Spent today')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Set a monthly budget' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Add expense' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/amount/i), '45')
+    await user.click(within(dialog).getByRole('button', { name: 'Add expense' }))
+    await waitFor(async () => expect(await db.expenses.count()).toBe(1))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })

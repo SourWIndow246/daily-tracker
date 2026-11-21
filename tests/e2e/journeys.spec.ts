@@ -140,6 +140,7 @@ test.describe('after first run', () => {
   })
 
   test('deleting a task and pressing Undo brings back the same task', async ({ page }) => {
+    await page.getByRole('button', { name: 'Add task' }).click()
     await page.getByLabel('Add a task for today').fill('Water the plants')
     await page.getByLabel('Add a task for today').press('Enter')
     await expect(page.getByText('Water the plants')).toBeVisible()
@@ -185,6 +186,7 @@ test.describe('after first run', () => {
   })
 
   test('export, wipe, then import restores the data', async ({ page }) => {
+    await page.getByRole('button', { name: 'Add task' }).click()
     await page.getByLabel('Add a task for today').fill('Backup me')
     await page.getByLabel('Add a task for today').press('Enter')
     await expect(page.getByText('Backup me')).toBeVisible()

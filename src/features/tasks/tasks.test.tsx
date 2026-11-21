@@ -82,9 +82,23 @@ describe('TasksToday', () => {
 
   it('adds a task for the day from the inline input', async () => {
     wrap(<TasksToday date={todayKey()} />)
-    await userEvent.type(screen.getByLabelText('Add a task for today'), 'Call mum{Enter}')
+    expect(screen.queryByLabelText('Add a task for today')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    const input = await screen.findByLabelText('Add a task for today')
+    await waitFor(() => expect(input).toHaveFocus())
+    await userEvent.type(input, 'Call mum{Enter}')
     await waitFor(async () => expect(await db.tasks.count()).toBe(1))
     expect((await db.tasks.toArray())[0]?.dueDate).toBe(todayKey())
+    await waitFor(() => expect(screen.queryByLabelText('Add a task for today')).toBeNull())
+  })
+
+  it('collapses the input again when it is left empty', async () => {
+    wrap(<TasksToday date={todayKey()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    await screen.findByLabelText('Add a task for today')
+    await userEvent.tab()
+    await userEvent.tab()
+    await waitFor(() => expect(screen.queryByLabelText('Add a task for today')).toBeNull())
   })
 })
 

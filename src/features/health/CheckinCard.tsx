@@ -43,7 +43,7 @@ export function CheckinCard({
   const layout = CAN_ANIMATE && !reduce
   return (
     <motion.div layout={layout ? 'position' : false} transition={spring.gentle}>
-      <Card>
+      <Card compact>
         <Collapse show={!open}>
           <SummaryRow
             icon={icon}
@@ -67,7 +67,13 @@ export function CheckinCard({
           />
         </Collapse>
         <Collapse show={open}>
-          <h2 className={hint ? 'mb-1 text-lg leading-snug' : 'mb-3 text-lg leading-snug'}>
+          <h2
+            className={
+              hint
+                ? 'mb-1 text-base font-medium leading-snug'
+                : 'mb-3 text-base font-medium leading-snug'
+            }
+          >
             {heading}
           </h2>
           {hint && <p className="mb-3 text-sm text-ink-muted">{hint}</p>}

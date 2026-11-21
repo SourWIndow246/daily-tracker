@@ -133,31 +133,33 @@ describe('JournalPage', () => {
 })
 
 describe('JournalToday', () => {
-  it('is an inline writing card', async () => {
+  const renderIt = () =>
     render(
-      <MemoryRouter>
+      <ToastProvider>
         <JournalToday date={today} />
-      </MemoryRouter>,
+      </ToastProvider>,
     )
-    expect(await screen.findByPlaceholderText('How was today?')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /journal/i })).toHaveAttribute('href', '/journal')
+
+  it('prompts to write and opens the entry form in a sheet', async () => {
+    const user = userEvent.setup()
+    renderIt()
+    expect(await screen.findByText('Write about today')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Journal entry')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Write' }))
+    expect(await screen.findByLabelText('Journal entry')).toBeInTheDocument()
   })
 
-  it("shows today's entry and autosaves edits to the same row", async () => {
+  it("shows today's entry in the row and saves edits to the same row", async () => {
     await upsertForDate('journal', today, { date: today, body: 'One' })
     const user = userEvent.setup()
-    render(
-      <MemoryRouter>
-        <JournalToday date={today} />
-      </MemoryRouter>,
-    )
+    renderIt()
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
     const box = await screen.findByDisplayValue('One')
     await user.type(box, ' two')
-    await waitFor(async () => expect((await db.journal.toArray())[0]?.body).toBe('One two'), {
-      timeout: 3000,
-    })
+    await user.click(screen.getByRole('button', { name: 'Save entry' }))
+    await waitFor(async () => expect((await db.journal.toArray())[0]?.body).toBe('One two'))
     expect(await db.journal.count()).toBe(1)
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(await screen.findByText('One two')).toBeInTheDocument()
   })
 })
 

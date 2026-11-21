@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Plus } from 'lucide-react'
 import { toKey } from '@/core/dates'
 import { create, useRows } from '@/core/repo'
 import type { DateKey } from '@/core/types'
@@ -6,6 +7,7 @@ import { toggleTask } from './actions'
 import { Button } from '@/ui/Button'
 import { AnimatedList } from '@/ui/AnimatedList'
 import { Card } from '@/ui/Card'
+import { Collapse } from '@/ui/Collapse'
 import { SectionHeader } from '@/ui/SectionHeader'
 import { TextInput } from '@/ui/TextInput'
 import { bucket } from './logic'
@@ -14,6 +16,12 @@ import { TaskRow } from './TaskRow'
 export function TasksToday({ date }: { date: DateKey }) {
   const tasks = useRows('tasks')
   const [title, setTitle] = useState('')
+  const [adding, setAdding] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (adding) input.current?.focus()
+  }, [adding])
+  const addBtn = useRef<HTMLButtonElement>(null)
 
   const list = (tasks ?? [])
     .filter((t) => {
@@ -39,10 +47,13 @@ export function TasksToday({ date }: { date: DateKey }) {
     if (!clean) return
     await create('tasks', { title: clean, dueDate: date, priority: 2, doneAt: null })
     setTitle('')
+    setAdding(false)
+    // Focus returns to the opener once the input has collapsed.
+    requestAnimationFrame(() => addBtn.current?.focus())
   }
 
   return (
-    <Card>
+    <Card compact>
       <SectionHeader
         title="Tasks"
         to="/tasks"
@@ -60,19 +71,31 @@ export function TasksToday({ date }: { date: DateKey }) {
           )}
         />
       )}
-      <form onSubmit={(e) => void add(e)} className="flex gap-2">
-        <TextInput
-          aria-label="Add a task for today"
-          placeholder="Add a task"
-          maxLength={140}
-          autoComplete="off"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <Button type="submit" variant="secondary">
-          Add
+      {!adding && (
+        <Button ref={addBtn} variant="ghost" className="-ml-2" onClick={() => setAdding(true)}>
+          <Plus aria-hidden="true" className="size-4" />
+          Add task
         </Button>
-      </form>
+      )}
+      <Collapse show={adding}>
+        <form onSubmit={(e) => void add(e)} className="flex gap-2">
+          <TextInput
+            aria-label="Add a task for today"
+            placeholder="Add a task"
+            maxLength={140}
+            autoComplete="off"
+            ref={input}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => {
+              if (!title.trim()) setAdding(false)
+            }}
+          />
+          <Button type="submit" variant="secondary" onMouseDown={(e) => e.preventDefault()}>
+            Add
+          </Button>
+        </form>
+      </Collapse>
     </Card>
   )
 }

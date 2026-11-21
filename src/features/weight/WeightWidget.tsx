@@ -1,71 +1,62 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { Scale } from 'lucide-react'
-import { fromKey } from '@/core/dates'
-import * as haptics from '@/core/haptics'
+import { addDays } from '@/core/dates'
 import { useRows } from '@/core/repo'
 import { useSettingsStatus } from '@/core/settings'
 import type { DateKey } from '@/core/types'
+import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { SectionHeader } from '@/ui/SectionHeader'
+import { Sheet } from '@/ui/Sheet'
 import { Skeleton } from '@/ui/Skeleton'
-import { WeightForm } from './WeightForm'
-import { useAddWeight } from './useAddWeight'
+import { SummaryRow } from '@/ui/SummaryRow'
+import { WeightQuickAdd } from './WeightQuickAdd'
 import { formatDelta, formatWeight } from './units'
-import { changeOver, dailyWeights, latestWeightKg } from './weight.logic'
+import { changeOver, dailyWeights } from './weight.logic'
 
-const dayFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+/** "today", "yesterday", "3 days ago" for a logged day relative to the viewed day. */
+function ago(logged: DateKey, date: DateKey): string {
+  if (logged === date) return 'Today'
+  if (logged === addDays(date, -1)) return 'Yesterday'
+  let n = 0
+  for (let k = logged; k < date && n < 3650; n++) k = addDays(k, 1)
+  return `${n} days ago`
+}
 
-/** Today card: latest weight, change versus a week ago, and a one-field log. */
+/** Today row: latest weight and how long ago; the log form lives in a sheet. */
 export function WeightWidget({ date }: { date: DateKey }) {
   const rows = useRows('weightLogs')
   const {
     settings: { weightUnit },
     ready,
   } = useSettingsStatus()
-  const add = useAddWeight(date)
+  const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
   const daily = useMemo(() => dailyWeights(rows ?? []), [rows])
-  if (rows === undefined || !ready) return <Skeleton className="h-40 w-full" />
+  if (rows === undefined || !ready) return <Skeleton className="h-16 w-full" />
 
   const change = changeOver(daily, date)
   const latest = change?.current ?? [...daily].reverse().find((d) => d.date <= date)
-  const onDay = latest?.date === date
-  const prefillKg = latestWeightKg(daily, date)
-
-  let detail: string
-  if (!latest) detail = 'Not logged yet'
-  else if (change) {
-    const delta = formatDelta(change.deltaKg, weightUnit)
-    detail = `${delta} vs 7 days ago`
-  } else detail = 'Log again next week to see your change'
+  const delta = change ? `${formatDelta(change.deltaKg, weightUnit)} vs 7 days ago` : null
+  const sub = latest ? [ago(latest.date, date), delta].filter(Boolean).join(' · ') : undefined
 
   return (
-    <Card>
-      <SectionHeader title="Weight" to="/weight" />
-      <div className="mt-2 flex items-center gap-3">
-        <Scale aria-hidden="true" className="size-5 shrink-0 text-accent" />
-        <div className="min-w-0 flex-1" aria-live="polite">
-          <p className="tabular font-display text-2xl font-semibold leading-tight">
-            {latest ? formatWeight(latest.kg, weightUnit) : 'No weight yet'}
-          </p>
-          <p className="text-sm text-ink-muted">
-            {detail}
-            {latest && !onDay ? ` · last logged ${dayFmt.format(fromKey(latest.date))}` : ''}
-          </p>
-        </div>
-      </div>
-      <div className="mt-3">
-        <WeightForm
-          date={date}
-          unit={weightUnit}
-          layout="inline"
-          {...(prefillKg === undefined ? {} : { prefillKg })}
-          submitLabel="Log weight"
-          onSubmit={async (v) => {
-            await add(v.weightKg)
-            haptics.success()
-          }}
-        />
-      </div>
+    <Card compact>
+      <SummaryRow
+        onClick={() => void navigate('/weight')}
+        icon={Scale}
+        label="Weight"
+        value={latest ? formatWeight(latest.kg, weightUnit) : 'Not logged yet'}
+        {...(sub ? { sub } : {})}
+        action={
+          <Button variant="secondary" aria-label="Log weight" onClick={() => setOpen(true)}>
+            Log
+          </Button>
+        }
+      />
+      <Sheet open={open} onOpenChange={setOpen} title="Log weight">
+        <WeightQuickAdd date={date} onDone={() => setOpen(false)} />
+      </Sheet>
     </Card>
   )
 }
