@@ -6,12 +6,11 @@ import { expect, test, type Page } from '@playwright/test'
  */
 async function skipFirstRun(page: Page) {
   const welcome = page.getByRole('dialog', { name: 'Welcome to Daily Tracker' })
-  await expect(welcome.or(page.getByRole('button', { name: 'Add a glass' }))).toBeVisible()
-  for (let i = 0; i < 8 && (await welcome.isVisible()); i++) {
-    await welcome
-      .getByRole('button', { name: /^(Skip|Not now)$/ })
-      .first()
-      .click()
+  // A fresh page always opens on the welcome flow once saved settings load; wait for it rather than
+  // racing Today's own buttons, then step through it one screen at a time.
+  await expect(welcome).toBeVisible()
+  for (const name of ['Skip', 'Skip', 'Skip', 'Not now']) {
+    await welcome.getByRole('button', { name, exact: true }).click()
   }
   await expect(welcome).toBeHidden()
 }
