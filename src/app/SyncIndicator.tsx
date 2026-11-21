@@ -82,7 +82,7 @@ export function SyncIndicator({ className }: { className?: string }) {
               <Button
                 onClick={() => {
                   setOpen(false)
-                  void navigate('/settings')
+                  void navigate('/settings/sync')
                 }}
               >
                 Sign in

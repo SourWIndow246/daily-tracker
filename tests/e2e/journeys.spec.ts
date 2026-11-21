@@ -34,13 +34,23 @@ async function goTo(page: Page, label: string, heading: string = label) {
   if ((await direct.count()) === 0) {
     await page.getByRole('link', { name: 'Me', exact: true }).filter({ visible: true }).click()
   }
-  // Me-page links also carry a one-line description, so match on how the name starts.
+  // Me-page rows can carry a value after the name, so match on how the name starts.
   await page
     .getByRole('link', { name: new RegExp(`^${label}(\\s|$)`) })
     .filter({ visible: true })
     .first()
     .click()
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
+}
+
+/** From the Me overview, opens one of its settings rows (e.g. "Backup and data"). */
+async function openSettingsRow(page: Page, label: string) {
+  await page
+    .getByRole('link', { name: new RegExp(`^${label}(\\s|$)`) })
+    .filter({ visible: true })
+    .first()
+    .click()
+  await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible()
 }
 
 const settingsLabel = async (page: Page) =>
@@ -190,6 +200,7 @@ test.describe('after first run', () => {
     await expect(page.getByText('Backup me')).toBeVisible()
 
     await goTo(page, await settingsLabel(page), 'Me')
+    await openSettingsRow(page, 'Backup and data')
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: /Download backup \(JSON\)/ }).click()
     const file = await (await downloadPromise).path()
@@ -206,6 +217,7 @@ test.describe('after first run', () => {
     await expect(page.getByText('Backup me')).toHaveCount(0)
 
     await goTo(page, await settingsLabel(page), 'Me')
+    await openSettingsRow(page, 'Backup and data')
     await page.getByLabel('Restore from a backup').setInputFiles(file)
     await page
       .getByRole('dialog')
@@ -218,6 +230,7 @@ test.describe('after first run', () => {
 
   test('a malformed backup is rejected with a readable message', async ({ page }) => {
     await goTo(page, await settingsLabel(page), 'Me')
+    await openSettingsRow(page, 'Backup and data')
     await page.getByLabel('Restore from a backup').setInputFiles({
       name: 'bad.json',
       mimeType: 'application/json',
@@ -271,6 +284,10 @@ for (const path of [
   '/tasks',
   '/journal',
   '/settings',
+  '/settings/profile',
+  '/settings/appearance',
+  '/settings/goals',
+  '/settings/data',
 ]) {
   test(`no sideways scrolling on ${path}`, async ({ page }) => {
     await page.goto(path)

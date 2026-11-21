@@ -53,6 +53,7 @@ export function NativeEvents() {
           const { navigate: go, location: loc } = nav.current
           const action = backAction({ pathname: loc.pathname, hasHistory: loc.key !== 'default' })
           if (action === 'back') void go(-1)
+          else if (action === 'up') void go('/settings', { replace: true })
           else if (action === 'home') void go('/', { replace: true })
           else void App.minimizeApp()
         }),

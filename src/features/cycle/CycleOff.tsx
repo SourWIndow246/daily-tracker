@@ -11,7 +11,7 @@ export function CycleOff() {
       description="Nothing is shown here while it is off. You can turn it on whenever you like."
       action={
         <Link
-          to="/settings"
+          to="/settings/profile"
           className="inline-flex min-h-11 items-center text-accent underline underline-offset-2"
         >
           Turn it on in Me

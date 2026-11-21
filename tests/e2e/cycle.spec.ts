@@ -18,7 +18,7 @@ async function skipFirstRun(page: Page) {
 
 /** Turns the cycle tracker on in settings (the "Cycle tracker" switch in Me), then reloads. */
 async function turnOnCycleTracker(page: Page) {
-  await page.goto('/settings')
+  await page.goto('/settings/profile')
   const toggle = page.getByRole('switch', { name: 'Cycle tracker' })
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   if ((await toggle.count()) > 0) {
