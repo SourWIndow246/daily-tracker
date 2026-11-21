@@ -150,9 +150,10 @@ export function CycleCalendar({ byDate, projection, today, weekStartsOn, onSelec
                       if (!future || row) onSelect(d)
                     }}
                     className={cn(
-                      'press relative flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-md border-2 border-transparent text-sm tabular transition-colors',
+                      'press relative flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-md border-2 text-sm tabular transition-colors',
+                      // One border colour per state: cn() does not resolve conflicting classes.
+                      predicted ? 'border-dashed border-cat-pink' : 'border-transparent',
                       row ? 'bg-cat-rose/25 font-semibold' : 'hover:bg-surface-2',
-                      predicted && 'border-dashed border-cat-pink',
                       fertile && 'border-b-4 border-b-cat-violet',
                       future && !row && 'text-ink-muted',
                       d === today && 'ring-2 ring-accent ring-offset-1 ring-offset-surface',

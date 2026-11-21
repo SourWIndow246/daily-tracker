@@ -1,6 +1,6 @@
 import { ChevronRight, HeartPulse, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
-import { registry } from '@/app/registry'
+import { useRegistry } from '@/app/registry'
 import { Card, CardHeader } from '@/ui/Card'
 
 /** One line under each link, keyed by feature id. */
@@ -9,6 +9,7 @@ const BLURB: Record<string, string> = {
   money: 'Spending and budget',
   journal: 'Notes about your days',
   weight: 'Log, chart and import',
+  cycle: 'Periods and gentle estimates',
 }
 
 interface LinkItem {
@@ -32,6 +33,8 @@ const EXTRA: LinkItem[] = [
 
 /** Your logs: the pages that are not tabs. */
 export function LinksSection() {
+  // Filtered by settings, so Cycle only appears when the cycle tracker is on.
+  const registry = useRegistry()
   const items: LinkItem[] = [
     ...registry.meLinks.map((n) => ({
       key: n.id,

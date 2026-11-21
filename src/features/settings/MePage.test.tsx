@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/core/db'
+import { setSettings } from '@/core/settings'
 import { ThemeProvider } from '@/app/ThemeProvider'
 import { ToastProvider } from '@/ui/Toast'
 import { SettingsPage } from './SettingsPage'
@@ -39,5 +41,30 @@ describe('Me page', () => {
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual(['/tasks', '/money', '/journal', '/weight', '/health'])
+  })
+
+  describe('Cycle link', () => {
+    beforeEach(async () => {
+      await Promise.all(db.tables.map((t) => t.clear()))
+    })
+    const logs = () => {
+      const el = screen.getByRole('heading', { name: 'Your logs' }).closest('section')
+      if (!el) throw new Error('missing section')
+      return el
+    }
+    it('is hidden while the cycle tracker is off', async () => {
+      await setSettings({ gender: 'male' })
+      renderPage()
+      await screen.findByRole('heading', { name: 'Your logs' })
+      expect(within(logs()).queryByRole('link', { name: /cycle/i })).toBeNull()
+    })
+    it('appears once the tracker is on (default for Female)', async () => {
+      await setSettings({ gender: 'female' })
+      renderPage()
+      expect(await within(logs()).findByRole('link', { name: /cycle/i })).toHaveAttribute(
+        'href',
+        '/cycle',
+      )
+    })
   })
 })

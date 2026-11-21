@@ -104,6 +104,12 @@ describe('registry (real stubs)', () => {
       ['Settings', '/settings'],
     ])
     expect(registry.mobileTabs.map((n) => n.label)).toEqual(['Today', 'Habits', 'Trends', 'Me'])
-    expect(registry.meLinks.map((n) => n.label)).toEqual(['Tasks', 'Money', 'Journal', 'Weight'])
+    expect(registry.meLinks.map((n) => n.label)).toEqual([
+      'Tasks',
+      'Money',
+      'Journal',
+      'Weight',
+      'Cycle',
+    ])
   })
 })
