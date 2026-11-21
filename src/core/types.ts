@@ -139,7 +139,16 @@ export interface Settings {
   onboarded: boolean
   /** Today's habits section shows only the first two tiles (this device). */
   habitsCollapsed: boolean
+  /** Asked once in first run; null until answered (or skipped). Stays on this device. */
+  gender: Gender | null
+  /**
+   * Cycle tracker on or off. null follows the default: on when gender is 'female'.
+   * Anyone can turn it on or off in Settings.
+   */
+  cycleTracking: boolean | null
 }
+
+export type Gender = 'female' | 'male' | 'nonbinary' | 'unspecified'
 
 // ---- Generic helpers used by repo.ts and feature code ----
 

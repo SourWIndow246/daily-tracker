@@ -20,6 +20,13 @@ export const DEFAULT_SETTINGS: Settings = {
   reminders: DEFAULT_REMINDERS,
   onboarded: false,
   habitsCollapsed: false,
+  gender: null,
+  cycleTracking: null,
+}
+
+/** Whether the cycle tracker is shown: an explicit choice wins, otherwise on for women. */
+export function cycleTrackerOn(s: Pick<Settings, 'gender' | 'cycleTracking'>): boolean {
+  return s.cycleTracking ?? s.gender === 'female'
 }
 
 async function readStored(): Promise<Partial<Settings>> {

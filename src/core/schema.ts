@@ -158,5 +158,7 @@ export const settingsSchema = z
     reminders: z.array(reminderSchema).max(3),
     onboarded: z.boolean(),
     habitsCollapsed: z.boolean(),
+    gender: z.enum(['female', 'male', 'nonbinary', 'unspecified']).nullable(),
+    cycleTracking: z.boolean().nullable(),
   })
   .partial() satisfies z.ZodType<Partial<Settings>>
