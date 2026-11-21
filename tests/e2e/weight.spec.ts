@@ -6,7 +6,7 @@ async function skipFirstRun(page: Page) {
   const welcome = page.getByRole('dialog', { name: 'Welcome to Daily Tracker' })
   await expect(welcome.or(page.getByRole('button', { name: 'Add a glass' }))).toBeVisible()
   if (!(await welcome.isVisible())) return
-  for (const name of ['Skip', 'Skip', 'Not now']) {
+  for (const name of ['Skip', 'Skip', 'Skip', 'Not now']) {
     await welcome.getByRole('button', { name, exact: true }).click()
   }
   await expect(welcome).toBeHidden()

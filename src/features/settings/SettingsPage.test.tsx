@@ -63,6 +63,33 @@ describe('preferences', () => {
     expect(screen.getByText('12 glasses')).toBeInTheDocument()
   })
 
+  it('saves gender straight away and the cycle switch follows it until overridden', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const group = screen.getByRole('radiogroup', { name: 'Gender' })
+    expect(within(group).queryByRole('radio', { checked: true })).toBeNull()
+    const sw = screen.getByRole('switch', { name: /cycle tracker/i })
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    await user.click(screen.getByRole('radio', { name: 'Female' }))
+    await waitFor(async () => expect((await getSettings()).gender).toBe('female'))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    expect((await getSettings()).cycleTracking).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Male' }))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+  })
+
+  it('writes the cycle tracker choice explicitly when toggled', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const sw = screen.getByRole('switch', { name: /cycle tracker/i })
+    await user.click(sw)
+    await waitFor(async () => expect((await getSettings()).cycleTracking).toBe(true))
+    await setSettings({ gender: 'female' })
+    await user.click(sw)
+    await waitFor(async () => expect((await getSettings()).cycleTracking).toBe(false))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+  })
+
   it('changing the accent updates the live accent immediately', async () => {
     const user = userEvent.setup()
     renderPage()

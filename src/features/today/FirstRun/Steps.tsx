@@ -3,7 +3,9 @@ import { Plus } from 'lucide-react'
 import { isNative } from '@/core/platform'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Chip'
+import type { Gender } from '@/core/types'
 import { Field } from '@/ui/Field'
+import { GenderPicker } from '@/ui/GenderPicker'
 import { TextInput } from '@/ui/TextInput'
 import { STARTER_HABITS } from './starterHabits'
 
@@ -52,6 +54,39 @@ export function NameStep({
         </Button>
       </div>
     </form>
+  )
+}
+
+export function GenderStep({
+  gender,
+  onGender,
+  onNext,
+}: {
+  gender: Gender | null
+  onGender: (g: Gender | null) => void
+  onNext: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <GenderPicker value={gender} onChange={onGender} describedBy="gender-help" />
+      <p id="gender-help" className="text-sm text-ink-muted">
+        Used to tailor what Daily shows, like a cycle tracker. It stays on this device.
+      </p>
+      <div className="flex gap-2">
+        <Button className="flex-1" onClick={onNext}>
+          Next
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            onGender(null)
+            onNext()
+          }}
+        >
+          Skip
+        </Button>
+      </div>
+    </div>
   )
 }
 
