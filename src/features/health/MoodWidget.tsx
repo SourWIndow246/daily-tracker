@@ -56,7 +56,7 @@ function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
         }`}
       >
         <div className="min-w-0">
-          <SaveStatus status={status} />
+          {!needsEnergy && <SaveStatus status={status} />}
           {needsEnergy && <p className="text-sm text-ink-muted">Pick your energy to save.</p>}
         </div>
         {(row !== null || status === 'saved') && (

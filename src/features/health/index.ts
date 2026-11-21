@@ -20,9 +20,9 @@ export const module: FeatureModule = {
   ],
   nav: { label: 'Health', icon: HeartPulse, path: '/health', order: 7, mobileTab: false },
   todayWidgets: [
-    { id: 'health-mood', order: 20, size: 'md', Component: MoodWidget },
+    { id: 'health-mood', order: 5, size: 'md', Component: MoodWidget },
     { id: 'health-sleep', order: 30, size: 'sm', Component: SleepWidget },
-    { id: 'health-water', order: 40, size: 'sm', Component: WaterWidget },
+    { id: 'health-water', order: 14, size: 'sm', Component: WaterWidget },
   ],
   quickAdd: [
     { id: 'health-water', label: 'Water +1', icon: Droplets, run: quickAddWater },

@@ -100,7 +100,7 @@ export const widgetOfPart = (id: DayPartId): string => WIDGET_OF[id]
 /** Plain names for the Edit Today list. Unknown (future) cards get a tidied version of their id. */
 const WIDGET_LABEL: Record<string, string> = {
   habits: 'Habits',
-  'bad-habits': 'Habits to quit',
+  'bad-habits': 'Bad habits',
   'tasks-today': 'Tasks',
   'health-mood': 'Mood and energy',
   'health-sleep': 'Sleep',
