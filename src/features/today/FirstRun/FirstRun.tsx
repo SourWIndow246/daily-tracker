@@ -6,10 +6,12 @@ import { success } from '@/core/haptics'
 import { setSettings } from '@/core/settings'
 import { CAN_ANIMATE, EASE_OUT, spring } from '@/ui/motionTokens'
 import { createStarterHabits } from './starterHabits'
-import { HabitsStep, NameStep, NudgeStep } from './Steps'
+import type { Gender } from '@/core/types'
+import { GenderStep, HabitsStep, NameStep, NudgeStep } from './Steps'
 
 const STEPS = [
   { title: 'What should we call you?', lead: 'A first name is plenty. You can skip this.' },
+  { title: 'About you', lead: 'Pick one, or skip. You can change it any time in Me.' },
   {
     title: 'Pick a few things to track',
     lead: 'Tap the ones you want. You can change them later.',
@@ -22,13 +24,14 @@ export interface FirstRunProps {
   onDone: () => void
 }
 
-/** Full-screen, three-step welcome: name, starter habits, optional reminder and sync. */
+/** Full-screen, four-step welcome: name, gender, starter habits, optional reminder and sync. */
 export function FirstRun({ initialName = '', onDone }: FirstRunProps) {
   const navigate = useNavigate()
   const reduce = useReducedMotion()
   const [step, setStep] = useState(0)
   const [dir, setDir] = useState(1)
   const [name, setName] = useState(initialName)
+  const [gender, setGender] = useState<Gender | null>(null)
   const [picked, setPicked] = useState<string[]>([])
   const [customs, setCustoms] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -57,7 +60,11 @@ export function FirstRun({ initialName = '', onDone }: FirstRunProps) {
     try {
       await createStarterHabits(picked, customs)
       const trimmed = name.trim()
-      await setSettings(trimmed ? { onboarded: true, name: trimmed } : { onboarded: true })
+      await setSettings({
+        onboarded: true,
+        ...(trimmed ? { name: trimmed } : {}),
+        ...(gender ? { gender } : {}),
+      })
       success()
     } finally {
       onDone()
@@ -71,6 +78,8 @@ export function FirstRun({ initialName = '', onDone }: FirstRunProps) {
     step === 0 ? (
       <NameStep name={name} onName={setName} onNext={next} />
     ) : step === 1 ? (
+      <GenderStep gender={gender} onGender={setGender} onNext={next} />
+    ) : step === 2 ? (
       <HabitsStep
         picked={picked}
         onToggle={toggle}

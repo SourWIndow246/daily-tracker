@@ -6,7 +6,7 @@ async function skipFirstRun(page: Page) {
   // The dialog appears once saved settings have loaded, so wait for either it or Today itself.
   await expect(welcome.or(page.getByRole('button', { name: 'Add a glass' }))).toBeVisible()
   if (!(await welcome.isVisible())) return
-  for (const name of ['Skip', 'Skip', 'Not now']) {
+  for (const name of ['Skip', 'Skip', 'Skip', 'Not now']) {
     await welcome.getByRole('button', { name, exact: true }).click()
   }
   await expect(welcome).toBeHidden()
@@ -56,6 +56,8 @@ test('first run: the welcome flow sets a name and starter habits, and check-offs
   await expect(welcome).toBeVisible()
   await welcome.getByLabel('Your first name').fill('Sam')
   await welcome.getByRole('button', { name: /^Next/ }).click()
+  await welcome.getByRole('radio', { name: 'Female' }).click()
+  await welcome.getByRole('button', { name: 'Next', exact: true }).click()
   await welcome.getByLabel('Add your own habit').fill('Drink tea slowly')
   await welcome.getByRole('button', { name: 'Add habit', exact: true }).click()
   await welcome.getByRole('button', { name: /^Next/ }).click()
