@@ -78,6 +78,24 @@ describe('schema matches the database constraints', () => {
     )
   })
 
+  it('period logs: fixed flow and symptom lists, optional note up to 5000', () => {
+    const ok = { date: D, flow: 'medium', symptoms: ['cramps', 'tired'] }
+    expect(newRowSchemas.periodLogs.safeParse(ok).success).toBe(true)
+    expect(newRowSchemas.periodLogs.safeParse({ ...ok, symptoms: [] }).success).toBe(true)
+    expect(newRowSchemas.periodLogs.safeParse({ ...ok, note: 'n'.repeat(5000) }).success).toBe(true)
+    for (const flow of ['spotting', 'light', 'medium', 'heavy']) {
+      expect(newRowSchemas.periodLogs.safeParse({ ...ok, flow }).success).toBe(true)
+    }
+    expect(newRowSchemas.periodLogs.safeParse({ ...ok, flow: 'torrential' }).success).toBe(false)
+    expect(newRowSchemas.periodLogs.safeParse({ ...ok, flow: undefined }).success).toBe(false)
+    expect(newRowSchemas.periodLogs.safeParse({ ...ok, symptoms: ['hiccups'] }).success).toBe(false)
+    expect(newRowSchemas.periodLogs.safeParse({ ...ok, symptoms: 'cramps' }).success).toBe(false)
+    expect(newRowSchemas.periodLogs.safeParse({ ...ok, note: 'n'.repeat(5001) }).success).toBe(
+      false,
+    )
+    expect(newRowSchemas.periodLogs.safeParse({ ...ok, date: '2026-02-30' }).success).toBe(false)
+  })
+
   it('timestamps and doneAt must be integers', () => {
     const base = { id: UUID, userId: null, dirty: 0, createdAt: 1, updatedAt: 1, deletedAt: null }
     const row = { ...base, date: D, glasses: 1 }

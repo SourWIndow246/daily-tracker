@@ -10,7 +10,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { prefetchRoute } from './prefetchScreens'
 import { QuickAddSheet } from './QuickAddSheet'
 import { SyncIndicator } from './SyncIndicator'
-import { registry, type NavEntry } from './registry'
+import { useRegistry, type NavEntry } from './registry'
 import { quickAddFromState } from './shortcuts'
 
 /** True once the page has scrolled, so sticky bars can show their hairline only then. */
@@ -117,6 +117,7 @@ export function Layout() {
   const [startId, setStartId] = useState<string | null>(null)
   const [handledKey, setHandledKey] = useState<string | null>(null)
   const outlet = useOutlet()
+  const registry = useRegistry()
   const scrolled = useScrolled()
 
   // An app shortcut ("Add task", "Log weight") asks for the sheet open on one item, via router

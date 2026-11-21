@@ -21,7 +21,13 @@ import { isPlausibleCursor } from './paging'
 import { fromWire } from './wire'
 
 const PUSH_CHUNK = 200
-const DAILY_TABLES: readonly DailyTable[] = ['moodLogs', 'sleepLogs', 'waterLogs', 'journal']
+const DAILY_TABLES: readonly DailyTable[] = [
+  'moodLogs',
+  'sleepLogs',
+  'waterLogs',
+  'journal',
+  'periodLogs',
+]
 const USER_KEY = 'sync.userId'
 /**
  * Pull this far behind the cursor. Server cursors are wall-clock stamps taken inside a transaction, so

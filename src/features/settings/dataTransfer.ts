@@ -22,7 +22,7 @@ import {
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024
 const APP_ID = 'daily-tracker'
 const FORMAT_VERSION = 1
-const DAILY: readonly DailyTable[] = ['moodLogs', 'sleepLogs', 'waterLogs', 'journal']
+const DAILY: readonly DailyTable[] = ['moodLogs', 'sleepLogs', 'waterLogs', 'journal', 'periodLogs']
 
 /** A row as it appears in a file: no local bookkeeping (`dirty`) and no account (`userId`). */
 export type ExportRow<T extends TableName> = Omit<RowOf<T>, 'dirty' | 'userId'>
@@ -55,6 +55,7 @@ export const TABLE_LABELS: Record<TableName, string> = {
   tasks: 'Tasks',
   journal: 'Journal',
   weightLogs: 'Weight',
+  periodLogs: 'Cycle',
 }
 
 /** Copy of an object without the named keys. */

@@ -286,6 +286,90 @@ begin
 end;
 $$;
 
+-- 4d. period_logs is isolated the same way (0004_period_logs.sql) -------------------------------
+reset role;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}', true);
+set local role authenticated;
+insert into public.period_logs (id, user_id, created_at, updated_at, date, flow, symptoms, note)
+values ('88888888-8888-4888-8888-888888888888', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, '2026-01-01', 'medium', '["cramps","tired"]'::jsonb, 'private');
+
+do $$
+begin
+  assert (select count(*) from public.period_logs) = 1, 'A should see their period log';
+  assert (select synced_at from public.period_logs) > 0, 'server should stamp synced_at on period_logs';
+  -- Check constraints: an unknown flow, an unknown symptom, a non-array and an over-long note are refused.
+  begin
+    insert into public.period_logs (id, user_id, created_at, updated_at, date, flow)
+    values ('88888888-8888-4888-8888-888888888881', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-02', 'torrential');
+    raise exception 'unknown flow was accepted';
+  exception when check_violation then
+    null; -- expected
+  end;
+  begin
+    insert into public.period_logs (id, user_id, created_at, updated_at, date, flow, symptoms)
+    values ('88888888-8888-4888-8888-888888888882', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-02', 'light', '["cramps","hiccups"]'::jsonb);
+    raise exception 'unknown symptom was accepted';
+  exception when check_violation then
+    null; -- expected
+  end;
+  begin
+    insert into public.period_logs (id, user_id, created_at, updated_at, date, flow, symptoms)
+    values ('88888888-8888-4888-8888-888888888883', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-02', 'light', '{"cramps":true}'::jsonb);
+    raise exception 'non-array symptoms were accepted';
+  exception when check_violation then
+    null; -- expected
+  end;
+  begin
+    insert into public.period_logs (id, user_id, created_at, updated_at, date, flow, note)
+    values ('88888888-8888-4888-8888-888888888884', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-02', 'light', repeat('x', 5001));
+    raise exception 'over-long note was accepted';
+  exception when check_violation then
+    null; -- expected
+  end;
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare
+  n integer;
+begin
+  assert (select count(*) from public.period_logs) = 0, 'B must not read A''s period logs';
+
+  update public.period_logs set flow = 'heavy' where id = '88888888-8888-4888-8888-888888888888';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not update A''s period log';
+  delete from public.period_logs where id = '88888888-8888-4888-8888-888888888888';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not delete A''s period log';
+
+  begin
+    insert into public.period_logs (id, user_id, created_at, updated_at, date, flow)
+    values ('88888888-8888-4888-8888-888888888885', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '2026-01-02', 'light');
+    raise exception 'B inserted a period log as A';
+  exception when insufficient_privilege then
+    null; -- expected: row-level security refusal
+  end;
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '', true);
+do $$
+begin
+  assert (select flow from public.period_logs
+          where id = '88888888-8888-4888-8888-888888888888') = 'medium', 'period log unchanged';
+end;
+$$;
+
 -- 5. The anonymous role (the public key with no session) gets nothing -------------------------
 reset role;
 do $$
@@ -308,7 +392,7 @@ do $$
 declare
   tbl text;
   tables text[] := array['habits','habit_logs','mood_logs','sleep_logs','water_logs',
-                         'workouts','expenses','budgets','tasks','journal','weight_logs'];
+                         'workouts','expenses','budgets','tasks','journal','weight_logs','period_logs'];
   n integer;
 begin
   foreach tbl in array tables loop

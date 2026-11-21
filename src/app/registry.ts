@@ -1,5 +1,9 @@
-import type { FeatureModule } from './feature'
+import { useMemo } from 'react'
+import { useSettings } from '@/core/settings'
+import type { Settings } from '@/core/types'
+import type { FeatureModule, ShownWhen } from './feature'
 import { NAV_OVERRIDES, QUICK_ADD_ORDER, type NavOverride, type NavPlacement } from './navConfig'
+import { module as cycle } from '@/features/cycle'
 import { module as habits } from '@/features/habits'
 import { module as health } from '@/features/health'
 import { module as insights } from '@/features/insights'
@@ -20,6 +24,7 @@ export const features: readonly FeatureModule[] = [
   journal,
   health,
   weight,
+  cycle,
   settings,
 ]
 
@@ -35,6 +40,8 @@ export interface NavEntry extends Omit<ModuleNav, 'mobileTab'> {
   /** Label for the laptop sidebar. */
   sidebarLabel: string
   alsoActiveOn: readonly string[]
+  /** Hidden from the nav while this returns false for the person's settings. */
+  when?: ShownWhen
 }
 
 function resolveNav(id: string, nav: ModuleNav, override: NavOverride | undefined): NavEntry {
@@ -49,6 +56,7 @@ function resolveNav(id: string, nav: ModuleNav, override: NavOverride | undefine
     // Modules with no override keep their own `mobileTab` flag.
     placement: override?.placement ?? (nav.mobileTab ? 'tab' : 'sidebar-only'),
     alsoActiveOn: override?.alsoActiveOn ?? [],
+    ...(nav.when ? { when: nav.when } : {}),
   }
 }
 
@@ -105,3 +113,28 @@ export function buildRegistry(
 }
 
 export const registry = buildRegistry(features)
+
+type Registry = typeof registry
+
+const shown = <T extends { when?: ShownWhen }>(items: readonly T[], settings: Settings): T[] =>
+  items.filter((i) => !i.when || i.when(settings))
+
+/** The registry with items hidden by their `when` rule removed (e.g. the cycle tracker when it is off). */
+export function filterRegistry(r: Registry, settings: Settings): Registry {
+  const nav = shown(r.nav, settings)
+  return {
+    ...r,
+    nav,
+    mobileTabs: shown(r.mobileTabs, settings),
+    meLinks: shown(r.meLinks, settings),
+    overflowNav: shown(r.overflowNav, settings),
+    todayWidgets: shown(r.todayWidgets, settings),
+    quickAdd: shown(r.quickAdd, settings),
+  }
+}
+
+/** What the shell, Today and the Me page should show for the current settings. */
+export function useRegistry(): Registry {
+  const settings = useSettings()
+  return useMemo(() => filterRegistry(registry, settings), [settings])
+}
