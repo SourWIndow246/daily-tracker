@@ -81,7 +81,7 @@ describe('gating', () => {
     shell('/cycle')
     expect(await screen.findByText('Cycle tracker is off')).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Turn it on in Me' })
-    expect(link).toHaveAttribute('href', '/settings')
+    expect(link).toHaveAttribute('href', '/settings/profile')
     expect(screen.queryByRole('link', { name: 'Cycle' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add to today' }))
     await screen.findByRole('dialog')

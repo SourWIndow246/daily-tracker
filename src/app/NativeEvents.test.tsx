@@ -68,6 +68,11 @@ describe('backAction', () => {
     expect(backAction({ pathname: '/', hasHistory: true })).toBe('minimize')
     expect(backAction({ pathname: '/', hasHistory: false })).toBe('minimize')
   })
+
+  it('goes up to Me from a settings sub-page opened without history', () => {
+    expect(backAction({ pathname: '/settings/goals', hasHistory: false })).toBe('up')
+    expect(backAction({ pathname: '/settings/goals', hasHistory: true })).toBe('back')
+  })
 })
 
 describe('NativeEvents', () => {

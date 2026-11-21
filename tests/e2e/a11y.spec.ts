@@ -11,6 +11,10 @@ const pages = [
   '/tasks',
   '/journal',
   '/settings',
+  '/settings/profile',
+  '/settings/appearance',
+  '/settings/goals',
+  '/settings/data',
 ]
 
 for (const scheme of ['light', 'dark'] as const) {

@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/app/ThemeProvider'
 import { db } from '@/core/db'
@@ -15,17 +15,20 @@ import {
 import { setSyncStatus } from '@/core/syncStatus'
 import { ToastProvider } from '@/ui/Toast'
 import { buildExport } from './dataTransfer'
-import { SettingsPage } from './SettingsPage'
+import type { SectionId } from './sections'
+import { SettingsSubPage } from './SettingsSubPage'
 
 let stopSync: (() => void) | null = null
 let backend: MemoryBackend
 
-function renderPage() {
+function renderPage(section: SectionId) {
   return render(
     <ThemeProvider>
       <ToastProvider>
-        <MemoryRouter>
-          <SettingsPage />
+        <MemoryRouter initialEntries={[`/settings/${section}`]}>
+          <Routes>
+            <Route path="/settings/:section" element={<SettingsSubPage />} />
+          </Routes>
         </MemoryRouter>
       </ToastProvider>
     </ThemeProvider>,
@@ -49,7 +52,7 @@ afterEach(() => {
 describe('preferences', () => {
   it('saves the name when you leave the field and keeps it after a reload', async () => {
     const user = userEvent.setup()
-    renderPage()
+    renderPage('profile')
     const input = screen.getByLabelText('Your name')
     await user.type(input, '  Asha ')
     await user.tab()
@@ -58,14 +61,16 @@ describe('preferences', () => {
 
   it('shows stored settings when the page opens', async () => {
     await setSettings({ name: 'Ravi', waterGoal: 12 })
-    renderPage()
+    renderPage('profile')
     await waitFor(() => expect(screen.getByLabelText('Your name')).toHaveValue('Ravi'))
-    expect(screen.getByText('12 glasses')).toBeInTheDocument()
+    cleanup()
+    renderPage('goals')
+    expect(await screen.findByText('12 glasses')).toBeInTheDocument()
   })
 
   it('saves gender straight away and the cycle switch follows it until overridden', async () => {
     const user = userEvent.setup()
-    renderPage()
+    renderPage('profile')
     const group = screen.getByRole('radiogroup', { name: 'Gender' })
     expect(within(group).queryByRole('radio', { checked: true })).toBeNull()
     const sw = screen.getByRole('switch', { name: /cycle tracker/i })
@@ -80,7 +85,7 @@ describe('preferences', () => {
 
   it('writes the cycle tracker choice explicitly when toggled', async () => {
     const user = userEvent.setup()
-    renderPage()
+    renderPage('profile')
     const sw = screen.getByRole('switch', { name: /cycle tracker/i })
     await user.click(sw)
     await waitFor(async () => expect((await getSettings()).cycleTracking).toBe(true))
@@ -92,7 +97,7 @@ describe('preferences', () => {
 
   it('changing the accent updates the live accent immediately', async () => {
     const user = userEvent.setup()
-    renderPage()
+    renderPage('appearance')
     await user.click(screen.getByRole('radio', { name: 'Violet' }))
     await waitFor(() => expect(document.documentElement.dataset.accent).toBe('violet'), {
       timeout: 5000,
@@ -101,21 +106,26 @@ describe('preferences', () => {
     expect((await getSettings()).accent).toBe('violet')
   }, 15_000)
 
-  it('changes theme and week start', async () => {
+  it('changes the theme', async () => {
     const user = userEvent.setup()
-    renderPage()
+    renderPage('appearance')
     await user.click(screen.getByRole('radio', { name: 'Dark' }))
-    await user.click(screen.getByRole('radio', { name: 'Sunday' }))
-    await waitFor(async () => {
-      const s = await getSettings()
-      expect(s).toMatchObject({ theme: 'dark', weekStartsOn: 0 })
+    await waitFor(async () => expect((await getSettings()).theme).toBe('dark'), { timeout: 5000 })
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'), {
+      timeout: 5000,
     })
-    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('changes the week start', async () => {
+    const user = userEvent.setup()
+    renderPage('goals')
+    await user.click(screen.getByRole('radio', { name: 'Sunday' }))
+    await waitFor(async () => expect((await getSettings()).weekStartsOn).toBe(0))
   })
 
   it('steps the goals within their limits', async () => {
     const user = userEvent.setup()
-    renderPage()
+    renderPage('goals')
     await user.click(screen.getByRole('button', { name: 'Increase glasses per day' }))
     await user.click(screen.getByRole('button', { name: 'Increase hours of sleep' }))
     await waitFor(async () => {
@@ -126,7 +136,7 @@ describe('preferences', () => {
 
 describe('account', () => {
   it('explains local-only mode when sync is not configured', () => {
-    renderPage()
+    renderPage('sync')
     expect(screen.getByText(/Sync is not set up/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
   })
@@ -135,7 +145,7 @@ describe('account', () => {
     stopSync?.()
     stopSync = startSync(backend.device())
     const user = userEvent.setup()
-    renderPage()
+    renderPage('sync')
 
     await user.type(await screen.findByLabelText('Email'), 'not-an-email')
     await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
@@ -162,7 +172,7 @@ describe('account', () => {
       stopSync?.()
       stopSync = startSync(emailOnlyDevice())
       const user = userEvent.setup()
-      renderPage()
+      renderPage('sync')
       await user.type(await screen.findByLabelText('Email'), 'me@example.com')
       await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
       const codeField = await screen.findByLabelText(/enter the code from the email/i)
@@ -199,7 +209,7 @@ describe('account', () => {
     stopSync = startSync(device)
     await device.signIn('me@example.com')
     await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
-    renderPage()
+    renderPage('sync')
     await screen.findByText('Signed in as me@example.com')
     return userEvent.setup()
   }
@@ -248,7 +258,7 @@ describe('data', () => {
     const backup = JSON.stringify(await buildExport())
     await Promise.all(db.tables.map((t) => t.clear()))
 
-    renderPage()
+    renderPage('data')
     await upload(backup)
     const sheet = await screen.findByRole('dialog', { name: 'Import this backup?' })
     expect(within(sheet).getByText('Tasks')).toBeInTheDocument()
@@ -260,7 +270,7 @@ describe('data', () => {
   })
 
   it('shows a readable message for a malformed backup and writes nothing', async () => {
-    renderPage()
+    renderPage('data')
     await upload('{"app":"daily-tracker","version":1,"tables":{"expenses":[{"id":"x"}]}}')
     expect(await screen.findByRole('alert')).toHaveTextContent(/Expenses, entry 1/)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -270,7 +280,7 @@ describe('data', () => {
   it('only deletes after DELETE is typed', async () => {
     const user = userEvent.setup()
     await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
-    renderPage()
+    renderPage('data')
     await user.click(screen.getByRole('button', { name: 'Delete all local data' }))
     const sheet = await screen.findByRole('dialog', { name: 'Delete all local data?' })
     const confirm = within(sheet).getByRole('button', { name: 'Delete everything' })
@@ -296,7 +306,7 @@ describe('data', () => {
     await device.push('tasks', [{ ...row, userId: 'user:me@example.com' }])
 
     const user = userEvent.setup()
-    renderPage()
+    renderPage('data')
     await user.click(screen.getByRole('button', { name: 'Delete all local data' }))
     const sheet = await screen.findByRole('dialog', { name: 'Delete all local data?' })
     await user.type(within(sheet).getByLabelText('Type DELETE to confirm'), 'DELETE')
@@ -338,7 +348,7 @@ describe('delete while signed in', () => {
     await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
 
     const user = userEvent.setup()
-    renderPage()
+    renderPage('data')
     await user.click(screen.getByRole('button', { name: 'Delete all local data' }))
     const sheet = await screen.findByRole('dialog', { name: 'Delete all local data?' })
     expect(sheet).toHaveTextContent(/other devices .* keep their own copy/i)
@@ -358,7 +368,7 @@ describe('delete while signed in', () => {
 describe('install', () => {
   it('offers an install button once the browser allows it', async () => {
     const user = userEvent.setup()
-    renderPage()
+    renderPage('about')
     expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument()
 
     const prompt = vi.fn(() => Promise.resolve())
@@ -376,7 +386,7 @@ describe('install', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
       'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)',
     )
-    renderPage()
+    renderPage('about')
     expect(screen.getByText(/Add to Home Screen/)).toBeInTheDocument()
   })
 })
@@ -391,10 +401,12 @@ describe('inside the Android app', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone)')
     stopSync?.()
     stopSync = startSync(backend.device())
-    renderPage()
+    renderPage('about')
     expect(screen.getByText(/using the Daily Tracker Android app/i)).toBeInTheDocument()
     expect(screen.queryByText(/Add to Home Screen/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument()
+    cleanup()
+    renderPage('sync')
     expect(
       await screen.findByRole('button', { name: 'Email me a sign-in code' }),
     ).toBeInTheDocument()

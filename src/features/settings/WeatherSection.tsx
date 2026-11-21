@@ -1,5 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { useLocation } from 'react-router'
+import { useId, useState, type FormEvent } from 'react'
 import { MapPin, Search } from 'lucide-react'
 import { setSettings, useSettings } from '@/core/settings'
 import { searchPlaces } from '@/features/today/weather/weather.api'
@@ -29,13 +28,6 @@ export function WeatherSection() {
   const [searching, setSearching] = useState(false)
   const [locating, setLocating] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
-  const root = useRef<HTMLElement>(null)
-  const { hash } = useLocation()
-
-  // The island's "Show weather" chip links here.
-  useEffect(() => {
-    if (hash === '#weather') root.current?.scrollIntoView?.({ block: 'start' })
-  }, [hash])
 
   async function choose(loc: { lat: number; lon: number; name: string }) {
     await setSettings({
@@ -100,7 +92,7 @@ export function WeatherSection() {
   }
 
   return (
-    <Card id="weather" ref={root}>
+    <Card id="weather">
       <CardHeader
         title="Weather"
         subtitle="Show today's weather on the Today screen and let the sky follow it."

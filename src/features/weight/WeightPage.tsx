@@ -156,7 +156,7 @@ export default function WeightPage() {
             {goalWeightKg === null && (
               <p className="mt-3 text-sm text-ink-muted">
                 Want a goal line on the chart?{' '}
-                <Link to="/settings" className="text-accent underline underline-offset-2">
+                <Link to="/settings/goals" className="text-accent underline underline-offset-2">
                   Set a goal weight in Me
                 </Link>
                 .

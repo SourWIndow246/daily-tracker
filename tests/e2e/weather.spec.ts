@@ -50,7 +50,7 @@ async function skipFirstRun(page: Page) {
 }
 
 async function chooseCity(page: Page) {
-  await page.goto('/settings')
+  await page.goto('/settings/weather')
   const section = page.locator('#weather')
   await section.getByLabel('Or search for a city').fill('Pune')
   await section.getByRole('button', { name: 'Search', exact: true }).click()
@@ -113,8 +113,8 @@ test.describe('weather on the island', () => {
     await page.goto('/')
     await skipFirstRun(page)
     await page.getByRole('button', { name: 'Show weather' }).click()
-    await expect(page).toHaveURL(/\/settings#weather$/)
-    await expect(page.getByRole('heading', { level: 2, name: 'Weather' })).toBeVisible()
+    await expect(page).toHaveURL(/\/settings\/weather$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Weather' })).toBeVisible()
   })
 
   test('"Use my location" saves a rounded position and Turn off weather clears it', async ({
@@ -124,7 +124,7 @@ test.describe('weather on the island', () => {
     const urls = await mockOpenMeteo(page, 71)
     await context.grantPermissions(['geolocation'])
     await context.setGeolocation({ latitude: 18.520431, longitude: 73.856744 })
-    await page.goto('/settings')
+    await page.goto('/settings/weather')
     const section = page.locator('#weather')
     await section.getByRole('button', { name: /use my location/i }).click()
     await expect(section.getByTestId('weather-current')).toContainText('Current location')
@@ -136,7 +136,7 @@ test.describe('weather on the island', () => {
       true,
     )
 
-    await page.goto('/settings')
+    await page.goto('/settings/weather')
     await page.getByRole('button', { name: 'Turn off weather' }).click()
     await expect(page.getByTestId('weather-current')).toHaveText('Weather is off.')
   })
@@ -162,7 +162,7 @@ test.describe('weather on the island', () => {
       navigator.geolocation.getCurrentPosition = (_ok, fail) =>
         fail?.({ code: 1, message: 'denied' } as GeolocationPositionError)
     })
-    await page.goto('/settings')
+    await page.goto('/settings/weather')
     await page.getByRole('button', { name: /use my location/i }).click()
     await expect(page.getByRole('alert')).toContainText(/search for your city below/i)
   })
