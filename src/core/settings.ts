@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   habitsCollapsed: false,
   gender: null,
   cycleTracking: null,
+  weatherLocation: null,
 }
 
 /** Whether the cycle tracker is shown: an explicit choice wins, otherwise on for women. */

@@ -1,5 +1,8 @@
 import { useId } from 'react'
 import { celestialPosition, type SkyPalette } from './sky'
+import { bodyDim } from './weather/skyWeather'
+import type { WeatherKind } from './weather/weather.logic'
+import { WeatherClouds, WeatherFall, WeatherFog } from './weather/WeatherLayers'
 
 /** Artwork box: 600 x 240 user units, drawn to sit at the right of the island. */
 export const SCENE_W = 600
@@ -119,6 +122,10 @@ export interface SkyEffects {
   birdN?: number
   /** 0..1 firefly strength. */
   fireflies?: number
+  /** What the sky is doing; the palette passed in should already be tinted for it. */
+  weather?: WeatherKind
+  /** Draw the weather as a still picture (reduced motion): drops are scattered, nothing moves. */
+  still?: boolean
 }
 
 export interface SkySceneProps {
@@ -134,7 +141,16 @@ export interface SkySceneProps {
  * and only ever touches opacity or transform on a handful of groups.
  */
 export function SkyScene({ palette: p, date, className, effects = {} }: SkySceneProps) {
-  const { tapN = 0, shootN = 0, birdOn = false, birdN = 0, fireflies = 0 } = effects
+  const {
+    tapN = 0,
+    shootN = 0,
+    birdOn = false,
+    birdN = 0,
+    fireflies = 0,
+    weather = 'clear',
+    still = false,
+  } = effects
+  const dim = bodyDim(weather)
   const uid = useId().replace(/:/g, '')
   const c = celestialPosition(date)
   const shootFrom = SHOOT_FROM[shootN % SHOOT_FROM.length] ?? [470, 22]
@@ -182,21 +198,23 @@ export function SkyScene({ palette: p, date, className, effects = {} }: SkyScene
         </g>
       )}
 
-      <g
-        key={`halo${tapN}`}
-        className={tapN > 0 && c.body === 'sun' ? 'island-anim island-pulse' : undefined}
-      >
-        <circle cx={cx} cy={cy} r={c.body === 'sun' ? 54 : 44} fill={`url(#${uid}-halo)`} />
-        {c.body === 'sun' && <circle cx={cx} cy={cy} r={14} fill={p.body} />}
-      </g>
-      {c.body === 'moon' && (
-        <g key={`moon${tapN}`} className={tapN > 0 ? 'island-anim island-wobble' : undefined}>
-          <circle cx={cx} cy={cy} r={13} fill={p.body} />
-          <circle cx={cx - 4} cy={cy - 3} r={2.6} fill="#c9c8b4" opacity={0.55} />
-          <circle cx={cx + 4} cy={cy + 4} r={1.8} fill="#c9c8b4" opacity={0.5} />
-          <circle cx={cx + 3} cy={cy - 6} r={1.3} fill="#c9c8b4" opacity={0.45} />
+      <g opacity={dim} data-testid="scene-body">
+        <g
+          key={`halo${tapN}`}
+          className={tapN > 0 && c.body === 'sun' ? 'island-anim island-pulse' : undefined}
+        >
+          <circle cx={cx} cy={cy} r={c.body === 'sun' ? 54 : 44} fill={`url(#${uid}-halo)`} />
+          {c.body === 'sun' && <circle cx={cx} cy={cy} r={14} fill={p.body} />}
         </g>
-      )}
+        {c.body === 'moon' && (
+          <g key={`moon${tapN}`} className={tapN > 0 ? 'island-anim island-wobble' : undefined}>
+            <circle cx={cx} cy={cy} r={13} fill={p.body} />
+            <circle cx={cx - 4} cy={cy - 3} r={2.6} fill="#c9c8b4" opacity={0.55} />
+            <circle cx={cx + 4} cy={cy + 4} r={1.8} fill="#c9c8b4" opacity={0.5} />
+            <circle cx={cx + 3} cy={cy - 6} r={1.3} fill="#c9c8b4" opacity={0.45} />
+          </g>
+        )}
+      </g>
 
       <g fill={p.cloud} opacity={p.cloudOpacity}>
         <g className="island-anim island-drift-a">
@@ -208,6 +226,8 @@ export function SkyScene({ palette: p, date, className, effects = {} }: SkyScene
           <rect x={490} y={84} width={26} height={9} rx={4.5} />
         </g>
       </g>
+
+      <WeatherClouds kind={weather} palette={p} />
 
       {birdOn && (
         <g key={birdN} transform="translate(0 66)" fill="none" stroke={p.tree} strokeWidth={1.1}>
@@ -250,11 +270,13 @@ export function SkyScene({ palette: p, date, className, effects = {} }: SkyScene
           ))}
         </g>
       )}
+      {weather === 'fog' && <WeatherFog palette={p} />}
       <path
         className="island-par island-par-4"
         fill={p.ridge4}
         d="M-20 206H0C90 190 170 188 260 200S420 182 500 194S580 190 600 192H620V240H-20Z"
       />
+      <WeatherFall kind={weather} still={still} />
     </svg>
   )
 }
