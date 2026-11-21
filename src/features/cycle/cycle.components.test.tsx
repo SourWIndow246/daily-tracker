@@ -120,7 +120,7 @@ describe('Today card', () => {
     await log(addDays(TODAY, -9))
     const user = userEvent.setup()
     wrap(<CycleWidget date={TODAY} />)
-    expect(await screen.findByText('Cycle day 10')).toBeInTheDocument()
+    expect(await screen.findByText(/^Day 10/)).toBeInTheDocument()
     expect(screen.getByText(/next in ~19 days/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Log today' }))
     const dialog = await screen.findByRole('dialog')

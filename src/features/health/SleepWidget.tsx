@@ -4,8 +4,10 @@ import { upsertForDate, useForDate } from '@/core/repo'
 import { useSettings } from '@/core/settings'
 import type { DateKey, SleepLog } from '@/core/types'
 import { Button } from '@/ui/Button'
+import { Card } from '@/ui/Card'
+import { Sheet } from '@/ui/Sheet'
 import { Skeleton } from '@/ui/Skeleton'
-import { CheckinCard } from './CheckinCard'
+import { SummaryRow } from '@/ui/SummaryRow'
 import { DEFAULT_BED, DEFAULT_WAKE } from './constants'
 import { toSleepInput } from './inputs'
 import { SaveStatus } from './SaveStatus'
@@ -28,37 +30,51 @@ function SleepCard({ date, row }: { date: DateKey; row: SleepLog | null }) {
   })
   const saved = row !== null || status === 'saved'
   return (
-    <CheckinCard
-      icon={Moon}
-      label="Sleep"
-      summary={row ? sleepSummary(row) : null}
-      logLabel="Log last night"
-      open={open}
-      onOpenChange={setOpen}
-      heading="Sleep"
-      hint={row ? 'Last night' : 'Last night. These times are a guess until you save.'}
-    >
-      <SleepFields
-        value={draft}
-        goalHours={sleepGoalHours}
-        confirmed={saved}
-        onChange={(next) => {
-          setDraft(next)
-          if (next.bedTime && next.wakeTime) schedule(next)
-        }}
+    <Card compact>
+      <SummaryRow
+        icon={Moon}
+        label="Sleep"
+        value={row ? sleepSummary(row) : 'Not logged yet'}
+        action={
+          row === null ? (
+            <Button variant="secondary" aria-label="Log sleep" onClick={() => setOpen(true)}>
+              Log
+            </Button>
+          ) : (
+            <Button variant="ghost" aria-label="Edit sleep" onClick={() => setOpen(true)}>
+              Edit
+            </Button>
+          )
+        }
       />
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <SaveStatus status={status} />
-          {!saved && draft.quality === null && (
-            <p className="text-sm text-ink-muted">Pick how it felt to save.</p>
-          )}
+      <Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Sleep"
+        description={row ? 'Last night' : 'Last night. These times are a guess until you save.'}
+      >
+        <SleepFields
+          value={draft}
+          goalHours={sleepGoalHours}
+          confirmed={saved}
+          onChange={(next) => {
+            setDraft(next)
+            if (next.bedTime && next.wakeTime) schedule(next)
+          }}
+        />
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <SaveStatus status={status} />
+            {!saved && draft.quality === null && (
+              <p className="text-sm text-ink-muted">Pick how it felt to save.</p>
+            )}
+          </div>
+          <Button variant="secondary" onClick={() => setOpen(false)}>
+            {saved ? 'Done' : 'Cancel'}
+          </Button>
         </div>
-        <Button variant="secondary" onClick={() => setOpen(false)}>
-          {saved ? 'Done' : 'Cancel'}
-        </Button>
-      </div>
-    </CheckinCard>
+      </Sheet>
+    </Card>
   )
 }
 

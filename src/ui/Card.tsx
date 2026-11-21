@@ -8,6 +8,8 @@ import { CAN_ANIMATE, EASE_IN, spring } from './motionTokens'
 export interface CardProps extends ComponentProps<'section'> {
   /** Adds a touch press-in; use when the whole card is a tap target. */
   interactive?: boolean
+  /** Tighter padding for one-row Today cards. */
+  compact?: boolean
   /** Lets the card fold down to its `summary` (e.g. a done Today card). */
   collapsible?: boolean
   /** Initial state when uncontrolled. Default true. */
@@ -26,6 +28,7 @@ export interface CardProps extends ComponentProps<'section'> {
 export function Card({
   className,
   interactive,
+  compact,
   collapsible,
   defaultOpen = true,
   open,
@@ -40,7 +43,8 @@ export function Card({
   const reduce = useReducedMotion()
   const bodyId = useId()
   const classes = cn(
-    'card shadow-1 rounded-lg border border-line bg-surface p-4',
+    'card shadow-1 rounded-lg border border-line bg-surface',
+    compact ? 'p-3' : 'p-4',
     interactive && 'card-press',
     className,
   )

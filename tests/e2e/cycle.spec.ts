@@ -73,15 +73,10 @@ test('off by default: /cycle explains how to turn it on; on: log a day from Toda
   await dialog.getByRole('button', { name: 'Cramps' }).click()
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByText('Cycle day 1')).toBeVisible()
-  await expect(page.getByText(/next in ~28 days/)).toBeVisible()
+  await expect(page.getByText(/Day 1 · next in ~28 days/)).toBeVisible()
 
   // The Cycle page shows it on the calendar and in the header.
-  await page
-    .getByRole('link', { name: /^Cycle/ })
-    .filter({ visible: true })
-    .first()
-    .click()
+  await page.getByRole('button', { name: /^Cycle Day 1/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Cycle' })).toBeVisible()
   await expect(page.getByText('Day 1 of your cycle')).toBeVisible()
   const today = page.getByRole('button', { name: /today, medium flow, logged, 1 symptom/ })

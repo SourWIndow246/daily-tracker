@@ -8,6 +8,8 @@ export interface SummaryRowProps {
   label: string
   /** The logged result, e.g. "6 of 8 glasses". */
   value: ReactNode
+  /** Quiet second line under the value, e.g. "3 days ago". */
+  sub?: ReactNode
   /** Trailing control, e.g. an "Edit" button or a +1 IconButton. */
   action?: ReactNode
   /** Makes the label and value one tap target (e.g. to expand the card). */
@@ -20,6 +22,7 @@ export function SummaryRow({
   icon: Icon,
   label,
   value,
+  sub,
   action,
   onClick,
   className,
@@ -29,8 +32,11 @@ export function SummaryRow({
       {Icon && <Icon aria-hidden="true" className="size-5 shrink-0 text-accent" />}
       {/* Labels are one short word ("Sleep"): keep them whole; the value wraps on very narrow phones. */}
       <span className="shrink-0 text-sm text-ink-muted">{label}</span>
-      <span className="tabular min-w-0 flex-1 text-sm leading-snug font-medium text-ink">
-        {value}
+      <span className="min-w-0 flex-1">
+        <span className="tabular block text-sm leading-snug font-medium break-words text-ink">
+          {value}
+        </span>
+        {sub && <span className="block text-xs leading-snug text-ink-muted">{sub}</span>}
       </span>
     </>
   )

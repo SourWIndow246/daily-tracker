@@ -17,19 +17,17 @@ test('log a weight, see it on Today, then import a CSV on the Weight screen', as
   await skipFirstRun(page)
 
   // Log from the Today card.
-  const input = page.getByLabel('Weight (kg)')
+  await page.getByRole('button', { name: 'Log weight' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Log weight' })
+  const input = sheet.getByLabel('Weight (kg)')
   await expect(input).toHaveAttribute('inputmode', 'decimal')
   await input.fill('72,4')
-  await page.getByRole('button', { name: 'Log weight' }).click()
+  await sheet.getByRole('button', { name: 'Log weight' }).click()
+  await expect(sheet).toBeHidden()
   await expect(page.getByText('72.4 kg').first()).toBeVisible()
-  await expect(input).toHaveValue('72.4')
 
-  // Open the Weight screen from the card header.
-  await page
-    .getByRole('link', { name: 'Weight', exact: true })
-    .filter({ visible: true })
-    .first()
-    .click()
+  // Open the Weight screen from the Trends tab or nav.
+  await page.goto('/weight')
   await expect(page.getByRole('heading', { level: 1, name: 'Weight' })).toBeVisible()
   const entries = page.getByRole('list', { name: 'Recent weight entries' })
   await expect(entries.getByText('72.4 kg')).toBeVisible()

@@ -51,21 +51,8 @@ export function MoodFields({ value, onChange, knownTags, compact = false }: Prop
     setExtra('')
     if (!value.tags.includes(tag)) onChange({ ...value, tags: [...value.tags, tag] })
   }
-  return (
-    <div className={compact ? 'flex flex-col gap-3' : 'flex flex-col gap-4'}>
-      <div className="flex flex-col gap-1.5">
-        {!compact && <span className="text-sm font-medium">Mood</span>}
-        <Scale
-          label="Mood"
-          value={value.mood}
-          labels={MOOD_LABELS}
-          onChange={(m: ScaleValue) => {
-            select()
-            onChange({ ...value, mood: m })
-          }}
-          renderOption={(n) => <MoodFace value={n} />}
-        />
-      </div>
+  const rest = (
+    <>
       <div className={compact ? 'flex items-center gap-3' : 'flex flex-col gap-1.5'}>
         <span className={compact ? 'w-14 shrink-0 text-sm text-ink-muted' : 'text-sm font-medium'}>
           Energy
@@ -83,8 +70,8 @@ export function MoodFields({ value, onChange, knownTags, compact = false }: Prop
       </div>
       {compact && (
         <Button
-          variant="secondary"
-          className="w-full border-dashed"
+          variant="ghost"
+          className="-ml-2 self-start"
           aria-expanded={extrasOpen}
           onClick={() => setExtrasOpen((o) => !o)}
         >
@@ -167,6 +154,31 @@ export function MoodFields({ value, onChange, knownTags, compact = false }: Prop
           )}
         </div>
       </Collapse>
+    </>
+  )
+  return (
+    <div className={compact ? 'flex flex-col gap-3' : 'flex flex-col gap-4'}>
+      <div className="flex flex-col gap-1.5">
+        {!compact && <span className="text-sm font-medium">Mood</span>}
+        <Scale
+          label="Mood"
+          value={value.mood}
+          labels={MOOD_LABELS}
+          onChange={(m: ScaleValue) => {
+            select()
+            onChange({ ...value, mood: m })
+          }}
+          renderOption={(n) => <MoodFace value={n} />}
+        />
+      </div>
+      {compact ? (
+        // Progressive disclosure: energy, tags and note only appear once a mood is picked.
+        <Collapse show={value.mood !== null}>
+          <div className="flex flex-col gap-3">{rest}</div>
+        </Collapse>
+      ) : (
+        rest
+      )}
     </div>
   )
 }

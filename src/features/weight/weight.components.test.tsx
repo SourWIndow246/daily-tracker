@@ -24,41 +24,49 @@ beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()))
 })
 
+const openSheet = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('button', { name: 'Log weight' }))
+  return within(await screen.findByRole('dialog'))
+}
+
 describe('WeightWidget (Today card)', () => {
   it('invites the first weigh-in and writes nothing until asked', async () => {
     wrap(<WeightWidget date={TODAY} />)
     expect(await screen.findByText('Not logged yet')).toBeInTheDocument()
-    expect(screen.getByText('No weight yet')).toBeInTheDocument()
     expect(await db.weightLogs.count()).toBe(0)
   })
 
-  it('the number field opens the decimal keypad and is labelled with the unit', async () => {
+  it('keeps the form in a sheet: decimal keypad, unit label, nothing inline', async () => {
+    const user = userEvent.setup()
     wrap(<WeightWidget date={TODAY} />)
-    const input = await screen.findByLabelText('Weight (kg)')
+    expect(await screen.findByRole('button', { name: 'Log weight' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Weight (kg)')).toBeNull()
+    const sheet = await openSheet(user)
+    const input = await sheet.findByLabelText('Weight (kg)')
     expect(input).toHaveAttribute('inputmode', 'decimal')
     expect(input).toHaveAttribute('autocomplete', 'off')
   })
 
-  it('logs a weight (comma decimals work), shows it, and clears the field', async () => {
+  it('logs a weight (comma decimals work), closes the sheet and shows it', async () => {
     const user = userEvent.setup()
     wrap(<WeightWidget date={TODAY} />)
-    const input = await screen.findByLabelText('Weight (kg)')
-    await user.type(input, '72,4')
-    await user.click(screen.getByRole('button', { name: 'Log weight' }))
+    const sheet = await openSheet(user)
+    await user.type(await sheet.findByLabelText('Weight (kg)'), '72,4')
+    await user.click(sheet.getByRole('button', { name: 'Log weight' }))
     await waitFor(async () => expect(await db.weightLogs.count()).toBe(1))
     const [row] = await db.weightLogs.toArray()
     expect(row).toMatchObject({ date: TODAY, weightKg: 72.4, source: 'manual' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await screen.findByText('72.4 kg')).toBeInTheDocument()
-    // The field keeps the logged value, ready for the next nudge.
-    expect(input).toHaveValue('72.4')
   })
 
   it('rejects a typo with a readable message and saves nothing', async () => {
     const user = userEvent.setup()
     wrap(<WeightWidget date={TODAY} />)
-    await user.type(await screen.findByLabelText('Weight (kg)'), '7')
-    await user.click(screen.getByRole('button', { name: 'Log weight' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    const sheet = await openSheet(user)
+    await user.type(await sheet.findByLabelText('Weight (kg)'), '7')
+    await user.click(sheet.getByRole('button', { name: 'Log weight' }))
+    expect(await sheet.findByRole('alert')).toHaveTextContent(
       'Enter a weight between 20 and 500 kg.',
     )
     expect(await db.weightLogs.count()).toBe(0)
@@ -76,17 +84,19 @@ describe('WeightWidget (Today card)', () => {
     await setSettings({ weightUnit: 'lb' })
     const user = userEvent.setup()
     wrap(<WeightWidget date={TODAY} />)
-    await user.type(await screen.findByLabelText('Weight (lb)'), '160')
-    await user.click(screen.getByRole('button', { name: 'Log weight' }))
+    const sheet = await openSheet(user)
+    await user.type(await sheet.findByLabelText('Weight (lb)'), '160')
+    await user.click(sheet.getByRole('button', { name: 'Log weight' }))
     await waitFor(async () => expect(await db.weightLogs.count()).toBe(1))
     expect((await db.weightLogs.toArray())[0]?.weightKg).toBe(72.575)
     expect(await screen.findByText('160.0 lb')).toBeInTheDocument()
   })
 
-  it('says when the latest weigh-in is from an earlier day', async () => {
+  it('says how long ago the latest weigh-in was', async () => {
     await addWeight({ date: addDays(TODAY, -3), weightKg: 72.0 })
     wrap(<WeightWidget date={TODAY} />)
-    expect(await screen.findByText(/last logged/)).toBeInTheDocument()
+    expect(await screen.findByText('72.0 kg')).toBeInTheDocument()
+    expect(screen.getByText(/3 days ago/)).toBeInTheDocument()
   })
 })
 
@@ -108,9 +118,10 @@ describe('weight entry prefill and steppers', () => {
     await addWeight({ date: addDays(TODAY, -1), weightKg: 71.5 })
     const user = userEvent.setup()
     wrap(<WeightWidget date={TODAY} />)
-    const input = await screen.findByLabelText('Weight (kg)')
+    const input = await (await openSheet(user)).findByLabelText('Weight (kg)')
     expect(input).toHaveValue('71.5')
-    await user.click(input)
+    // The sheet focuses the field with its text selected.
+    await waitFor(() => expect(input).toHaveFocus())
     expect((input as HTMLInputElement).selectionStart).toBe(0)
     expect((input as HTMLInputElement).selectionEnd).toBe(4)
     await user.keyboard('70.2')
@@ -120,9 +131,10 @@ describe('weight entry prefill and steppers', () => {
   it('has no prefill when nothing is logged yet, and the steppers do nothing', async () => {
     const user = userEvent.setup()
     wrap(<WeightWidget date={TODAY} />)
-    const input = await screen.findByLabelText('Weight (kg)')
+    const sheet = await openSheet(user)
+    const input = await sheet.findByLabelText('Weight (kg)')
     expect(input).toHaveValue('')
-    await user.click(screen.getByRole('button', { name: 'Increase weight by 0.1 kg' }))
+    await user.click(sheet.getByRole('button', { name: 'Increase weight by 0.1 kg' }))
     expect(input).toHaveValue('')
   })
 
@@ -130,15 +142,16 @@ describe('weight entry prefill and steppers', () => {
     await addWeight({ date: addDays(TODAY, -1), weightKg: 72.3 })
     const user = userEvent.setup()
     wrap(<WeightWidget date={TODAY} />)
-    const input = await screen.findByLabelText('Weight (kg)')
-    const plus = screen.getByRole('button', { name: 'Increase weight by 0.1 kg' })
+    const sheet = await openSheet(user)
+    const input = await sheet.findByLabelText('Weight (kg)')
+    const plus = sheet.getByRole('button', { name: 'Increase weight by 0.1 kg' })
     await user.click(plus)
     await user.click(plus)
     await user.click(plus)
     expect(input).toHaveValue('72.6')
-    await user.click(screen.getByRole('button', { name: 'Decrease weight by 0.1 kg' }))
+    await user.click(sheet.getByRole('button', { name: 'Decrease weight by 0.1 kg' }))
     expect(input).toHaveValue('72.5')
-    await user.click(screen.getByRole('button', { name: 'Log weight' }))
+    await user.click(sheet.getByRole('button', { name: 'Log weight' }))
     await waitFor(async () => expect(await db.weightLogs.count()).toBe(2))
     const rows = await db.weightLogs.toArray()
     expect(rows.find((r) => r.date === TODAY)?.weightKg).toBe(72.5)
@@ -149,9 +162,10 @@ describe('weight entry prefill and steppers', () => {
     await addWeight({ date: addDays(TODAY, -1), weightKg: 72.575 })
     const user = userEvent.setup()
     wrap(<WeightWidget date={TODAY} />)
-    const input = await screen.findByLabelText('Weight (lb)')
+    const sheet = await openSheet(user)
+    const input = await sheet.findByLabelText('Weight (lb)')
     expect(input).toHaveValue('160.0')
-    await user.click(screen.getByRole('button', { name: 'Decrease weight by 0.1 lb' }))
+    await user.click(sheet.getByRole('button', { name: 'Decrease weight by 0.1 lb' }))
     expect(input).toHaveValue('159.9')
   })
 

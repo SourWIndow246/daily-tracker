@@ -21,12 +21,10 @@ describe('MoodWidget', () => {
   it('shows nothing selected and writes nothing until the user picks', async () => {
     wrap(<MoodWidget date={DATE} />)
     const moodGroup = await screen.findByRole('radiogroup', { name: 'Mood' })
-    const energyGroup = screen.getByRole('radiogroup', { name: 'Energy' })
-    const radios = [
-      ...within(moodGroup).getAllByRole('radio'),
-      ...within(energyGroup).getAllByRole('radio'),
-    ]
-    for (const r of radios) expect(r).not.toBeChecked()
+    for (const r of within(moodGroup).getAllByRole('radio')) expect(r).not.toBeChecked()
+    // Energy and tags only appear once a mood is picked.
+    expect(screen.queryByRole('radiogroup', { name: 'Energy' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add tags or a note' })).toBeNull()
     await new Promise((r) => setTimeout(r, 500))
     expect(await db.moodLogs.count()).toBe(0)
   })
@@ -37,6 +35,7 @@ describe('MoodWidget', () => {
     const moodGroup = await screen.findByRole('radiogroup', { name: 'Mood' })
     await user.click(within(moodGroup).getByRole('radio', { name: /^4, Good/ }))
     expect(await screen.findByText('Pick your energy to save.')).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: 'Energy' })).toBeInTheDocument()
     const energy = screen.getByRole('radiogroup', { name: 'Energy' })
     await user.click(within(energy).getByRole('radio', { name: /^4, Good/ }))
     await user.click(within(moodGroup).getByRole('radio', { name: /^2, Low/ }))
@@ -69,7 +68,7 @@ describe('SleepWidget', () => {
   it('opens with suggested times, no goal verdict and no quality selected', async () => {
     const user = userEvent.setup()
     wrap(<SleepWidget date={DATE} />)
-    await user.click(await screen.findByRole('button', { name: 'Log last night' }))
+    await user.click(await screen.findByRole('button', { name: 'Log sleep' }))
     expect(await screen.findByText('8 h')).toBeInTheDocument()
     expect(screen.queryByText(/right on your/i)).not.toBeInTheDocument()
     const quality = screen.getByRole('radiogroup', { name: 'Sleep quality' })
@@ -80,7 +79,7 @@ describe('SleepWidget', () => {
   it('saves hours for an overnight sleep once quality is picked', async () => {
     const user = userEvent.setup()
     wrap(<SleepWidget date={DATE} />)
-    await user.click(await screen.findByRole('button', { name: 'Log last night' }))
+    await user.click(await screen.findByRole('button', { name: 'Log sleep' }))
     await user.click(await screen.findByRole('radio', { name: /^4, Good/ }))
     await waitFor(async () => {
       const [row] = await db.sleepLogs.toArray()

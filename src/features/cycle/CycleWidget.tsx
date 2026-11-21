@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { HeartPulse } from 'lucide-react'
 import { todayKey } from '@/core/dates'
 import type { DateKey } from '@/core/types'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { SectionHeader } from '@/ui/SectionHeader'
 import { Skeleton } from '@/ui/Skeleton'
+import { SummaryRow } from '@/ui/SummaryRow'
 import { LogDaySheet } from './LogDaySheet'
 import { useCycle } from './cycle.data'
 import { nextPeriodShort } from './cycle.logic'
@@ -14,6 +15,7 @@ import { nextPeriodShort } from './cycle.logic'
 export function CycleWidget({ date }: { date: DateKey }) {
   const { rows, byDate, summary } = useCycle()
   const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
   if (rows === undefined) return <Skeleton className="h-32 w-full" />
 
   const { cycleDay, next } = summary
@@ -28,24 +30,22 @@ export function CycleWidget({ date }: { date: DateKey }) {
       : 'Log this day'
 
   return (
-    <Card>
-      <SectionHeader title="Cycle" to="/cycle" />
-      <div className="mt-2 flex items-center gap-3">
-        <HeartPulse aria-hidden="true" className="size-5 shrink-0 text-cat-pink" />
-        <p className="min-w-0 flex-1" aria-live="polite">
-          {cycleDay !== null && next ? (
-            <>
-              <span className="font-medium">Cycle day {cycleDay}</span>
-              <span className="text-ink-muted"> · {nextPeriodShort(next)}</span>
-            </>
-          ) : (
-            <span className="text-ink-muted">Log your period to see predictions</span>
-          )}
-        </p>
-        <Button variant="secondary" onClick={() => setOpen(true)}>
-          {label}
-        </Button>
-      </div>
+    <Card compact>
+      <SummaryRow
+        onClick={() => void navigate('/cycle')}
+        icon={HeartPulse}
+        label="Cycle"
+        value={
+          cycleDay !== null && next
+            ? `Day ${cycleDay} · ${nextPeriodShort(next)}`
+            : 'Log your period to see predictions'
+        }
+        action={
+          <Button variant="secondary" onClick={() => setOpen(true)}>
+            {label}
+          </Button>
+        }
+      />
       <LogDaySheet date={open ? date : null} existing={logged} onClose={() => setOpen(false)} />
     </Card>
   )
