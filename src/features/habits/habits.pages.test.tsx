@@ -79,6 +79,25 @@ describe('HabitsPage', () => {
     await waitFor(() => expect(screen.getAllByRole('listitem')[0]).toHaveTextContent(/Beta/))
   })
 
+  it('reorders weekly habits with Edit order too', async () => {
+    const weekly = { schedule: { kind: 'weekly', timesPerWeek: 2 } }
+    const a = await newHabit('Long run', 0, weekly)
+    const b = await newHabit('Call home', 1, weekly)
+    const user = userEvent.setup()
+    renderApp('/habits/weekly')
+    await screen.findByText('Long run')
+    await user.click(screen.getByRole('button', { name: /edit order/i }))
+    expect(screen.getByRole('button', { name: /move long run up/i })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /move call home up/i }))
+    await waitFor(async () => {
+      expect((await db.habits.get(b.id))?.order).toBeLessThan(
+        (await db.habits.get(a.id))?.order ?? 0,
+      )
+    })
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('button', { name: /move/i })).toBeNull()
+  })
+
   it('keeps archived habits in a collapsed section and can restore them', async () => {
     const h = await newHabit('Old', 0, { archived: true })
     const user = userEvent.setup()

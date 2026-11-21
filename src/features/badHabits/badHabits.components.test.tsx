@@ -146,6 +146,32 @@ describe('managing habits', () => {
     })
   })
 
+  it('reorders with Edit order, showing slim rows while editing', async () => {
+    const a = await habit('Doomscrolling', 0)
+    const b = await habit('Hitting snooze', 1)
+    const user = userEvent.setup()
+    page()
+    await screen.findByText('Doomscrolling')
+    await user.click(screen.getByRole('button', { name: /edit order/i }))
+    expect(screen.queryByRole('button', { name: /stayed clean/i })).toBeNull()
+    expect(screen.getByRole('button', { name: /move doomscrolling up/i })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /move hitting snooze up/i }))
+    await waitFor(async () => {
+      expect((await db.badHabits.get(b.id))?.order).toBeLessThan(
+        (await db.badHabits.get(a.id))?.order ?? 0,
+      )
+    })
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(await screen.findAllByRole('button', { name: /stayed clean/i })).toHaveLength(2)
+  })
+
+  it('has no Edit order with a single habit', async () => {
+    await habit('Doomscrolling', 0)
+    page()
+    await screen.findByText('Doomscrolling')
+    expect(screen.queryByRole('button', { name: /edit order/i })).toBeNull()
+  })
+
   it('shows long names in full', async () => {
     const name = 'Scrolling my phone in bed instead of sleeping, every single night of the week'
     await habit(name)

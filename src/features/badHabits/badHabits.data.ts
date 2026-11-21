@@ -74,3 +74,20 @@ export async function saveBadHabit(habit: BadHabit, input: BadHabitInput) {
     note: note || undefined,
   })
 }
+
+/** Move an active bad habit one slot up (-1) or down (+1) by renumbering `order` for the list. */
+export async function moveBadHabit(
+  active: readonly BadHabit[],
+  index: number,
+  dir: -1 | 1,
+): Promise<void> {
+  const target = index + dir
+  if (target < 0 || target >= active.length) return
+  const next = [...active]
+  const [moved] = next.splice(index, 1)
+  if (!moved) return
+  next.splice(target, 0, moved)
+  await Promise.all(
+    next.flatMap((h, i) => (h.order === i ? [] : [update('badHabits', h.id, { order: i })])),
+  )
+}

@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
-import { CalendarDays, Pencil, Plus, Undo2 } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, CalendarDays, Pencil, Plus, Undo2 } from 'lucide-react'
 import { useSelectedDate } from '@/app/selectedDate'
 import * as haptics from '@/core/haptics'
 import { update } from '@/core/repo'
@@ -10,6 +11,7 @@ import { Card } from '@/ui/Card'
 import { cn } from '@/ui/cn'
 import { catBg } from '@/ui/colors'
 import { EmptyState } from '@/ui/EmptyState'
+import { IconButton } from '@/ui/IconButton'
 import { PageHeader } from '@/ui/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
 import { HabitCheck } from './HabitCheck'
@@ -17,7 +19,7 @@ import { HabitIcon } from './HabitIcon'
 import { HabitsTabs } from './HabitsTabs'
 import { LinkButton } from './LinkButton'
 import { StreakBadge } from './StreakBadge'
-import { useSetHabitDone } from './habits.data'
+import { moveHabit, useSetHabitDone } from './habits.data'
 import { useHabitBoard, type BoardHabit } from './habits.due'
 import { weekProgressText } from './habits.logic'
 
@@ -45,27 +47,38 @@ function TargetDots({
   )
 }
 
-function WeeklyRow({ row, onToggle }: { row: BoardHabit; onToggle: () => void }) {
+interface WeeklyRowProps {
+  row: BoardHabit
+  onToggle: () => void
+  editOrder: boolean
+  index: number
+  count: number
+  onMove: (dir: -1 | 1) => void
+}
+
+function WeeklyRow({ row, onToggle, editOrder, index, count, onMove }: WeeklyRowProps) {
   const { habit, done, streak, progress } = row
   return (
     <div
       className={cn(
         'shadow-1 flex items-center gap-1 rounded-lg border border-line bg-surface pr-1 transition-opacity duration-200',
-        progress.met && !done && 'opacity-80',
+        progress.met && !done && !editOrder && 'opacity-80',
       )}
     >
-      <button
-        type="button"
-        aria-pressed={done}
-        aria-label={`${habit.name}, mark ${done ? 'not done' : 'done'} today`}
-        onClick={onToggle}
-        className="press flex min-h-14 shrink-0 items-center pl-3 pr-2"
-      >
-        <HabitCheck done={done} color={habit.color} />
-      </button>
+      {!editOrder && (
+        <button
+          type="button"
+          aria-pressed={done}
+          aria-label={`${habit.name}, mark ${done ? 'not done' : 'done'} today`}
+          onClick={onToggle}
+          className="press flex min-h-14 shrink-0 items-center pl-3 pr-2"
+        >
+          <HabitCheck done={done} color={habit.color} />
+        </button>
+      )}
       <Link
         to={`/habits/${habit.id}/stats`}
-        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2"
+        className={cn('flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2', editOrder && 'pl-3')}
       >
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
@@ -81,15 +94,32 @@ function WeeklyRow({ row, onToggle }: { row: BoardHabit; onToggle: () => void })
         </span>
         <StreakBadge streak={streak} unit="week" />
       </Link>
-      <Link
-        to={`/habits/${habit.id}`}
-        state={{ from: '/habits/weekly' }}
-        aria-label={`Edit ${habit.name}`}
-        title={`Edit ${habit.name}`}
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink"
-      >
-        <Pencil aria-hidden="true" className="size-5" />
-      </Link>
+      {editOrder ? (
+        <>
+          <IconButton
+            icon={ArrowUp}
+            label={`Move ${habit.name} up`}
+            disabled={index === 0}
+            onClick={() => onMove(-1)}
+          />
+          <IconButton
+            icon={ArrowDown}
+            label={`Move ${habit.name} down`}
+            disabled={index === count - 1}
+            onClick={() => onMove(1)}
+          />
+        </>
+      ) : (
+        <Link
+          to={`/habits/${habit.id}`}
+          state={{ from: '/habits/weekly' }}
+          aria-label={`Edit ${habit.name}`}
+          title={`Edit ${habit.name}`}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink"
+        >
+          <Pencil aria-hidden="true" className="size-5" />
+        </Link>
+      )}
     </div>
   )
 }
@@ -99,6 +129,7 @@ export function WeeklyHabitsPage() {
   const { date } = useSelectedDate()
   const board = useHabitBoard(date)
   const setDone = useSetHabitDone(board?.logs)
+  const [editOrder, setEditOrder] = useState(false)
 
   if (!board) {
     return (
@@ -147,14 +178,40 @@ export function WeeklyHabitsPage() {
         </Card>
       ) : (
         <>
-          <p aria-live="polite" className="tabular mb-3 text-sm font-medium">
-            {`${metCount} of ${rows.length} done this week`}
-          </p>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p aria-live="polite" className="tabular text-sm font-medium">
+              {`${metCount} of ${rows.length} done this week`}
+            </p>
+            {rows.length > 1 && (
+              <Button
+                variant={editOrder ? 'primary' : 'secondary'}
+                aria-pressed={editOrder}
+                onClick={() => setEditOrder((v) => !v)}
+              >
+                {editOrder ? 'Done' : 'Edit order'}
+              </Button>
+            )}
+          </div>
           <AnimatedList
             className="flex flex-col gap-2"
             items={rows}
             getKey={(r) => r.habit.id}
-            renderItem={(r) => <WeeklyRow row={r} onToggle={() => toggle(r)} />}
+            renderItem={(r) => (
+              <WeeklyRow
+                row={r}
+                onToggle={() => toggle(r)}
+                editOrder={editOrder}
+                index={rows.indexOf(r)}
+                count={rows.length}
+                onMove={(dir) =>
+                  void moveHabit(
+                    rows.map((x) => x.habit),
+                    rows.indexOf(r),
+                    dir,
+                  )
+                }
+              />
+            )}
           />
         </>
       )}

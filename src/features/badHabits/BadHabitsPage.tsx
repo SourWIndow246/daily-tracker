@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { format } from 'date-fns'
-import { Plus, ShieldCheck, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, ShieldCheck, Undo2 } from 'lucide-react'
 import { useSelectedDate } from '@/app/selectedDate'
 import { fromKey, todayKey } from '@/core/dates'
 import * as haptics from '@/core/haptics'
@@ -11,12 +11,19 @@ import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { cn } from '@/ui/cn'
 import { EmptyState } from '@/ui/EmptyState'
+import { IconButton } from '@/ui/IconButton'
 import { PageHeader } from '@/ui/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
 import { BadHabitCard } from './BadHabitCard'
 import { BadHabitForm } from './BadHabitForm'
 import { BadHabitSheet } from './BadHabitSheet'
-import { addBadHabit, useBadHabitLogs, useBadHabits, useSetClean } from './badHabits.data'
+import {
+  addBadHabit,
+  moveBadHabit,
+  useBadHabitLogs,
+  useBadHabits,
+  useSetClean,
+} from './badHabits.data'
 import { loggableDays, logDateFor, statsFor } from './badHabits.logic'
 
 function DayRow({
@@ -75,6 +82,7 @@ export function BadHabitsPage() {
   const logs = useBadHabitLogs()
   const setClean = useSetClean(logs)
   const [target, setTarget] = useState<BadHabit | 'new' | null>(null)
+  const [editOrder, setEditOrder] = useState(false)
   const today = todayKey()
   const date = logDateFor(selected, today)
 
@@ -126,27 +134,65 @@ export function BadHabitsPage() {
         </Card>
       ) : (
         <>
-          <DayRow date={date} today={today} onPick={setDate} />
-          <ul className="flex flex-col gap-3">
-            {active.map((h) => {
-              const stats = statsFor(h, logs, date, today)
-              return (
-                <li key={h.id}>
-                  <BadHabitCard
-                    stats={stats}
-                    date={date}
-                    today={today}
-                    onToggle={() => {
-                      if (stats.clean) haptics.tap()
-                      else haptics.success()
-                      void setClean(h.id, date, !stats.clean)
-                    }}
-                    onEdit={() => setTarget(h)}
+          {active.length > 1 && (
+            <div className="mb-3 flex justify-end">
+              <Button
+                variant={editOrder ? 'primary' : 'secondary'}
+                aria-pressed={editOrder}
+                onClick={() => setEditOrder((v) => !v)}
+              >
+                {editOrder ? 'Done' : 'Edit order'}
+              </Button>
+            </div>
+          )}
+          {editOrder ? (
+            <ul className="flex flex-col gap-2" aria-label="Bad habits order">
+              {active.map((h, i) => (
+                <li
+                  key={h.id}
+                  className="shadow-1 flex min-h-14 items-center gap-1 rounded-lg border border-line bg-surface py-1 pr-1 pl-4"
+                >
+                  <span className="min-w-0 flex-1 font-medium break-words">{h.name}</span>
+                  <IconButton
+                    icon={ArrowUp}
+                    label={`Move ${h.name} up`}
+                    disabled={i === 0}
+                    onClick={() => void moveBadHabit(active, i, -1)}
+                  />
+                  <IconButton
+                    icon={ArrowDown}
+                    label={`Move ${h.name} down`}
+                    disabled={i === active.length - 1}
+                    onClick={() => void moveBadHabit(active, i, 1)}
                   />
                 </li>
-              )
-            })}
-          </ul>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <DayRow date={date} today={today} onPick={setDate} />
+              <ul className="flex flex-col gap-3">
+                {active.map((h) => {
+                  const stats = statsFor(h, logs, date, today)
+                  return (
+                    <li key={h.id}>
+                      <BadHabitCard
+                        stats={stats}
+                        date={date}
+                        today={today}
+                        onToggle={() => {
+                          if (stats.clean) haptics.tap()
+                          else haptics.success()
+                          void setClean(h.id, date, !stats.clean)
+                        }}
+                        onEdit={() => setTarget(h)}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
         </>
       )}
 
