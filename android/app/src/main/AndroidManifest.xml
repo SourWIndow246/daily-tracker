@@ -52,6 +52,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional "Use my location" for the Today weather: approximate location only, asked on first use. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Android 13+: asked at runtime the first time a reminder is turned on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

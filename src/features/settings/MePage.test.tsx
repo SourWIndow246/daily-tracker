@@ -29,6 +29,7 @@ describe('Me page', () => {
       'Reminders',
       'Your logs',
       'You and your app',
+      'Weather',
       'Backup and export',
       'Install and about',
     ])

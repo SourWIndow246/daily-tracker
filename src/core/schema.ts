@@ -6,6 +6,7 @@ import {
   type Reminder,
   type RowOf,
   type Settings,
+  type WeatherLocation,
   type TableName,
 } from './types'
 
@@ -158,6 +159,13 @@ export const reminderSchema = z.object({
   enabled: z.boolean(),
 }) satisfies z.ZodType<Reminder>
 
+// ---- Weather location (device-local, part of settings) ----
+export const weatherLocationSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  name: z.string().trim().min(1).max(120),
+}) satisfies z.ZodType<WeatherLocation>
+
 // ---- Settings (partial; every field optional) ----
 export const settingsSchema = z
   .object({
@@ -175,5 +183,6 @@ export const settingsSchema = z
     habitsCollapsed: z.boolean(),
     gender: z.enum(['female', 'male', 'nonbinary', 'unspecified']).nullable(),
     cycleTracking: z.boolean().nullable(),
+    weatherLocation: weatherLocationSchema.nullable(),
   })
   .partial() satisfies z.ZodType<Partial<Settings>>

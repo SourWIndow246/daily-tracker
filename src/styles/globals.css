@@ -607,6 +607,52 @@ html[data-keyboard='open'] main#main {
     transform: translate(5px, -7px);
   }
 }
+/* Weather: falling things and the storm flash. Same rules as the rest: transform and opacity only. */
+.island-rain {
+  animation: island-rain 0.85s linear infinite;
+}
+.island-drizzle {
+  animation: island-drizzle 1.9s linear infinite;
+}
+.island-snow {
+  animation: island-snow 9s linear infinite;
+}
+.island-flash {
+  opacity: 0;
+  animation: island-flash 13s ease-in-out infinite;
+}
+@keyframes island-rain {
+  to {
+    transform: translate(-60px, 270px);
+  }
+}
+@keyframes island-drizzle {
+  to {
+    transform: translate(-59px, 270px);
+  }
+}
+@keyframes island-snow {
+  50% {
+    transform: translate(10px, 130px);
+  }
+  to {
+    transform: translate(-8px, 260px);
+  }
+}
+/* One gentle pulse (about a second, peak 0.3 opacity) then 11s of calm. Never repeats quickly. */
+@keyframes island-flash {
+  0%,
+  86% {
+    opacity: 0;
+  }
+  88% {
+    opacity: 0.3;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
 [data-reduce-motion='true'] .island-par {
   transform: none;
   transition: none;

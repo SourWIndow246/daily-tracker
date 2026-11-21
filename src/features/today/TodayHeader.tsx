@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
+import { useNavigate } from 'react-router'
+import { useSettingsStatus } from '@/core/settings'
 import { CountUp } from '@/ui/CountUp'
 import { ProgressRing } from '@/ui/ProgressRing'
 import { useSelectedDate } from '@/app/selectedDate'
@@ -9,6 +11,7 @@ import { DayChecklist } from './DayChecklist'
 import { greetingFor, progressLine, type dayProgress } from './today.logic'
 import { useMinuteClock } from './useMinuteClock'
 import { useDayCompleteMoment } from './useDayCompleteMoment'
+import { useWeather, useWeatherPrompt } from './weather/useWeather'
 
 export interface TodayHeaderProps {
   name: string
@@ -25,13 +28,30 @@ export function TodayHeader({ name, isToday, dateLabel, progress }: TodayHeaderP
   const [open, setOpen] = useState(false)
   const { date } = useSelectedDate()
   const { now, hidden } = useMinuteClock()
+  const navigate = useNavigate()
+  const { settings, ready } = useSettingsStatus()
+  const weather = useWeather(settings.weatherLocation)
+  const prompt = useWeatherPrompt()
+  const showPrompt = ready && settings.weatherLocation === null && !prompt.dismissed
   const line = progressLine(progress)
   const percent = Math.round(progress.ratio * 100)
   // Peak-end: a one-off pulse of the ring the moment today's last item is done.
   const celebrate = useDayCompleteMoment(isToday, progress.ratio, progress.total)
   return (
     <header className="mb-4 flex flex-col gap-3 lg:mb-6 lg:gap-5">
-      <DateIsland date={date} isToday={isToday} now={now} hidden={hidden} />
+      <DateIsland
+        date={date}
+        isToday={isToday}
+        now={now}
+        hidden={hidden}
+        weather={weather}
+        weatherPlace={settings.weatherLocation?.name ?? ''}
+        weatherPrompt={
+          showPrompt
+            ? { onOpen: () => void navigate('/settings#weather'), onDismiss: prompt.dismiss }
+            : null
+        }
+      />
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
         <div className="flex min-w-0 items-center justify-between gap-4 lg:justify-start">
           <div className="min-w-0 lg:order-2">

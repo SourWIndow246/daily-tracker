@@ -166,6 +166,14 @@ export interface Settings {
    * Anyone can turn it on or off in Settings.
    */
   cycleTracking: boolean | null
+  /** Where the Today island looks up the weather; null = weather off. Stays on this device. */
+  weatherLocation: WeatherLocation | null
+}
+
+export interface WeatherLocation {
+  lat: number
+  lon: number
+  name: string
 }
 
 export type Gender = 'female' | 'male' | 'nonbinary' | 'unspecified'

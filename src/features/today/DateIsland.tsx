@@ -23,6 +23,9 @@ import {
 } from './sky'
 import { formatMinute, minuteFromDrag, parallaxFromOffset, wrapMinute } from './skyScrub'
 import { useIslandAmbient } from './useIslandAmbient'
+import { applyWeather } from './weather/skyWeather'
+import { WeatherChip, WeatherPromptChip } from './weather/WeatherChip'
+import type { WeatherNow } from './weather/weather.logic'
 import { useSkyScrub } from './useSkyScrub'
 
 /** Horizontal travel (px) before a press becomes a scrub; under this it is a tap. */
@@ -47,6 +50,12 @@ export interface DateIslandProps {
   now: Date
   /** Pauses the ambient motion while the tab is hidden. */
   hidden?: boolean
+  /** Current conditions for the saved location; the scene and a small chip follow them. */
+  weather?: WeatherNow | null
+  /** The saved place's name, shown under the temperature. */
+  weatherPlace?: string
+  /** Set while no location is saved: shows a quiet "Show weather" chip. */
+  weatherPrompt?: { onOpen: () => void; onDismiss: () => void } | null
 }
 
 /**
@@ -54,7 +63,15 @@ export interface DateIslandProps {
  * (dawn, day, dusk, night, blended smoothly between). The text sits on a dark scrim whose colour
  * tracks the sky, so it stays above WCAG AA in every scene.
  */
-export function DateIsland({ date, isToday, now, hidden = false }: DateIslandProps) {
+export function DateIsland({
+  date,
+  isToday,
+  now,
+  hidden = false,
+  weather = null,
+  weatherPlace = '',
+  weatherPrompt = null,
+}: DateIslandProps) {
   const reduce = useReducedMotion()
   const uid = useId()
   const animated = CAN_ANIMATE && !reduce
@@ -62,12 +79,13 @@ export function DateIsland({ date, isToday, now, hidden = false }: DateIslandPro
   const scrub = useSkyScrub(nowMinute, animated)
   const shownMinute = scrub.preview ?? nowMinute
   const shownDate = scrub.preview === null ? now : dateAtMinute(scrub.preview)
-  const p = paletteAt(shownDate)
+  const kind = weather?.kind ?? 'clear'
+  const p = applyWeather(paletteAt(shownDate), kind)
   const body = celestialPosition(shownDate).body
   const ambient = useIslandAmbient(
     animated && !hidden && !scrub.held,
     p.starOpacity > 0.9,
-    p.phase === 'day' && p.mix === 0,
+    p.phase === 'day' && p.mix === 0 && (kind === 'clear' || kind === 'partly-cloudy'),
   )
   const [tapN, setTapN] = useState(0)
   const [announce, setAnnounce] = useState('')
@@ -216,6 +234,7 @@ export function DateIsland({ date, isToday, now, hidden = false }: DateIslandPro
       data-swipe-ignore=""
       data-scrubbing={scrub.held ? 'true' : 'false'}
       data-phase={p.phase}
+      data-weather={kind}
       data-reduce-motion={reduce ? 'true' : 'false'}
       data-paused={hidden ? 'true' : 'false'}
       initial={animated ? { opacity: 0, y: RISE } : false}
@@ -240,7 +259,12 @@ export function DateIsland({ date, isToday, now, hidden = false }: DateIslandPro
             shootN: ambient.shootN,
             birdN: ambient.birdN,
             birdOn: ambient.birdOn,
-            fireflies: animated ? fireflyOpacity(shownMinute) : 0,
+            fireflies:
+              animated && (kind === 'clear' || kind === 'partly-cloudy')
+                ? fireflyOpacity(shownMinute)
+                : 0,
+            weather: kind,
+            still: !animated,
           }}
           className="absolute right-0 bottom-0 h-full w-auto max-w-none"
         />
@@ -293,6 +317,17 @@ export function DateIsland({ date, isToday, now, hidden = false }: DateIslandPro
           <div className="flex h-full flex-col justify-between">{textBlock}</div>
         )}
       </div>
+      {weather && (
+        <WeatherChip weather={weather} place={weatherPlace} palette={p} hidden={scrub.held} />
+      )}
+      {!weather && weatherPrompt && (
+        <WeatherPromptChip
+          palette={p}
+          hidden={scrub.held}
+          onOpen={weatherPrompt.onOpen}
+          onDismiss={weatherPrompt.onDismiss}
+        />
+      )}
     </motion.section>
   )
 }

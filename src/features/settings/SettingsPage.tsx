@@ -8,6 +8,7 @@ import { DataSection } from './DataSection'
 import { LinksSection } from './LinksSection'
 import { PreferencesSection } from './PreferencesSection'
 import { RemindersSection } from './RemindersSection'
+import { WeatherSection } from './WeatherSection'
 
 const STAGGER = 0.024
 
@@ -40,6 +41,7 @@ export function SettingsPage() {
           <RemindersSection />
           <LinksSection />
           <PreferencesSection />
+          <WeatherSection />
           <DataSection />
           <AboutSection />
         </Staggered>
