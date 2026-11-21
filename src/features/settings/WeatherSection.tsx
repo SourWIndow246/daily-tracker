@@ -50,7 +50,7 @@ export function WeatherSection() {
     await setSettings({ weatherLocation: null })
     clearWeatherCache()
     setResults(null)
-    setNotice({ tone: 'ok', text: 'Weather is off.' })
+    setNotice({ tone: 'ok', text: 'Turned off. The saved forecast is cleared from this device.' })
   }
 
   function useMyLocation() {

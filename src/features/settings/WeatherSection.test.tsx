@@ -121,7 +121,8 @@ describe('WeatherSection', () => {
     await user.click(await screen.findByRole('button', { name: 'Turn off weather' }))
     await waitFor(async () => expect((await getSettings()).weatherLocation).toBeNull())
     expect(readWeatherCache()).toBeNull()
-    expect(await screen.findByText('Weather is off.')).toBeInTheDocument()
+    expect(await screen.findByText(/saved forecast is cleared/i)).toBeInTheDocument()
+    expect(screen.getByTestId('weather-current')).toHaveTextContent('Weather is off.')
   })
 
   it('uses the device location, rounds it, and names it "Current location"', async () => {
