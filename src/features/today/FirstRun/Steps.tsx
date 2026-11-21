@@ -176,7 +176,7 @@ export function NudgeStep({ onFinish }: { onFinish: (to?: string) => void }) {
     <div className="flex flex-col gap-3">
       <Row title="Daily reminder" body="A gentle prompt to log your day.">
         {isNative() ? (
-          <Button variant="secondary" onClick={() => onFinish('/settings')}>
+          <Button variant="secondary" onClick={() => onFinish('/settings/reminders')}>
             Set up
           </Button>
         ) : (
@@ -189,7 +189,7 @@ export function NudgeStep({ onFinish }: { onFinish: (to?: string) => void }) {
         <Button
           variant="secondary"
           className="shrink-0 whitespace-nowrap"
-          onClick={() => onFinish('/settings')}
+          onClick={() => onFinish('/settings/sync')}
         >
           Sign in
         </Button>
