@@ -52,9 +52,10 @@ export function TodayPage() {
   const noHabits = habitData !== undefined && habitData.habits.length === 0
   // Anyone who already has a habit or a name is not new, whatever the flag says.
   const firstRun = ready && noHabits && !settings.onboarded && settings.name.trim() === ''
-  const widgets = noHabits
-    ? registry.todayWidgets.filter((w) => w.id !== 'habits')
-    : registry.todayWidgets
+  // Widgets can opt out for some people (the cycle card is only shown when the tracker is on).
+  const widgets = registry.todayWidgets.filter(
+    (w) => (!noHabits || w.id !== 'habits') && (!w.when || w.when(settings)),
+  )
 
   const checkinDone = !!mood && !!sleep && waterDone
   const checkinEmpty = mood === null && sleep === null && water === null

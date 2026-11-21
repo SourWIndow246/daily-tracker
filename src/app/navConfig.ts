@@ -39,6 +39,7 @@ export const NAV_OVERRIDES: Readonly<Record<string, NavOverride>> = {
     alsoActiveOn: ['/health'],
   },
   weight: { placement: 'me', order: 6.5 },
+  cycle: { placement: 'sidebar-only', order: 6.6 },
   health: { placement: 'hidden', order: 7 },
   settings: {
     placement: 'tab',
@@ -57,6 +58,7 @@ export const QUICK_ADD_ORDER: readonly string[] = [
   'health-mood',
   'mood',
   'weight-log',
+  'cycle-log',
   'money-expense',
   'tasks-add',
   'journal-note',

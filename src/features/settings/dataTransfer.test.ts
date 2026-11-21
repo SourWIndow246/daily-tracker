@@ -79,6 +79,7 @@ describe('export', () => {
         'habits',
         'journal',
         'moodLogs',
+        'periodLogs',
         'sleepLogs',
         'tasks',
         'waterLogs',

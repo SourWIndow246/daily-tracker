@@ -233,6 +233,23 @@ describe('syncOnce', () => {
     ).toHaveLength(2)
   })
 
+  it('syncs period logs, and retires a duplicate day made on two devices (it is a daily table)', async () => {
+    const adapter = await signedIn()
+    await create('periodLogs', {
+      date: '2026-03-01',
+      flow: 'heavy',
+      symptoms: ['cramps'],
+      note: 'x',
+    })
+    expect(await syncOnce(adapter)).toMatchObject({ pushed: 1, rejected: 0, invalid: 0 })
+    expect(backend.rows(ME, 'periodLogs')).toHaveLength(1)
+    const second = await create('periodLogs', { date: '2026-03-01', flow: 'light', symptoms: [] })
+    await syncOnce(adapter)
+    const live = (await tableOf('periodLogs').toArray()).filter((r) => r.deletedAt === null)
+    expect(live).toHaveLength(1)
+    expect(live[0]?.id).toBe(second.id)
+  })
+
   it('keeps pushing the rest of a table when one row is refused, and says so', async () => {
     const adapter = await signedIn()
     const rows = [

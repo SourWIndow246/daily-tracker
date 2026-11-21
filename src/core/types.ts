@@ -85,6 +85,25 @@ export interface WeightLog extends BaseRow {
   note?: string
   source?: WeightSource
 }
+export const FLOW_LEVELS = ['spotting', 'light', 'medium', 'heavy'] as const
+export type FlowLevel = (typeof FLOW_LEVELS)[number]
+export const CYCLE_SYMPTOMS = [
+  'cramps',
+  'headache',
+  'bloating',
+  'mood_swings',
+  'tender_breasts',
+  'acne',
+  'tired',
+] as const
+export type CycleSymptom = (typeof CYCLE_SYMPTOMS)[number]
+/** One logged period day (at most one live row per day). Sensitive: stays on this device unless the user syncs. */
+export interface PeriodLog extends BaseRow {
+  date: DateKey
+  flow: FlowLevel
+  symptoms: CycleSymptom[]
+  note?: string
+}
 export interface Task extends BaseRow {
   title: string
   dueDate: DateKey | null
@@ -109,6 +128,7 @@ export type TableName =
   | 'tasks'
   | 'journal'
   | 'weightLogs'
+  | 'periodLogs'
 
 /** A daily local notification. Device-local: never synced or exported. */
 export interface Reminder {
@@ -164,6 +184,7 @@ export interface RowMap {
   tasks: Task
   journal: JournalEntry
   weightLogs: WeightLog
+  periodLogs: PeriodLog
 }
 
 /** The stored row type for a table. */
@@ -181,8 +202,9 @@ export type DatedTable =
   | 'expenses'
   | 'journal'
   | 'weightLogs'
+  | 'periodLogs'
 /** Tables with exactly one live row per day. */
-export type DailyTable = 'moodLogs' | 'sleepLogs' | 'waterLogs' | 'journal'
+export type DailyTable = 'moodLogs' | 'sleepLogs' | 'waterLogs' | 'journal' | 'periodLogs'
 
 export const TABLE_NAMES = [
   'habits',
@@ -196,4 +218,5 @@ export const TABLE_NAMES = [
   'tasks',
   'journal',
   'weightLogs',
+  'periodLogs',
 ] as const satisfies readonly TableName[]

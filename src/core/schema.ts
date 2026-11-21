@@ -1,5 +1,13 @@
 import { z } from 'zod'
-import type { NewRow, Reminder, RowOf, Settings, TableName } from './types'
+import {
+  CYCLE_SYMPTOMS,
+  FLOW_LEVELS,
+  type NewRow,
+  type Reminder,
+  type RowOf,
+  type Settings,
+  type TableName,
+} from './types'
 
 // The app ships under a CSP without 'unsafe-eval'. Zod's JIT probes `Function('')` to see whether eval is
 // allowed, which the browser reports as a violation; turning JIT off skips the probe. Our schemas are
@@ -108,6 +116,12 @@ export const newRowSchemas = {
     note: note.optional(),
     source: z.enum(['manual', 'import']).optional(),
   }),
+  periodLogs: z.object({
+    date: dateKeySchema,
+    flow: z.enum(FLOW_LEVELS),
+    symptoms: z.array(z.enum(CYCLE_SYMPTOMS)).max(CYCLE_SYMPTOMS.length),
+    note: note.optional(),
+  }),
 } satisfies { [T in TableName]: z.ZodType<NewRow<T>> }
 
 // ---- Full row schemas (use on imports and rows pulled from the server) ----
@@ -132,6 +146,7 @@ export const rowSchemas = {
   tasks: baseRowSchema.extend(newRowSchemas.tasks.shape),
   journal: baseRowSchema.extend(newRowSchemas.journal.shape),
   weightLogs: baseRowSchema.extend(newRowSchemas.weightLogs.shape),
+  periodLogs: baseRowSchema.extend(newRowSchemas.periodLogs.shape),
 } satisfies { [T in TableName]: z.ZodType<RowOf<T>> }
 
 // ---- Reminders (device-local, part of settings) ----
