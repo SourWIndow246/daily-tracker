@@ -60,12 +60,11 @@ describe('FirstRun', () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Skip' }))
     const group = await screen.findByRole('radiogroup', { name: 'Gender' })
-    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual([
-      'Female',
-      'Male',
-      'Non-binary',
-      'Prefer not to say',
-    ])
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((r) => r.textContent),
+    ).toEqual(['Female', 'Male', 'Non-binary', 'Prefer not to say'])
     expect(within(group).queryByRole('radio', { checked: true })).toBeNull()
     expect(screen.getByText(/stays on this device/i)).toBeInTheDocument()
   })

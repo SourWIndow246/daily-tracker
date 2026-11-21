@@ -19,7 +19,12 @@ export interface GenderPickerProps {
 }
 
 /** Four-way exclusive choice as a radiogroup: arrow keys move, 44px targets, check plus fill. */
-export function GenderPicker({ value, onChange, label = 'Gender', describedBy }: GenderPickerProps) {
+export function GenderPicker({
+  value,
+  onChange,
+  label = 'Gender',
+  describedBy,
+}: GenderPickerProps) {
   return (
     <RadioGroup.Root
       aria-label={label}

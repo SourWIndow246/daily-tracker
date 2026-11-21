@@ -136,8 +136,12 @@ export interface Reminder {
   id: 1 | 2 | 3
   label: string
   body: string
-  /** 24h local time, "HH:mm". */
+  /** 24h local time, "HH:mm". For the Water reminder this is the first time of the day. */
   time: string
+  /** Water only: minutes between reminders (30 to 720). Missing on old saved data: migrated on read. */
+  everyMinutes?: number
+  /** Water only: last time of the day, "HH:mm", inclusive. Must not be before `time`. */
+  until?: string
   enabled: boolean
 }
 

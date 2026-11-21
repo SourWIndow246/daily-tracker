@@ -15,7 +15,7 @@ export async function requestReminderPermission(): Promise<boolean> {
 }
 
 /**
- * Make the OS schedule match `reminders`: cancel ids 1 to 3, then schedule the enabled ones.
+ * Make the OS schedule match `reminders`: cancel every reminder id (1 to 3 and the water range 300 to 339), then schedule the enabled ones.
  * Without permission nothing is scheduled. Safe to call at every start and after every change.
  */
 export async function syncReminders(reminders: readonly Reminder[]): Promise<void> {
