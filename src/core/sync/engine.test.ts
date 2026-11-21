@@ -250,6 +250,25 @@ describe('syncOnce', () => {
     expect(live[0]?.id).toBe(second.id)
   })
 
+  it('syncs bad habits and their clean-day logs', async () => {
+    const adapter = await signedIn()
+    const h = await create('badHabits', {
+      name: 'Doomscrolling',
+      note: 'sleep',
+      archived: false,
+      order: 0,
+    })
+    await create('badHabitLogs', { badHabitId: h.id, date: '2026-03-01', clean: true })
+    expect(await syncOnce(adapter)).toMatchObject({ pushed: 2, rejected: 0, invalid: 0 })
+    expect(backend.rows(ME, 'badHabits')).toHaveLength(1)
+    expect(backend.rows(ME, 'badHabitLogs')).toHaveLength(1)
+    await update('badHabits', h.id, { note: undefined })
+    await syncOnce(adapter)
+    const back = (await tableOf('badHabits').toArray())[0]
+    expect(back).not.toHaveProperty('note')
+    expect(back?.dirty).toBe(0)
+  })
+
   it('keeps pushing the rest of a table when one row is refused, and says so', async () => {
     const adapter = await signedIn()
     const rows = [

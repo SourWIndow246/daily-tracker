@@ -21,6 +21,8 @@ export class TrackerDB extends Dexie implements Tables {
   journal!: Table<RowMap['journal'], string>
   weightLogs!: Table<RowMap['weightLogs'], string>
   periodLogs!: Table<RowMap['periodLogs'], string>
+  badHabits!: Table<RowMap['badHabits'], string>
+  badHabitLogs!: Table<RowMap['badHabitLogs'], string>
   meta!: Table<MetaRow, string>
 
   constructor() {
@@ -45,6 +47,11 @@ export class TrackerDB extends Dexie implements Tables {
     this.version(2).stores({ weightLogs: `${base}, date` })
     // v3 adds periodLogs (one row per logged day, enforced in repo.ts like the other daily tables).
     this.version(3).stores({ periodLogs: `${base}, date` })
+    // v4 adds badHabits and badHabitLogs (one live log per habit and day, kept by badHabits.data.ts like habitLogs).
+    this.version(4).stores({
+      badHabits: base,
+      badHabitLogs: `${base}, date, badHabitId, [badHabitId+date]`,
+    })
   }
 }
 

@@ -370,6 +370,94 @@ begin
 end;
 $$;
 
+-- 4e. bad_habits and bad_habit_logs are isolated the same way (0005_bad_habits.sql) ------------
+reset role;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}', true);
+set local role authenticated;
+insert into public.bad_habits (id, user_id, created_at, updated_at, name, note, sort_order)
+values ('99999999-9999-4999-8999-999999999999', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, 'Doomscrolling', 'private', 0);
+insert into public.bad_habit_logs (id, user_id, created_at, updated_at, bad_habit_id, date, clean)
+values ('99999999-9999-4999-8999-999999999998', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, '99999999-9999-4999-8999-999999999999', '2026-01-01', true);
+
+do $$
+begin
+  assert (select count(*) from public.bad_habits) = 1, 'A should see their bad habit';
+  assert (select count(*) from public.bad_habit_logs) = 1, 'A should see their bad habit log';
+  assert (select synced_at from public.bad_habits) > 0, 'server should stamp synced_at on bad_habits';
+  assert (select synced_at from public.bad_habit_logs) > 0, 'server should stamp synced_at on bad_habit_logs';
+  -- Check constraints: an empty name and an over-long note are refused.
+  begin
+    insert into public.bad_habits (id, user_id, created_at, updated_at, name)
+    values ('99999999-9999-4999-8999-999999999991', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, 1, '');
+    raise exception 'empty bad habit name was accepted';
+  exception when check_violation then
+    null; -- expected
+  end;
+  begin
+    insert into public.bad_habits (id, user_id, created_at, updated_at, name, note)
+    values ('99999999-9999-4999-8999-999999999992', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, 'Snacking', repeat('x', 5001));
+    raise exception 'over-long bad habit note was accepted';
+  exception when check_violation then
+    null; -- expected
+  end;
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare
+  n integer;
+begin
+  assert (select count(*) from public.bad_habits) = 0, 'B must not read A''s bad habits';
+  assert (select count(*) from public.bad_habit_logs) = 0, 'B must not read A''s bad habit logs';
+
+  update public.bad_habits set name = 'hijacked' where id = '99999999-9999-4999-8999-999999999999';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not update A''s bad habit';
+  update public.bad_habit_logs set clean = false where id = '99999999-9999-4999-8999-999999999998';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not update A''s bad habit log';
+  delete from public.bad_habits where id = '99999999-9999-4999-8999-999999999999';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not delete A''s bad habit';
+  delete from public.bad_habit_logs where id = '99999999-9999-4999-8999-999999999998';
+  get diagnostics n = row_count;
+  assert n = 0, 'B must not delete A''s bad habit log';
+
+  begin
+    insert into public.bad_habits (id, user_id, created_at, updated_at, name)
+    values ('99999999-9999-4999-8999-999999999993', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, 1, 'Snacking');
+    raise exception 'B inserted a bad habit as A';
+  exception when insufficient_privilege then
+    null; -- expected: row-level security refusal
+  end;
+  begin
+    insert into public.bad_habit_logs (id, user_id, created_at, updated_at, bad_habit_id, date, clean)
+    values ('99999999-9999-4999-8999-999999999994', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            1, 1, '99999999-9999-4999-8999-999999999999', '2026-01-02', true);
+    raise exception 'B inserted a bad habit log as A';
+  exception when insufficient_privilege then
+    null; -- expected: row-level security refusal
+  end;
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '', true);
+do $$
+begin
+  assert (select name from public.bad_habits
+          where id = '99999999-9999-4999-8999-999999999999') = 'Doomscrolling', 'bad habit unchanged';
+  assert (select clean from public.bad_habit_logs
+          where id = '99999999-9999-4999-8999-999999999998'), 'bad habit log unchanged';
+end;
+$$;
+
 -- 5. The anonymous role (the public key with no session) gets nothing -------------------------
 reset role;
 do $$
@@ -392,7 +480,8 @@ do $$
 declare
   tbl text;
   tables text[] := array['habits','habit_logs','mood_logs','sleep_logs','water_logs',
-                         'workouts','expenses','budgets','tasks','journal','weight_logs','period_logs'];
+                         'workouts','expenses','budgets','tasks','journal','weight_logs','period_logs',
+                         'bad_habits','bad_habit_logs'];
   n integer;
 begin
   foreach tbl in array tables loop

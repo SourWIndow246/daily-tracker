@@ -104,6 +104,20 @@ export interface PeriodLog extends BaseRow {
   symptoms: CycleSymptom[]
   note?: string
 }
+/** Something the person is trying to stop doing. */
+export interface BadHabit extends BaseRow {
+  name: string
+  /** Why they are quitting (optional). */
+  note?: string
+  archived: boolean
+  order: number
+}
+/** `clean: true` means the person did NOT do the bad habit on `date`. One live row per habit and day. */
+export interface BadHabitLog extends BaseRow {
+  badHabitId: ID
+  date: DateKey
+  clean: boolean
+}
 export interface Task extends BaseRow {
   title: string
   dueDate: DateKey | null
@@ -129,6 +143,8 @@ export type TableName =
   | 'journal'
   | 'weightLogs'
   | 'periodLogs'
+  | 'badHabits'
+  | 'badHabitLogs'
 
 /** A daily local notification. Device-local: never synced or exported. */
 export interface Reminder {
@@ -185,6 +201,8 @@ export interface RowMap {
   journal: JournalEntry
   weightLogs: WeightLog
   periodLogs: PeriodLog
+  badHabits: BadHabit
+  badHabitLogs: BadHabitLog
 }
 
 /** The stored row type for a table. */
@@ -203,6 +221,7 @@ export type DatedTable =
   | 'journal'
   | 'weightLogs'
   | 'periodLogs'
+  | 'badHabitLogs'
 /** Tables with exactly one live row per day. */
 export type DailyTable = 'moodLogs' | 'sleepLogs' | 'waterLogs' | 'journal' | 'periodLogs'
 
@@ -219,4 +238,6 @@ export const TABLE_NAMES = [
   'journal',
   'weightLogs',
   'periodLogs',
+  'badHabits',
+  'badHabitLogs',
 ] as const satisfies readonly TableName[]

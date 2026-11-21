@@ -7,7 +7,7 @@ const tab = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-surface text-ink shadow-1' : 'text-ink-muted hover:text-ink',
   )
 
-/** Daily / Weekly sub-navigation shared by the two Habits pages. */
+/** Daily / Weekly / Bad habits sub-navigation shared by the Habits pages. */
 export function HabitsTabs() {
   return (
     <nav aria-label="Habit types" className="mb-4 flex gap-1 rounded-lg bg-surface-2 p-1">
@@ -16,6 +16,9 @@ export function HabitsTabs() {
       </NavLink>
       <NavLink to="/habits/weekly" className={tab}>
         Weekly
+      </NavLink>
+      <NavLink to="/habits/bad" className={tab}>
+        Bad habits
       </NavLink>
     </nav>
   )

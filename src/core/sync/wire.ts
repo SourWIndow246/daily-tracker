@@ -14,6 +14,8 @@ export const PG_TABLE: Record<TableName, string> = {
   journal: 'journal',
   weightLogs: 'weight_logs',
   periodLogs: 'period_logs',
+  badHabits: 'bad_habits',
+  badHabitLogs: 'bad_habit_logs',
 }
 
 // `order` is a reserved word in SQL, so its column is `sort_order`.
@@ -30,6 +32,7 @@ const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   journal: ['prompt'],
   weightLogs: ['time', 'note', 'source'],
   periodLogs: ['note'],
+  badHabits: ['note'],
 }
 /** Bookkeeping that never travels: `dirty` is local, `synced_at` is the server's own cursor. */
 const LOCAL_ONLY = new Set(['dirty'])

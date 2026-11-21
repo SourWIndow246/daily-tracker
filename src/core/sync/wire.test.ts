@@ -70,7 +70,9 @@ describe('wire mapping', () => {
     expect(PG_TABLE.habitLogs).toBe('habit_logs')
     expect(PG_TABLE.weightLogs).toBe('weight_logs')
     expect(PG_TABLE.periodLogs).toBe('period_logs')
-    expect(Object.keys(PG_TABLE)).toHaveLength(12)
+    expect(PG_TABLE.badHabits).toBe('bad_habits')
+    expect(PG_TABLE.badHabitLogs).toBe('bad_habit_logs')
+    expect(Object.keys(PG_TABLE)).toHaveLength(14)
   })
 
   it('sends explicit null for a cleared optional column so the server forgets the old text', () => {
@@ -116,6 +118,15 @@ describe('wire mapping', () => {
       note: null,
     })
     expect(toWire('periodLogs', { ...period, note: 'hi' })).toHaveProperty('note', 'hi')
+    const bad = { ...base, name: 'Doomscrolling', archived: false, order: 1 }
+    expect(toWire('badHabits', bad)).toMatchObject({
+      name: 'Doomscrolling',
+      sort_order: 1,
+      note: null,
+    })
+    expect(toWire('badHabits', { ...bad, note: 'why' })).toHaveProperty('note', 'why')
+    const badLog = { ...base, badHabitId: 'h1', date: '2026-01-01', clean: true }
+    expect(toWire('badHabitLogs', badLog)).toMatchObject({ bad_habit_id: 'h1', clean: true })
     // A cleared note comes back from the server as null and is absent locally.
     const back = fromWire({ ...toWire('periodLogs', period), synced_at: 5 })
     expect(back).toMatchObject({ flow: 'light', symptoms: ['cramps'] })
