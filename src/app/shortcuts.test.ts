@@ -43,7 +43,7 @@ describe('planShortcut', () => {
     expect(planShortcut('checkin')).toEqual({
       kind: 'navigate',
       to: '/',
-      scrollToId: 'band-checkin',
+      scrollToId: 'card-health-mood',
     })
     expect(planShortcut('water')).toEqual({ kind: 'water' })
     expect(planShortcut('task')).toEqual({ kind: 'quickAdd', id: 'tasks-add' })

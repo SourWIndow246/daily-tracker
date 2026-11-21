@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bandOf,
-  checkinSummary,
   dayProgress,
   greetingFor,
+  moveCard,
+  orderCards,
   progressLine,
   swipeDirection,
+  visibleCards,
+  widgetLabel,
 } from './today.logic'
 
 describe('greetingFor', () => {
@@ -80,25 +82,63 @@ describe('progressLine', () => {
   })
 })
 
-describe('checkinSummary', () => {
-  it('joins what was logged', () => {
-    expect(checkinSummary({ mood: 4, sleepHours: 7.7, glasses: 8, waterGoal: 8 })).toBe(
-      'Mood Good, Slept 7.7 h, Water 8/8',
-    )
+describe('hidden cards', () => {
+  const base = {
+    habitsDue: 2,
+    habitsDone: 1,
+    mood: true,
+    sleep: false,
+    water: false,
+    journal: false,
+  }
+  it('leave the day when their card is hidden', () => {
+    const p = dayProgress({ ...base, skip: ['sleep', 'journal'] })
+    expect(p.parts.map((x) => x.id)).toEqual(['habits', 'mood', 'water'])
+    expect(p.total).toBe(3)
+    expect(progressLine(p)).toBe('1 of 3 areas done. Next: Habits (1 of 2)')
   })
-  it('skips missing parts', () => {
-    expect(checkinSummary({ mood: null, sleepHours: null, glasses: 3, waterGoal: 8 })).toBe(
-      'Water 3/8',
-    )
+  it('has a calm line and a zero ring when nothing is left to count', () => {
+    const p = dayProgress({
+      ...base,
+      habitsDue: 0,
+      skip: ['habits', 'mood', 'sleep', 'water', 'journal'],
+    })
+    expect(p.ratio).toBe(0)
+    expect(progressLine(p)).toBe('Nothing on your list today')
   })
 })
 
-describe('bandOf', () => {
-  it('groups known widgets and defaults the rest to capture', () => {
-    expect(bandOf('health-water')).toBe('checkin')
-    expect(bandOf('tasks-today')).toBe('do')
-    expect(bandOf('journal-today')).toBe('capture')
-    expect(bandOf('something-new')).toBe('capture')
+describe('orderCards', () => {
+  const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }))
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id)
+  it('keeps registry order with no saved order', () => {
+    expect(ids(orderCards(items, []))).toEqual(['a', 'b', 'c', 'd'])
+  })
+  it('follows the saved order', () => {
+    expect(ids(orderCards(items, ['d', 'c', 'b', 'a']))).toEqual(['d', 'c', 'b', 'a'])
+  })
+  it('keeps ids it has never seen at their registry position and ignores stale ids', () => {
+    expect(ids(orderCards(items, ['d', 'gone', 'a']))).toEqual(['d', 'b', 'c', 'a'])
+  })
+})
+
+describe('visibleCards and moveCard', () => {
+  const items = ['a', 'b', 'c'].map((id) => ({ id }))
+  it('drops hidden cards after ordering', () => {
+    const shown = visibleCards(items, { order: ['c', 'a', 'b'], hidden: ['a'] })
+    expect(shown.map((x) => x.id)).toEqual(['c', 'b'])
+  })
+  it('moves a card by one and stops at the ends', () => {
+    expect(moveCard(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c'])
+    expect(moveCard(['a', 'b', 'c'], 'c', 1)).toEqual(['a', 'b', 'c'])
+    expect(moveCard(['a', 'b', 'c'], 'a', -1)).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('widgetLabel', () => {
+  it('names known cards and tidies unknown ids', () => {
+    expect(widgetLabel('health-mood')).toBe('Mood and energy')
+    expect(widgetLabel('fancy-new-today')).toBe('Fancy new')
   })
 })
 

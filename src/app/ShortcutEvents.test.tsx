@@ -30,7 +30,7 @@ function Where() {
     <>
       <p data-testid="where">{l.pathname}</p>
       <p data-testid="quick">{state?.quickAdd ?? ''}</p>
-      <section id="band-checkin">Check-in</section>
+      <section id="card-health-mood">Mood</section>
     </>
   )
 }
@@ -66,7 +66,7 @@ describe('ShortcutEvents', () => {
     setup()
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/))
     await waitFor(() => expect(scroll).toHaveBeenCalled())
-    expect(document.activeElement).toBe(document.getElementById('band-checkin'))
+    expect(document.activeElement).toBe(document.getElementById('card-health-mood'))
   })
 
   it('warm start: appUrlOpen "task" asks for the add-task sheet, keeping the page', async () => {

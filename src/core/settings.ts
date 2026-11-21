@@ -3,9 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import { DEFAULT_REMINDERS, migrateReminders } from './reminders'
 import { settingsSchema } from './schema'
-import type { Settings } from './types'
+import type { Settings, TodayCards } from './types'
 
 const KEY = 'settings'
+
+/** Everything on Today in registry order, except the spend card (reachable from + and Me). */
+export const DEFAULT_TODAY_CARDS: TodayCards = { order: [], hidden: ['money-spend-today'] }
 
 export const DEFAULT_SETTINGS: Settings = {
   name: '',
@@ -20,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reminders: DEFAULT_REMINDERS,
   onboarded: false,
   habitsCollapsed: false,
+  todayCards: DEFAULT_TODAY_CARDS,
   gender: null,
   cycleTracking: null,
   weatherLocation: null,

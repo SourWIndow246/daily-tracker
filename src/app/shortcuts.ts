@@ -19,8 +19,8 @@ export type ShortcutPlan =
   | { kind: 'water' }
   | { kind: 'quickAdd'; id: QuickAddId }
 
-/** The check-in band on Today (the BandSection id). */
-export const CHECKIN_ELEMENT_ID = 'band-checkin'
+/** The mood card on Today (the check-in starts there). */
+export const CHECKIN_ELEMENT_ID = 'card-health-mood'
 
 const OWN = /^dailytracker:\/\//i
 const OPEN = /^dailytracker:\/\/open\/([A-Za-z]+)\/?(?:[?#].*)?$/i

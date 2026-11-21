@@ -12,15 +12,15 @@ import { Skeleton } from '@/ui/Skeleton'
 import { cn } from '@/ui/cn'
 import { CAN_ANIMATE, EASE_IN, EASE_OUT } from '@/ui/motionTokens'
 import { HabitActionsSheet } from './HabitActionsSheet'
-import { HabitTile } from './HabitTile'
+import { HabitRow } from './HabitRow'
 import { LinkButton } from './LinkButton'
 import { useSetHabitDone } from './habits.data'
 import { useDueHabits, type DueHabit } from './habits.due'
 
-/** How many tiles show while the section is collapsed. */
-export const COLLAPSED_COUNT = 2
+/** How many rows show while the card is collapsed. */
+export const COLLAPSED_COUNT = 3
 
-const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2'
+const listClass = 'flex flex-col divide-y divide-line'
 
 export function HabitsToday({ date }: { date: DateKey }) {
   const data = useDueHabits(date)
@@ -73,15 +73,15 @@ export function HabitsToday({ date }: { date: DateKey }) {
   const closeMenu = () => {
     const id = menuHabit?.id
     setMenuHabit(null)
-    // Radix restores focus to whatever had it; make sure it is the tile that opened the menu.
+    // Radix restores focus to whatever had it; make sure it is the row that opened the menu.
     if (id) {
       setTimeout(() => document.querySelector<HTMLElement>(`[data-habit-id="${id}"]`)?.focus(), 0)
     }
   }
 
-  const tile = ({ habit, done, streak }: DueHabit) => (
-    <li key={habit.id} className="relative flex min-w-0">
-      <HabitTile
+  const row = ({ habit, done, streak }: DueHabit) => (
+    <li key={habit.id} className="relative flex min-w-0 flex-col">
+      <HabitRow
         habit={habit}
         done={done}
         streak={streak}
@@ -93,7 +93,7 @@ export function HabitsToday({ date }: { date: DateKey }) {
         type="button"
         aria-describedby={`habit-name-${habit.id}`}
         onClick={() => setMenuHabit(habit)}
-        className="sr-only focus:not-sr-only focus:absolute focus:right-1 focus:bottom-1 focus:z-10 focus:min-h-11 focus:min-w-11 focus:rounded-md focus:border focus:border-line focus:bg-surface-2 focus:px-2 focus:text-xs focus:font-medium"
+        className="sr-only focus:not-sr-only focus:absolute focus:right-14 focus:top-1 focus:z-10 focus:min-h-11 focus:min-w-11 focus:rounded-md focus:border focus:border-line focus:bg-surface-2 focus:px-2 focus:text-xs focus:font-medium"
       >
         More actions
       </button>
@@ -142,7 +142,7 @@ export function HabitsToday({ date }: { date: DateKey }) {
           </button>
         )}
       </div>
-      <ul className={cn(gridClass, 'mt-3')}>{head.map(tile)}</ul>
+      <ul className={cn(listClass, 'mt-2')}>{head.map(row)}</ul>
       {canCollapse &&
         (CAN_ANIMATE ? (
           <AnimatePresence initial={false}>
@@ -163,14 +163,14 @@ export function HabitsToday({ date }: { date: DateKey }) {
                   transition: { duration: instant ? 0 : 0.15, ease: EASE_IN },
                 }}
               >
-                <ul className={cn(gridClass, 'p-0.5 pt-2')}>{extra.map(tile)}</ul>
+                <ul className={cn(listClass, 'border-t border-line')}>{extra.map(row)}</ul>
               </motion.div>
             )}
           </AnimatePresence>
         ) : (
           !collapsed && (
             <div id={moreId}>
-              <ul className={cn(gridClass, 'pt-2')}>{extra.map(tile)}</ul>
+              <ul className={cn(listClass, 'border-t border-line')}>{extra.map(row)}</ul>
             </div>
           )
         ))}

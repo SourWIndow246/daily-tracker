@@ -14,6 +14,10 @@ vi.mock('@/app/registry', () => {
       todayWidgets: [
         { id: 'mock', order: 5, size: 'sm', Component: Mock },
         { id: 'habits', order: 10, size: 'lg', Component: () => <p>Habits widget</p> },
+        { id: 'health-mood', order: 20, size: 'md', Component: () => <p>Mood widget</p> },
+        { id: 'health-sleep', order: 30, size: 'sm', Component: () => <p>Sleep widget</p> },
+        { id: 'health-water', order: 40, size: 'sm', Component: () => <p>Water widget</p> },
+        { id: 'journal-today', order: 60, size: 'md', Component: () => <p>Journal widget</p> },
       ],
     },
   }
@@ -76,7 +80,6 @@ describe('TodayPage', () => {
     await create('habits', habit)
     renderAt()
     expect(await screen.findByText('Habits widget')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Do' })).toBeInTheDocument()
     expect(await screen.findByText(/0 of 5 areas done\. Next: Habits/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /show checklist/i })).toBeInTheDocument()
   })
@@ -103,7 +106,7 @@ describe('TodayPage', () => {
       .find((b) => /journal/i.test(b.textContent ?? ''))
     if (!journal) throw new Error('no Journal item in the checklist')
     await user.click(journal)
-    await waitFor(() => expect(document.activeElement?.id).toBe('band-capture'))
+    await waitFor(() => expect(document.activeElement?.id).toBe('card-journal-today'))
   })
 
   it('passes the selected date to widgets and can switch days', async () => {

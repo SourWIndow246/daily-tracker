@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { cn } from '@/ui/cn'
 import { spring } from '@/ui/motionTokens'
 import { Sheet } from '@/ui/Sheet'
-import { bandAnchor, type DayPart, type DayPartId } from './today.logic'
+import { partAnchor, type DayPart, type DayPartId } from './today.logic'
 
 export interface DayChecklistProps {
   open: boolean
@@ -19,7 +19,7 @@ export function DayChecklist({ open, onOpenChange, parts, summary }: DayChecklis
   /** The band a tapped item jumps to: the sheet hands focus there instead of back to the ring. */
   const target = useRef<HTMLElement | null>(null)
   const jump = (id: DayPartId) => {
-    const band = document.getElementById(bandAnchor(id))
+    const band = document.getElementById(partAnchor(id))
     if (band && !band.hasAttribute('tabindex')) band.setAttribute('tabindex', '-1')
     target.current = band
     onOpenChange(false)

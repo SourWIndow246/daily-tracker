@@ -99,23 +99,36 @@ describe('HabitsToday', () => {
     const name = 'Practise cello scales and arpeggios for forty minutes before breakfast'
     await newHabit(name)
     renderIt()
-    const tile = await screen.findByRole('button', { name: new RegExp(name) })
-    const label = within(tile).getByText(name)
+    const row = await screen.findByRole('button', { name: new RegExp(name) })
+    const label = within(row).getByText(name)
     expect(label.textContent).toBe(name)
     expect(label.className).not.toMatch(/truncate|line-clamp|text-ellipsis/)
     expect(label.className).toMatch(/break-words/)
   })
 
-  it('tapping a tile toggles done and the done count', async () => {
+  it('tapping a row toggles done and the done count', async () => {
     await newHabit('Read')
     await newHabit('Stretch', { order: 1 })
     const user = userEvent.setup()
     renderIt()
-    const tile = await screen.findByRole('button', { name: /Stretch/ })
-    expect(tile).toHaveAttribute('aria-pressed', 'false')
-    await user.click(tile)
-    await waitFor(() => expect(tile).toHaveAttribute('aria-pressed', 'true'))
+    const row = await screen.findByRole('button', { name: /Stretch/ })
+    expect(row).toHaveAttribute('aria-pressed', 'false')
+    await user.click(row)
+    await waitFor(() => expect(row).toHaveAttribute('aria-pressed', 'true'))
     expect(screen.getByText('1 of 2 done')).toBeInTheDocument()
+  })
+})
+
+describe('HabitsToday rows', () => {
+  it('is a compact list row with a 44px check and the streak, not a tile', async () => {
+    const h = await newHabit('Read 20 pages')
+    await create('habitLogs', { habitId: h.id, date: addDays(todayKey(), -1), done: true })
+    renderIt()
+    const row = await screen.findByRole('button', { name: /Read 20 pages/ })
+    expect(row.className).toMatch(/min-h-14/)
+    expect(row.className).not.toMatch(/aspect-square/)
+    await waitFor(() => expect(row).toHaveTextContent('1 day streak'))
+    expect(row.querySelector('.size-11')).not.toBeNull()
   })
 })
 
@@ -185,21 +198,21 @@ describe('HabitsToday collapse', () => {
   const seed = async (n: number) => {
     for (let i = 0; i < n; i++) await newHabit(`Habit ${i + 1}`, { order: i })
   }
-  const tiles = () => screen.getAllByRole('button', { name: /^Habit \d/, pressed: false })
+  const rows = () => screen.getAllByRole('button', { name: /^Habit \d/, pressed: false })
 
-  it('hides the control with two habits or fewer', async () => {
-    await seed(2)
+  it('hides the control with three habits or fewer', async () => {
+    await seed(3)
     renderIt()
     await screen.findByRole('button', { name: /Habit 1/ })
     expect(screen.queryByRole('button', { name: /show (all|fewer)/i })).not.toBeInTheDocument()
   })
 
-  it('is expanded by default, collapses to the first two with a count, and expands again', async () => {
+  it('is expanded by default, collapses to the first three with a count, and expands again', async () => {
     await seed(5)
     const user = userEvent.setup()
     renderIt()
     await screen.findByRole('button', { name: /Habit 1/ })
-    expect(tiles()).toHaveLength(5)
+    expect(rows()).toHaveLength(5)
     const toggle = screen.getByRole('button', { name: 'Show fewer' })
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(toggle).toHaveAttribute('aria-controls')
@@ -207,32 +220,33 @@ describe('HabitsToday collapse', () => {
     const showAll = await screen.findByRole('button', { name: 'Show all 5 habits' })
     expect(showAll).toHaveAttribute('aria-expanded', 'false')
     expect(showAll).toHaveTextContent('Show all 5')
-    expect(tiles().map((t) => t.textContent)).toEqual([
+    expect(rows().map((t) => t.textContent)).toEqual([
       expect.stringContaining('Habit 1'),
       expect.stringContaining('Habit 2'),
+      expect.stringContaining('Habit 3'),
     ])
     expect(screen.getByText('0 of 5 done')).toBeInTheDocument()
     await user.click(showAll)
-    await waitFor(() => expect(tiles()).toHaveLength(5))
+    await waitFor(() => expect(rows()).toHaveLength(5))
   })
 
   it('remembers the choice across restarts (stored in settings)', async () => {
-    await seed(4)
+    await seed(5)
     const user = userEvent.setup()
     const first = renderIt()
     await user.click(await screen.findByRole('button', { name: 'Show fewer' }))
     await waitFor(async () => expect((await getSettings()).habitsCollapsed).toBe(true))
     first.unmount()
     renderIt()
-    expect(await screen.findByRole('button', { name: 'Show all 4 habits' })).toBeInTheDocument()
-    expect(tiles()).toHaveLength(2)
+    expect(await screen.findByRole('button', { name: 'Show all 5 habits' })).toBeInTheDocument()
+    expect(rows()).toHaveLength(3)
   })
 
-  it('keeps the original order and long-press works on a revealed tile', async () => {
+  it('keeps the original order and long-press works on a revealed row', async () => {
     await seed(3)
     renderIt()
     await screen.findByRole('button', { name: /Habit 1/ })
-    expect(tiles().map((t) => t.textContent?.match(/Habit \d/)?.[0])).toEqual([
+    expect(rows().map((t) => t.textContent?.match(/Habit \d/)?.[0])).toEqual([
       'Habit 1',
       'Habit 2',
       'Habit 3',

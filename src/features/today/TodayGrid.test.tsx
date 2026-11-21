@@ -1,5 +1,4 @@
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { TodayGrid, type TodayWidget } from './TodayGrid'
 
@@ -14,63 +13,31 @@ const widgets: TodayWidget[] = [
 ]
 
 describe('TodayGrid', () => {
-  it('groups widgets into Check-in, Do and Capture bands, each labelled', () => {
+  it('lists the cards in the given order as one flat list, each with an anchor', () => {
     render(<TodayGrid widgets={widgets} date="2026-03-04" />)
-    const [checkin, doBand, capture, ...rest] = screen.getAllByRole('region')
-    const regions = [checkin, doBand, capture]
-    expect(rest).toHaveLength(0)
-    expect(regions.map((r) => r?.getAttribute('id'))).toEqual([
-      'band-checkin',
-      'band-do',
-      'band-capture',
+    const items = screen.getAllByRole('listitem')
+    expect(items.map((li) => li.id)).toEqual([
+      'card-journal-today',
+      'card-habits',
+      'card-health-mood',
     ])
-    expect(within(checkin as HTMLElement).getByText('Mood 2026-03-04')).toBeInTheDocument()
-    expect(within(doBand as HTMLElement).getByText('Habits 2026-03-04')).toBeInTheDocument()
-    expect(within(capture as HTMLElement).getByText('Journal 2026-03-04')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Check-in' })).toBeInTheDocument()
+    expect(within(items[1] as HTMLElement).getByText('Habits 2026-03-04')).toBeInTheDocument()
   })
 
-  it('puts widgets it does not know in Capture and skips empty bands', () => {
-    render(
-      <TodayGrid
-        widgets={[{ id: 'mystery', order: 1, size: 'sm', Component: W('Mystery') }]}
-        date="2026-03-04"
-      />,
-    )
-    expect(screen.getAllByRole('region')).toHaveLength(1)
-    expect(screen.getByRole('region', { name: 'Capture' })).toHaveTextContent('Mystery')
+  it('has no loud band headings or regions', () => {
+    render(<TodayGrid widgets={widgets} date="2026-03-04" />)
+    expect(screen.queryAllByRole('heading')).toHaveLength(0)
+    expect(screen.queryAllByRole('region')).toHaveLength(0)
   })
 
-  it('folds a finished band to its summary and expands again on tap', async () => {
-    const user = userEvent.setup()
-    render(
-      <TodayGrid
-        widgets={widgets}
-        date="2026-03-04"
-        summaries={{ checkin: 'Mood Good, Slept 7.7 h, Water 8/8' }}
-      />,
-    )
-    const fold = await screen.findByRole('button', { name: /Mood Good, Slept 7.7 h/ })
-    expect(screen.queryByText('Mood 2026-03-04')).not.toBeInTheDocument()
-    await user.click(fold)
-    expect(await screen.findByText('Mood 2026-03-04')).toBeInTheDocument()
-  })
-
-  it('shows a hint and leading content for a band', () => {
-    render(
-      <TodayGrid
-        widgets={widgets}
-        date="2026-03-04"
-        notes={{ checkin: 'Takes 5 seconds' }}
-        leading={{ do: <p>Lead row</p> }}
-      />,
-    )
-    expect(screen.getByText('Takes 5 seconds')).toBeInTheDocument()
+  it('shows replacement content in place of a card', () => {
+    render(<TodayGrid widgets={widgets} date="2026-03-04" replace={{ habits: <p>Lead row</p> }} />)
     expect(screen.getByText('Lead row')).toBeInTheDocument()
+    expect(screen.queryByText('Habits 2026-03-04')).not.toBeInTheDocument()
   })
 
-  it('renders nothing when there are no widgets', () => {
-    const { container } = render(<TodayGrid widgets={[]} date="2026-03-04" />)
-    expect(container.querySelector('section')).toBeNull()
+  it('renders an empty list when there are no widgets', () => {
+    render(<TodayGrid widgets={[]} date="2026-03-04" />)
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   })
 })
