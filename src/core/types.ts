@@ -262,6 +262,29 @@ export interface Settings {
   cycleTracking: boolean | null
   /** Where the Today island looks up the weather; null = weather off. Stays on this device. */
   weatherLocation: WeatherLocation | null
+  /** App lock (PIN, optional fingerprint). null = off. Stays on this device: never synced or exported. */
+  appLock: AppLock | null
+}
+
+/** Minutes away before the app locks again; 0 locks as soon as it is backgrounded. */
+export type LockAfter = 0 | 1 | 5
+
+export interface AppLock {
+  /** Base64 of the random 16-byte PBKDF2 salt. */
+  salt: string
+  /** Base64 of the derived key. The PIN itself is never stored. */
+  hash: string
+  /** PBKDF2-SHA256 iteration count the hash was made with. */
+  iterations: number
+  /** Digits in the PIN (4 to 6), so the lock screen knows how many dots to show. */
+  length: number
+  lockAfterMinutes: LockAfter
+  /** Android only: offer the fingerprint prompt before the PIN. */
+  biometric: boolean
+  /** Wrong PIN tries since the last unlock; survives a reload so the wait cannot be skipped. */
+  failed: number
+  /** Epoch ms until which PIN entry is paused after too many wrong tries (0 = not waiting). */
+  lockedUntil: number
 }
 
 export interface TodayCards {

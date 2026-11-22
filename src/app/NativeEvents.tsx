@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { getSettings, useSettings } from '@/core/settings'
+import { isLocked } from '@/core/lockState'
 import { syncNow } from '@/core/sync'
 import { backAction } from './backAction'
 
@@ -51,7 +52,11 @@ export function NativeEvents() {
       keep(
         await App.addListener('backButton', () => {
           const { navigate: go, location: loc } = nav.current
-          const action = backAction({ pathname: loc.pathname, hasHistory: loc.key !== 'default' })
+          const action = backAction({
+            pathname: loc.pathname,
+            hasHistory: loc.key !== 'default',
+            locked: isLocked(),
+          })
           if (action === 'back') void go(-1)
           else if (action === 'up') void go('/settings', { replace: true })
           else if (action === 'home') void go('/', { replace: true })
