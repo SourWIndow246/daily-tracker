@@ -23,6 +23,12 @@ export class TrackerDB extends Dexie implements Tables {
   periodLogs!: Table<RowMap['periodLogs'], string>
   badHabits!: Table<RowMap['badHabits'], string>
   badHabitLogs!: Table<RowMap['badHabitLogs'], string>
+  pauses!: Table<RowMap['pauses'], string>
+  stepLogs!: Table<RowMap['stepLogs'], string>
+  medications!: Table<RowMap['medications'], string>
+  medLogs!: Table<RowMap['medLogs'], string>
+  focusSessions!: Table<RowMap['focusSessions'], string>
+  recurringExpenses!: Table<RowMap['recurringExpenses'], string>
   meta!: Table<MetaRow, string>
 
   constructor() {
@@ -51,6 +57,18 @@ export class TrackerDB extends Dexie implements Tables {
     this.version(4).stores({
       badHabits: base,
       badHabitLogs: `${base}, date, badHabitId, [badHabitId+date]`,
+    })
+    // v5 adds pauses, stepLogs (one row per day, enforced in repo.ts), medications, medLogs (one live row per
+    // medication, date and slot, kept by feature code), focusSessions and recurringExpenses. expenses is
+    // re-declared only to index recurringId; Dexie keeps its rows.
+    this.version(5).stores({
+      expenses: `${base}, date, recurringId`,
+      pauses: base,
+      stepLogs: `${base}, date`,
+      medications: base,
+      medLogs: `${base}, date, medicationId, [medicationId+date]`,
+      focusSessions: `${base}, date, taskId`,
+      recurringExpenses: base,
     })
   }
 }

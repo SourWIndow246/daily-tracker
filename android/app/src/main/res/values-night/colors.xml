@@ -2,4 +2,12 @@
 <resources>
     <!-- Matches the bg token in src/styles/tokens.css (dark). -->
     <color name="app_bg">#14171A</color>
+
+    <!-- Home-screen widget (dark): the dark tokens of the app. The button keeps the brand teal. -->
+    <color name="widget_bg">#14171A</color>
+    <color name="widget_ink">#ECE8E1</color>
+    <color name="widget_ink_muted">#A4A9A3</color>
+    <color name="widget_accent">#2DD4BF</color>
+    <color name="widget_button_bg">#0F766E</color>
+    <color name="widget_button_ink">#FFFFFF</color>
 </resources>

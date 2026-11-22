@@ -5,4 +5,12 @@
     <color name="accent">#0F766E</color>
     <!-- Matches the bg token in src/styles/tokens.css (light). -->
     <color name="app_bg">#FAF7F2</color>
+
+    <!-- Home-screen widget (light). The night variants live in values-night/colors.xml. -->
+    <color name="widget_bg">#FAF7F2</color>
+    <color name="widget_ink">#1F2321</color>
+    <color name="widget_ink_muted">#5A605B</color>
+    <color name="widget_accent">#0F766E</color>
+    <color name="widget_button_bg">#0F766E</color>
+    <color name="widget_button_ink">#FFFFFF</color>
 </resources>
