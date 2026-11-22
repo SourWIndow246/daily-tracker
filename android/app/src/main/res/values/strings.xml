@@ -12,4 +12,17 @@
     <string name="shortcut_task_long">Add a new task</string>
     <string name="shortcut_weight_short">Log weight</string>
     <string name="shortcut_weight_long">Log your weight</string>
+    <string name="widget_label">Daily — Today</string>
+    <string name="widget_description">Tick off the habits due today and add a glass of water without opening the app.</string>
+    <string name="widget_count_wide">%1$d of %2$d done</string>
+    <string name="widget_count_narrow">%1$d/%2$d</string>
+    <string name="widget_water_wide">%1$d / %2$d glasses</string>
+    <string name="widget_water_narrow">%1$d / %2$d</string>
+    <string name="widget_water_cd">Water, %1$d of %2$d glasses</string>
+    <string name="widget_add_glass">Add one glass of water</string>
+    <string name="widget_more">+%1$d more</string>
+    <string name="widget_empty_nodata">Open Daily once to load today</string>
+    <string name="widget_empty_nohabits">No habits due today</string>
+    <string name="widget_row_cd_todo">%1$s, not done. Tap to mark done.</string>
+    <string name="widget_row_cd_done">%1$s, done. Tap to mark not done.</string>
 </resources>
