@@ -3,6 +3,7 @@ import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Chip'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
+import { Toggle } from '@/ui/Toggle'
 import type { DateKey } from '@/core/types'
 import { categoryColor, parseAmount, toAmountInput } from './logic'
 
@@ -11,6 +12,8 @@ export interface ExpenseValues {
   category: string
   note: string | undefined
   date: DateKey
+  /** True when "Repeat monthly" was switched on. Only ever set when `allowRepeat`. */
+  repeat: boolean
 }
 
 export interface ExpenseFormProps {
@@ -20,6 +23,8 @@ export interface ExpenseFormProps {
   submitLabel: string
   /** Show a date picker (edit mode). */
   editableDate?: boolean
+  /** Show the "Repeat monthly" switch (new expenses only). */
+  allowRepeat?: boolean
   onSubmit: (values: ExpenseValues) => Promise<void> | void
 }
 
@@ -32,6 +37,7 @@ export function ExpenseForm({
   initial,
   submitLabel,
   editableDate,
+  allowRepeat,
   onSubmit,
 }: ExpenseFormProps) {
   const [amount, setAmount] = useState(initial ? toAmountInput(initial.amount) : '')
@@ -41,6 +47,7 @@ export function ExpenseForm({
   const [day, setDay] = useState(date)
   const [error, setError] = useState<string>()
   const [categoryError, setCategoryError] = useState<string>()
+  const [repeat, setRepeat] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const options =
@@ -60,6 +67,7 @@ export function ExpenseForm({
         category: finalCategory,
         note: note.trim() || undefined,
         date: day,
+        repeat: Boolean(allowRepeat && repeat),
       })
     } finally {
       setBusy(false)
@@ -126,6 +134,9 @@ export function ExpenseForm({
             <TextInput {...p} type="date" value={day} onChange={(e) => setDay(e.target.value)} />
           )}
         </Field>
+      )}
+      {allowRepeat && (
+        <Toggle pressed={repeat} onPressedChange={setRepeat} label="Repeat monthly" />
       )}
       <Button type="submit" block disabled={busy}>
         {submitLabel}
