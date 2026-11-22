@@ -73,9 +73,33 @@ function postedIndex(expenses: readonly PostedLike[]): Map<string, Set<MonthKey>
   return idx
 }
 
+/** Catch-up never reaches further back than this many months before the current one. */
+export const MAX_CATCHUP_MONTHS = 12
+
+/** The earliest month a catch-up may post into. */
+export function catchUpStart(today: DateKey): MonthKey {
+  return addMonths(monthOf(today), -MAX_CATCHUP_MONTHS)
+}
+
+/**
+ * The first month the cap left out, when this recurring started before the catch-up window and
+ * never posted anything older. Null otherwise. Drives a quiet "older months were not added" note.
+ */
+export function catchUpCappedBefore(
+  r: RecurringLike,
+  expenses: readonly PostedLike[],
+  today: DateKey,
+): MonthKey | null {
+  const earliest = catchUpStart(today)
+  if (r.startMonth >= earliest) return null
+  const posted = postedIndex(expenses).get(r.id)
+  if (posted && [...posted].some((m) => m < earliest)) return null
+  return earliest
+}
+
 /**
  * What to create right now. For each active recurring expense: every month from
- * max(startMonth, last posted month + 1) up to today's month whose posting day has arrived,
+ * max(startMonth, last posted month + 1) up to today's month (never more than MAX_CATCHUP_MONTHS back) whose posting day has arrived,
  * skipping any month that already has a row (a soft-deleted row counts, so a deleted expense
  * stays deleted). Pure and idempotent: feed it the rows after posting and it returns nothing.
  */
@@ -96,6 +120,8 @@ export function planPostings(
       const next = addMonths(last, 1)
       if (next > first) first = next
     }
+    const earliest = catchUpStart(today)
+    if (first < earliest) first = earliest
     for (const month of monthsBetween(first, thisMonth)) {
       if (posted?.has(month)) continue
       const date = postingDate(month, r.dayOfMonth)

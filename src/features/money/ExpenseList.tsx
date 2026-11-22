@@ -20,8 +20,7 @@ export function ExpenseList({
   onDelete,
   highlightIds,
 }: {
-  /** `recurringId` is set on expenses a recurring one posted. */
-  expenses: readonly (Expense & { recurringId?: string | null })[]
+  expenses: readonly Expense[]
   /** Freshly auto-posted ids: they get one quiet highlight fade. */
   highlightIds?: ReadonlySet<string>
   onEdit: (e: Expense) => void
@@ -52,7 +51,7 @@ export function ExpenseList({
                   <p className="break-words">{e.note || e.category}</p>
                   {e.note && <p className="text-sm text-ink-muted">{e.category}</p>}
                 </div>
-                {(e as { recurringId?: string | null }).recurringId && (
+                {e.recurringId && (
                   <Repeat
                     role="img"
                     aria-label="Repeats monthly"

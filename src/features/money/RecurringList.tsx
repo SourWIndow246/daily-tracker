@@ -11,6 +11,7 @@ import { IconButton } from '@/ui/IconButton'
 import { Stat } from '@/ui/Stat'
 import { categoryColor } from './logic'
 import {
+  catchUpCappedBefore,
   monthlyRecurringTotal,
   nextPostingDate,
   scheduleLabel,
@@ -18,22 +19,23 @@ import {
   type RecurringLike,
 } from './recurring.logic'
 
+const monthFmt = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' })
 const nextFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' })
 
-export interface RecurringListProps {
-  items: readonly RecurringLike[]
+export interface RecurringListProps<T extends RecurringLike = RecurringLike> {
+  items: readonly T[]
   /** Existing expenses (soft-deleted included) so "next" skips months already posted. */
   expenses?: readonly PostedLike[]
   today: DateKey
   onAdd: () => void
-  onEdit: (r: RecurringLike) => void
-  onToggle: (r: RecurringLike) => void
-  onDelete: (r: RecurringLike) => void
+  onEdit: (r: T) => void
+  onToggle: (r: T) => void
+  onDelete: (r: T) => void
 }
 
 const nameOf = (r: RecurringLike): string => r.note || r.category
 
-export function RecurringList({
+export function RecurringList<T extends RecurringLike>({
   items,
   expenses,
   today,
@@ -41,7 +43,7 @@ export function RecurringList({
   onEdit,
   onToggle,
   onDelete,
-}: RecurringListProps) {
+}: RecurringListProps<T>) {
   if (items.length === 0) {
     return (
       <EmptyState
@@ -64,6 +66,7 @@ export function RecurringList({
       <ul className="shadow-1 overflow-hidden rounded-lg border border-line bg-surface">
         {items.map((r) => {
           const next = nextPostingDate(r, today, expenses)
+          const cappedBefore = catchUpCappedBefore(r, expenses ?? [], today)
           return (
             <li
               key={r.id}
@@ -85,6 +88,12 @@ export function RecurringList({
                     : 'Paused'}
                   {r.note ? ` · ${r.category}` : ''}
                 </p>
+                {cappedBefore && (
+                  <p className="text-sm text-ink-muted">
+                    Only the last 12 months were added; nothing before{' '}
+                    {monthFmt.format(fromKey(`${cappedBefore}-01`))}.
+                  </p>
+                )}
               </div>
               <IconButton
                 icon={r.active ? Pause : Play}

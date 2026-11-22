@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   addMonths,
+  catchUpCappedBefore,
+  MAX_CATCHUP_MONTHS,
   dedupeRecurringPosts,
   monthlyRecurringTotal,
   nextPostingDate,
@@ -125,6 +127,21 @@ describe('planPostings', () => {
     const a = rec({ id: 'a', startMonth: '2026-11', dayOfMonth: 10 })
     const b = rec({ id: 'b', startMonth: '2026-11', dayOfMonth: 1 })
     expect(planPostings([a, b], [], '2026-11-15').map((p) => p.recurringId)).toEqual(['b', 'a'])
+  })
+})
+
+describe('catch-up cap', () => {
+  it('posts at most the last 12 months plus the current one', () => {
+    const out = planPostings([rec({ startMonth: '2020-01' })], [], '2026-11-06')
+    expect(out).toHaveLength(MAX_CATCHUP_MONTHS + 1)
+    expect(out[0]?.date).toBe('2025-11-05')
+    expect(out.at(-1)?.date).toBe('2026-11-05')
+  })
+  it('notes the cap only when nothing older was ever posted', () => {
+    const r = rec({ startMonth: '2020-01' })
+    expect(catchUpCappedBefore(r, [], '2026-11-06')).toBe('2025-11')
+    expect(catchUpCappedBefore(r, [post({ date: '2025-03-05' })], '2026-11-06')).toBeNull()
+    expect(catchUpCappedBefore(rec({ startMonth: '2026-01' }), [], '2026-11-06')).toBeNull()
   })
 })
 

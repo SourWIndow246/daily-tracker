@@ -6,6 +6,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { Layout } from './Layout'
 import { NativeEvents } from './NativeEvents'
 import { NotFound } from './NotFound'
+import { RecurringPoster } from './RecurringPoster'
 import { ShortcutEvents } from './ShortcutEvents'
 import { ThemeProvider } from './ThemeProvider'
 import { UpdatePrompt } from './UpdatePrompt'
@@ -21,6 +22,7 @@ export function App() {
         <ToastProvider>
           <ErrorBoundary>
             <BrowserRouter>
+              <RecurringPoster />
               {native && <NativeEvents />}
               {native && <ShortcutEvents />}
               {native && <WidgetEvents />}
