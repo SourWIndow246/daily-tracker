@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview for Android 11 and older (12 and later use the preview layout). Paper card, a header bar, three habit rows and the water row. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="250dp"
+    android:height="180dp"
+    android:viewportWidth="250"
+    android:viewportHeight="180">
+    <path android:fillColor="#FAF7F2" android:pathData="M20,0h210a20,20 0,0 1,20 20v140a20,20 0,0 1,-20 20h-210a20,20 0,0 1,-20 -20v-140a20,20 0,0 1,20 -20z" />
+    <path android:fillColor="#1F2321" android:pathData="M12,14h70v8h-70z" />
+    <path android:fillColor="#5A605B" android:pathData="M170,15h68v6h-68z" />
+    <path android:fillColor="#0F766E" android:pathData="M12,44a8,8 0,1 0,16 0a8,8 0,1 0,-16 0z" />
+    <path android:fillColor="#1F2321" android:pathData="M36,40h110v8h-110z" />
+    <path android:strokeColor="#5A605B" android:strokeWidth="2" android:fillColor="#00000000" android:pathData="M13,76a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z" />
+    <path android:fillColor="#1F2321" android:pathData="M36,72h150v8h-150z" />
+    <path android:strokeColor="#5A605B" android:strokeWidth="2" android:fillColor="#00000000" android:pathData="M13,108a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z" />
+    <path android:fillColor="#1F2321" android:pathData="M36,104h96v8h-96z" />
+    <path android:fillColor="#1F2321" android:pathData="M36,128h60v8h-60z" />
+    <path android:fillColor="#0F766E" android:pathData="M12,146h36v4h-36z" />
+    <path android:fillColor="#0F766E" android:pathData="M198,148h40a8,8 0,0 1,8 8v6a8,8 0,0 1,-8 8h-40a8,8 0,0 1,-8 -8v-6a8,8 0,0 1,8 -8z" />
+</vector>

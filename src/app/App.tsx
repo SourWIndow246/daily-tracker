@@ -9,6 +9,7 @@ import { NotFound } from './NotFound'
 import { ShortcutEvents } from './ShortcutEvents'
 import { ThemeProvider } from './ThemeProvider'
 import { UpdatePrompt } from './UpdatePrompt'
+import { WidgetEvents } from './WidgetEvents'
 import { registry } from './registry'
 
 export function App() {
@@ -22,6 +23,7 @@ export function App() {
             <BrowserRouter>
               {native && <NativeEvents />}
               {native && <ShortcutEvents />}
+              {native && <WidgetEvents />}
               <Routes>
                 <Route element={<Layout />}>
                   {registry.routes.map((r) => (
