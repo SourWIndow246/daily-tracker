@@ -7,6 +7,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
 import { JournalEntries } from './JournalEntries'
 import { JournalEditor } from './JournalEditor'
+import { OnThisDaySection } from './OnThisDay'
 import { filterEntries } from './logic'
 
 const dayFmt = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -29,6 +30,8 @@ export default function JournalPage() {
     <>
       <PageHeader title="Journal" subtitle={isToday ? 'Today' : dayFmt.format(fromKey(date))} />
       <JournalEditor date={date} />
+
+      <OnThisDaySection date={date} />
 
       <section aria-labelledby="past-h" className="mt-8 flex flex-col gap-3">
         <h2 id="past-h" className="text-lg">

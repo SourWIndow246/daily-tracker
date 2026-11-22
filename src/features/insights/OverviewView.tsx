@@ -4,6 +4,8 @@ import { addDays, todayKey, weekRange } from '@/core/dates'
 import { useSettings } from '@/core/settings'
 import { Skeleton } from '@/ui/Skeleton'
 import { Stagger, StaggerItem } from '@/ui/Reveal'
+import { RecapEntryCard } from './RecapCards'
+import { WhatAffectsWhatCard } from './WhatAffectsWhatCard'
 import { HeadlineStats } from './HeadlineStats'
 import { InsightCardsGrid } from './InsightCardsGrid'
 import { MAX_HEATMAP_WEEKS } from './heatmapRange'
@@ -57,6 +59,12 @@ export function OverviewView({ range }: { range: DateRange }) {
           <Skeleton className="h-48 w-full" />
         </>
       )}
+      <StaggerItem>
+        <RecapEntryCard />
+      </StaggerItem>
+      <StaggerItem>
+        <WhatAffectsWhatCard />
+      </StaggerItem>
       <StaggerItem as="section" aria-labelledby="insight-highlights">
         <h2 id="insight-highlights" className="mb-3 text-xl">
           Highlights
