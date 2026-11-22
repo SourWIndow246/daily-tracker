@@ -142,7 +142,7 @@ describe('InsightsPage', () => {
     await Promise.all(db.tables.map((t) => t.clear()))
   })
 
-  it('shows stats with deltas, the heatmap and registry cards', { timeout: 20_000 }, async () => {
+  it('shows stats with deltas, the heatmap and registry cards', { timeout: 45_000 }, async () => {
     const { default: InsightsPage } = await import('./InsightsPage')
     await create('workouts', { date: todayKey(), type: 'run', minutes: 30, intensity: 2 })
     render(

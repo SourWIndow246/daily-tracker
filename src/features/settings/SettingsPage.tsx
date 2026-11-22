@@ -74,6 +74,7 @@ export function SettingsPage() {
       : 'Android app',
     healthConnect: settings.healthConnect.enabled ? 'On' : 'Off',
     weather: settings.weatherLocation ? settings.weatherLocation.name : 'Off',
+    lock: settings.appLock ? 'On' : 'Off',
     sync: user ? (user.email ?? 'Signed in') : configured ? 'Signed out' : 'This device only',
   }
 

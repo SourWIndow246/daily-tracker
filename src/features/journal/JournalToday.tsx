@@ -7,6 +7,7 @@ import { Card } from '@/ui/Card'
 import { Sheet } from '@/ui/Sheet'
 import { Skeleton } from '@/ui/Skeleton'
 import { SummaryRow } from '@/ui/SummaryRow'
+import { OnThisDayLine } from './OnThisDay'
 import { QuickAddJournal } from './QuickAddJournal'
 
 /** Today row: a peek at the entry (or a prompt); writing happens in a sheet. */
@@ -35,6 +36,7 @@ export function JournalToday({ date }: { date: DateKey }) {
           </Button>
         }
       />
+      <OnThisDayLine date={date} />
       <Sheet open={open} onOpenChange={setOpen} title="Journal">
         <QuickAddJournal date={date} onDone={() => setOpen(false)} />
       </Sheet>

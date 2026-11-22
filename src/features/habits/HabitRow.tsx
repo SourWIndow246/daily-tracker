@@ -1,5 +1,6 @@
 import type { Habit } from '@/core/types'
 import { catVar } from '@/ui/colors'
+import { Moon } from 'lucide-react'
 import { cn } from '@/ui/cn'
 import { useLongPress } from '@/ui/useLongPress'
 import { HabitCheck } from './HabitCheck'
@@ -11,6 +12,8 @@ export interface HabitRowProps {
   habit: Habit
   done: boolean
   streak: number
+  /** Resting today and not done: shows a quiet "Rest day" instead of the check. */
+  rest?: 'rest-day' | 'skipped' | null
   onToggle: () => void
   /** Long-press, right-click or the context-menu key: opens the quick-actions menu. */
   onMenu?: () => void
@@ -20,7 +23,7 @@ export interface HabitRowProps {
  * One habit as a list row on Today: icon, name (always wraps in full), small streak, and a check
  * circle on the right. The whole row is the toggle, so the target is far larger than 44px.
  */
-export function HabitRow({ habit, done, streak, onToggle, onMenu }: HabitRowProps) {
+export function HabitRow({ habit, done, streak, rest = null, onToggle, onMenu }: HabitRowProps) {
   const color = catVar(habit.color)
   const press = useLongPress(() => onMenu?.())
   return (
@@ -47,16 +50,24 @@ export function HabitRow({ habit, done, streak, onToggle, onMenu }: HabitRowProp
           id={`habit-name-${habit.id}`}
           className={cn(
             'w-full font-medium leading-snug break-words hyphens-auto',
-            done && 'text-ink-muted',
+            (done || rest) && 'text-ink-muted',
           )}
         >
           {habit.name}
         </span>
         <StreakBadge streak={streak} unit={streakUnit(habit)} />
       </span>
-      <span className="flex size-11 shrink-0 items-center justify-center">
-        <HabitCheck done={done} color={habit.color} />
-      </span>
+      {rest && !done ? (
+        <span className="flex min-h-12 shrink-0 items-center gap-1 px-1 text-sm text-ink-muted">
+          <Moon aria-hidden="true" className="size-4" />
+          Rest day
+          <span className="sr-only">. Tap to mark it done anyway.</span>
+        </span>
+      ) : (
+        <span className="flex size-11 shrink-0 items-center justify-center">
+          <HabitCheck done={done} color={habit.color} />
+        </span>
+      )}
     </button>
   )
 }

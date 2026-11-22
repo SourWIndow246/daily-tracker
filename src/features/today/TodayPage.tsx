@@ -8,6 +8,8 @@ import { useSettingsStatus } from '@/core/settings'
 import { useDueHabits } from '@/features/habits/habits.due'
 import { CAN_ANIMATE, EASE_OUT } from '@/ui/motionTokens'
 import { SlidersHorizontal } from 'lucide-react'
+import { PauseBanner } from '@/features/habits/PauseBanner'
+import { resumePause, usePauseRows } from '@/features/habits/pauses.data'
 import { EditTodaySheet } from './EditToday'
 import { FirstRun } from './FirstRun'
 import { HabitTeachRow } from './HabitTeachRow'
@@ -27,6 +29,7 @@ export function TodayPage() {
   const { date, setDate, isToday } = useSelectedDate()
   const { settings, ready } = useSettingsStatus()
   const habitData = useDueHabits(date)
+  const pauseRows = usePauseRows()
   const mood = useForDate('moodLogs', date)
   const sleep = useForDate('sleepLogs', date)
   const water = useForDate('waterLogs', date)
@@ -62,8 +65,9 @@ export function TodayPage() {
   // A hidden card's area no longer counts toward the day.
   const skip = PART_IDS.filter((p) => !widgets.some((w) => w.id === widgetOfPart(p)))
   const progress = dayProgress({
-    habitsDue: due.length,
-    habitsDone: due.filter((d) => d.done).length,
+    // Resting habits are neutral: not due, not counted.
+    habitsDue: due.filter((d) => !d.rest).length,
+    habitsDone: due.filter((d) => !d.rest && d.done).length,
     mood: !!mood,
     sleep: !!sleep,
     water: waterDone,
@@ -107,6 +111,14 @@ export function TodayPage() {
         progress={progress}
       />
       <div ref={content}>
+        <PauseBanner
+          pause={habitData?.paused ?? null}
+          canResume={isToday}
+          onResume={() => {
+            const p = pauseRows?.find((r) => r.id === habitData?.paused?.id)
+            if (p) void resumePause(p, todayKey())
+          }}
+        />
         <TodayGrid
           widgets={widgets}
           date={date}

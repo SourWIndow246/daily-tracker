@@ -154,10 +154,15 @@ export function HabitsPage() {
         title="Habits"
         subtitle="Your daily habits"
         action={
-          <LinkButton to="/habits/new" state={{ from: '/habits' }}>
-            <Plus aria-hidden="true" className="size-4" />
-            Add habit
-          </LinkButton>
+          <div className="flex flex-wrap gap-2">
+            <LinkButton to="/habits/pause" variant="secondary">
+              Pause
+            </LinkButton>
+            <LinkButton to="/habits/new" state={{ from: '/habits' }}>
+              <Plus aria-hidden="true" className="size-4" />
+              Add habit
+            </LinkButton>
+          </div>
         }
       />
       <HabitsTabs />

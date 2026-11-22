@@ -18,13 +18,20 @@ export const MAX_WATER_SLOTS = 24
 export const WATER_DEFAULT_FROM = '09:00'
 export const WATER_DEFAULT_UNTIL = '21:00'
 export const WATER_DEFAULT_EVERY = 90
-/** Notification ids owned by reminders (1 to 3, and the whole water range); cancelled and rebuilt as a set. */
+/**
+ * Ids of the old repeating reminders (1 to 3, water 300 to 339). Nothing schedules them any more
+ * (see `reminders.plan.ts`), but they are cancelled on every sync so an update leaves no stale alarms.
+ */
 export const REMINDER_IDS: readonly number[] = [
   1,
   2,
   3,
   ...Array.from({ length: WATER_ID_COUNT }, (_, i) => WATER_FIRST_NOTIFICATION_ID + i),
 ]
+
+/** Shown when notifications are off for the app at the phone level. */
+export const NOTIFICATIONS_DENIED =
+  'Notifications are off for Daily Tracker. Turn them on in your phone settings (Apps, Daily Tracker, Notifications), then try again.'
 
 export const DEFAULT_REMINDERS: Reminder[] = [
   { id: 1, label: 'Morning check-in', body: 'How did you sleep?', time: '09:00', enabled: false },
@@ -119,51 +126,4 @@ export function nextWaterTimes(
     `${String(s.hour).padStart(2, '0')}:${String(s.minute).padStart(2, '0')}`
   const later = slots.filter((s) => s.hour * 60 + s.minute > nowM)
   return [...later, ...slots].slice(0, count).map(fmt)
-}
-
-/** One entry of `LocalNotifications.schedule({ notifications })`. */
-export interface ReminderNotification {
-  id: number
-  title: string
-  body: string
-  channelId: string
-  smallIcon: string
-  /** Fires every day at this local time. Inexact on purpose (no exact-alarm permission needed). */
-  schedule: { on: { hour: number; minute: number }; allowWhileIdle: true }
-  /** Where a tap should land. */
-  extra: { route: string }
-}
-
-/** Enabled reminders as notification payloads. Disabled ones and malformed times are left out. */
-export function toSchedule(reminders: readonly Reminder[]): ReminderNotification[] {
-  const out: ReminderNotification[] = []
-  for (const r of reminders) {
-    if (!r.enabled) continue
-    if (r.id === WATER_ID) {
-      waterSlots(r).forEach((t, i) =>
-        out.push({
-          id: WATER_FIRST_NOTIFICATION_ID + i,
-          title: r.label,
-          body: r.body,
-          channelId: REMINDER_CHANNEL_ID,
-          smallIcon: REMINDER_SMALL_ICON,
-          schedule: { on: t, allowWhileIdle: true },
-          extra: { route: '/' },
-        }),
-      )
-      continue
-    }
-    const t = parseTime(r.time)
-    if (!t) continue
-    out.push({
-      id: r.id,
-      title: r.label,
-      body: r.body,
-      channelId: REMINDER_CHANNEL_ID,
-      smallIcon: REMINDER_SMALL_ICON,
-      schedule: { on: t, allowWhileIdle: true },
-      extra: { route: '/' },
-    })
-  }
-  return out
 }
