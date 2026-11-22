@@ -10,6 +10,14 @@ import { PageHeader } from '@/ui/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
 import { Stat } from '@/ui/Stat'
 import { LinkButton } from './LinkButton'
+import {
+  countOnDay,
+  countStats,
+  formatAverage,
+  formatCount,
+  isCountHabit,
+  progressText,
+} from './habits.count'
 import { neutralFor, neutralDaysIn } from './habits.rest'
 import { usePauses } from './pauses.data'
 import { bestStreak, completionRate, currentStreak, streakUnit } from './habits.logic'
@@ -28,9 +36,17 @@ export function HabitStatsPage() {
 
   const values = useMemo(() => {
     const out: Record<string, number> = {}
+    // Count habits shade by how much was logged; the rest are done / not done.
+    if (habit && isCountHabit(habit)) {
+      for (const l of logs ?? []) {
+        if (l.habitId === id)
+          out[l.date] = Math.max(out[l.date] ?? 0, countOnDay(habit, [l], l.date))
+      }
+      return out
+    }
     for (const l of logs ?? []) if (l.habitId === id && l.done) out[l.date] = 1
     return out
-  }, [logs, id])
+  }, [logs, id, habit])
 
   const quiet = useMemo(() => {
     if (!habit || !logs || !pauses) return new Set<string>()
@@ -54,6 +70,10 @@ export function HabitStatsPage() {
   const plural = (n: number) => `${n} ${unit}${n === 1 ? '' : 's'}`
   const rate = (days: number) =>
     `${Math.round(completionRate(habit, logs, addDays(today, -(days - 1)), today, weekStartsOn, isNeutral) * 100)}%`
+
+  const counting = isCountHabit(habit)
+  const cs = counting ? countStats(habit, logs, today, 30, isNeutral) : null
+  const withUnit = (n: string) => `${n}${counting && habit.unit ? ` ${habit.unit}` : ''}`
 
   return (
     <>
@@ -82,19 +102,40 @@ export function HabitStatsPage() {
           />
           <Stat label="Last 30 days" value={rate(30)} />
           <Stat label="12-week rate" value={rate(WEEKS * 7)} />
+          {cs && (
+            <>
+              <Stat
+                label="Average per day"
+                value={withUnit(formatAverage(cs.average))}
+                hint={`Last ${cs.days} ${cs.days === 1 ? 'day' : 'days'}`}
+                className="min-w-0 break-words"
+              />
+              <Stat
+                label="Best day"
+                value={cs.best ? withUnit(formatCount(cs.best.count)) : 'Nothing yet'}
+                {...(cs.best ? { hint: cs.best.date } : {})}
+                size="sm"
+                className="min-w-0 break-words"
+              />
+            </>
+          )}
         </div>
       </Card>
       <Card>
         <CardHeader title="Last 12 weeks" />
         <Heatmap
           values={values}
-          max={1}
+          max={counting ? habit.target : 1}
           color={habit.color}
           label={`${habit.name}, last 12 weeks`}
           weeks={WEEKS}
           weekStartsOn={weekStartsOn}
           quiet={quiet}
-          describe={(d, v) => `${d}: ${v > 0 ? 'done' : quiet.has(d) ? 'rest day' : 'not done'}`}
+          describe={(d, v) =>
+            counting
+              ? `${d}: ${progressText(v, habit.target, habit.unit)}${v >= habit.target ? ', done' : ''}`
+              : `${d}: ${v > 0 ? 'done' : quiet.has(d) ? 'rest day' : 'not done'}`
+          }
           onSelect={(d) => void navigate(`/?date=${d}`)}
         />
       </Card>

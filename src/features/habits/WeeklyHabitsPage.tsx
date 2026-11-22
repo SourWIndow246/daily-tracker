@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, CalendarDays, Pencil, Plus, Undo2 } from 'lucide-react'
 import { useSelectedDate } from '@/app/selectedDate'
+import { todayKey } from '@/core/dates'
 import * as haptics from '@/core/haptics'
 import { update } from '@/core/repo'
 import type { CategoryColor } from '@/core/types'
@@ -14,6 +15,9 @@ import { EmptyState } from '@/ui/EmptyState'
 import { IconButton } from '@/ui/IconButton'
 import { PageHeader } from '@/ui/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
+import { CountProgressText } from './CountProgressText'
+import { CountRingButton } from './CountRingButton'
+import { HabitActionsSheet } from './HabitActionsSheet'
 import { HabitCheck } from './HabitCheck'
 import { HabitIcon } from './HabitIcon'
 import { HabitsTabs } from './HabitsTabs'
@@ -21,7 +25,9 @@ import { LinkButton } from './LinkButton'
 import { StreakBadge } from './StreakBadge'
 import { moveHabit, useSetHabitDone } from './habits.data'
 import { useHabitBoard, type BoardHabit } from './habits.due'
+import { isCountHabit } from './habits.count'
 import { weekProgressText } from './habits.logic'
+import { useHabitCount } from './useHabitCount'
 
 const NEW_WEEKLY = { from: '/habits/weekly', kind: 'weekly' } as const
 
@@ -50,14 +56,16 @@ function TargetDots({
 interface WeeklyRowProps {
   row: BoardHabit
   onToggle: () => void
+  onMenu: () => void
   editOrder: boolean
   index: number
   count: number
   onMove: (dir: -1 | 1) => void
 }
 
-function WeeklyRow({ row, onToggle, editOrder, index, count, onMove }: WeeklyRowProps) {
+function WeeklyRow({ row, onToggle, onMenu, editOrder, index, count, onMove }: WeeklyRowProps) {
   const { habit, done, streak, progress } = row
+  const counting = isCountHabit(habit)
   return (
     <div
       className={cn(
@@ -65,7 +73,18 @@ function WeeklyRow({ row, onToggle, editOrder, index, count, onMove }: WeeklyRow
         progress.met && !done && !editOrder && 'opacity-80',
       )}
     >
-      {!editOrder && (
+      {!editOrder && counting && (
+        <CountRingButton
+          name={habit.name}
+          count={row.count}
+          target={habit.target}
+          unit={habit.unit}
+          color={habit.color}
+          onAdd={onToggle}
+          onMenu={onMenu}
+        />
+      )}
+      {!editOrder && !counting && (
         <button
           type="button"
           aria-pressed={done}
@@ -85,6 +104,14 @@ function WeeklyRow({ row, onToggle, editOrder, index, count, onMove }: WeeklyRow
             <HabitIcon name={habit.icon} className="size-4 shrink-0 text-ink-muted" />
             <span className="min-w-0 font-medium break-words">{habit.name}</span>
           </span>
+          {counting && (
+            <CountProgressText
+              count={row.count}
+              target={habit.target}
+              unit={habit.unit}
+              className="tabular mt-0.5 block text-sm font-medium break-words"
+            />
+          )}
           <span className="mt-1 flex items-center gap-2 text-sm text-ink-muted">
             <TargetDots count={progress.count} target={progress.target} color={habit.color} />
             <span className="tabular">
@@ -130,6 +157,8 @@ export function WeeklyHabitsPage() {
   const board = useHabitBoard(date)
   const setDone = useSetHabitDone(board?.logs)
   const [editOrder, setEditOrder] = useState(false)
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const counts = useHabitCount(date)
 
   if (!board) {
     return (
@@ -144,7 +173,12 @@ export function WeeklyHabitsPage() {
   const archived = board.archived.filter((h) => h.schedule.kind === 'weekly')
   const metCount = rows.filter((r) => r.progress.met).length
 
+  const menuRow = menuId ? rows.find((r) => r.habit.id === menuId) : undefined
   const toggle = (r: BoardHabit) => {
+    if (isCountHabit(r.habit)) {
+      counts.tap(r.habit, r.count)
+      return
+    }
     if (!r.done && r.progress.count + 1 === r.progress.target) haptics.success()
     else haptics.tap()
     void setDone(r.habit.id, date, !r.done)
@@ -200,6 +234,7 @@ export function WeeklyHabitsPage() {
               <WeeklyRow
                 row={r}
                 onToggle={() => toggle(r)}
+                onMenu={() => setMenuId(r.habit.id)}
                 editOrder={editOrder}
                 index={rows.indexOf(r)}
                 count={rows.length}
@@ -215,6 +250,30 @@ export function WeeklyHabitsPage() {
           />
         </>
       )}
+
+      <HabitActionsSheet
+        habit={menuRow && isCountHabit(menuRow.habit) ? menuRow.habit : null}
+        done={false}
+        isToday={date === todayKey()}
+        from="/habits/weekly"
+        onUndo={(h) => {
+          if (menuRow && isCountHabit(h)) counts.set(h, menuRow.count, 0)
+        }}
+        {...(menuRow && isCountHabit(menuRow.habit)
+          ? {
+              count: {
+                value: menuRow.count,
+                target: menuRow.habit.target,
+                unit: menuRow.habit.unit,
+                color: menuRow.habit.color,
+                onChange: (n: number) => {
+                  if (isCountHabit(menuRow.habit)) counts.set(menuRow.habit, menuRow.count, n)
+                },
+              },
+            }
+          : {})}
+        onClose={() => setMenuId(null)}
+      />
 
       {archived.length > 0 && (
         <details className="mt-6">

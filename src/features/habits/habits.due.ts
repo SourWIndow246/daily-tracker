@@ -11,6 +11,7 @@ import {
   type WeekProgress,
 } from './habits.logic'
 import { useHabitLogs, useHabits } from './habits.data'
+import { countOnDay } from './habits.count'
 import { neutralFor, pauseOn, restReason, type PauseSpan, type RestReason } from './habits.rest'
 import { usePauses } from './pauses.data'
 
@@ -37,6 +38,8 @@ export function selectDueHabits(
 export interface DueHabit {
   habit: Habit
   done: boolean
+  /** Progress today for a count habit (0 for ordinary ones). */
+  count: number
   streak: number
   /**
    * Resting on the day (planned rest weekday or a one-off rest day) and not done: shown quietly
@@ -80,6 +83,7 @@ export function useDueHabits(date: DateKey):
       due.push({
         habit: h,
         done,
+        count: countOnDay(h, logs, date),
         streak: currentStreak(h, logs, date, weekStartsOn, isNeutral),
         rest,
       })
@@ -120,6 +124,7 @@ export function useHabitBoard(
           habit: h,
           due: isDueOn(h, date, week, isNeutral, weekStartsOn),
           done: logs.some((l) => l.habitId === h.id && l.date === date && l.done),
+          count: countOnDay(h, logs, date),
           streak: currentStreak(h, logs, date, weekStartsOn, isNeutral),
           rest: reason === 'paused' ? null : reason,
           paused: reason === 'paused',
