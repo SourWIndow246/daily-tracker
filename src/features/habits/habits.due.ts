@@ -13,6 +13,23 @@ import {
 import { useHabitLogs, useHabits } from './habits.data'
 import { countOnDay } from './habits.count'
 
+/**
+ * The habits to offer on `date`, in the order given. The one rule behind the Today list and the
+ * Android home-screen widget (src/app/widgetSync.ts), so they can never disagree.
+ */
+export function selectDueHabits(
+  habits: readonly Habit[],
+  logs: readonly HabitLog[],
+  date: DateKey,
+  weekStartsOn: 0 | 1,
+): Habit[] {
+  const { from, to } = weekRange(date, weekStartsOn)
+  return habits.filter((h) => {
+    const week = logs.filter((l) => l.habitId === h.id && l.date >= from && l.date <= to)
+    return isDueOn(h, date, week)
+  })
+}
+
 export interface DueHabit {
   habit: Habit
   done: boolean
@@ -30,18 +47,12 @@ export function useDueHabits(
   const logs = useHabitLogs()
   return useMemo(() => {
     if (!habits || !logs) return undefined
-    const { from, to } = weekRange(date, weekStartsOn)
-    const due = habits
-      .filter((h) => {
-        const week = logs.filter((l) => l.habitId === h.id && l.date >= from && l.date <= to)
-        return isDueOn(h, date, week)
-      })
-      .map((h) => ({
-        habit: h,
-        done: logs.some((l) => l.habitId === h.id && l.date === date && l.done),
-        count: countOnDay(h, logs, date),
-        streak: currentStreak(h, logs, date, weekStartsOn),
-      }))
+    const due = selectDueHabits(habits, logs, date, weekStartsOn).map((h) => ({
+      habit: h,
+      done: logs.some((l) => l.habitId === h.id && l.date === date && l.done),
+      count: countOnDay(h, logs, date),
+      streak: currentStreak(h, logs, date, weekStartsOn),
+    }))
     return { due, habits, logs }
   }, [habits, logs, date, weekStartsOn])
 }

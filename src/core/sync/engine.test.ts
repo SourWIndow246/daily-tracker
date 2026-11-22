@@ -269,6 +269,59 @@ describe('syncOnce', () => {
     expect(back?.dirty).toBe(0)
   })
 
+  it('syncs step logs and retires a duplicate day made on two devices (daily table)', async () => {
+    const adapter = await signedIn()
+    await create('stepLogs', { date: '2026-03-01', steps: 4000, source: 'manual' })
+    expect(await syncOnce(adapter)).toMatchObject({ pushed: 1, rejected: 0, invalid: 0 })
+    expect(backend.rows(ME, 'stepLogs')).toHaveLength(1)
+    const second = await create('stepLogs', {
+      date: '2026-03-01',
+      steps: 9000,
+      source: 'health-connect',
+    })
+    await syncOnce(adapter)
+    const live = (await tableOf('stepLogs').toArray()).filter((r) => r.deletedAt === null)
+    expect(live).toHaveLength(1)
+    expect(live[0]?.id).toBe(second.id)
+  })
+
+  it('upsertForDate keeps one step row per day', async () => {
+    await upsertForDate('stepLogs', '2026-03-02', {
+      date: '2026-03-02',
+      steps: 1,
+      source: 'manual',
+    })
+    await upsertForDate('stepLogs', '2026-03-02', {
+      date: '2026-03-02',
+      steps: 2,
+      source: 'manual',
+    })
+    const rows = await tableOf('stepLogs').toArray()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.steps).toBe(2)
+  })
+
+  it('syncs medications, their dose logs and an open-ended pause to a second device', async () => {
+    const adapter = await signedIn()
+    const m = await create('medications', {
+      name: 'Vitamin D',
+      times: ['08:00', '20:00'],
+      archived: false,
+      order: 0,
+    })
+    await create('medLogs', { medicationId: m.id, date: '2026-03-01', slot: 1, taken: true })
+    await create('pauses', { from: '2026-03-01', until: null })
+    expect(await syncOnce(adapter)).toMatchObject({ pushed: 3, rejected: 0, invalid: 0 })
+    expect(backend.rows(ME, 'medications')).toHaveLength(1)
+    expect(backend.rows(ME, 'medLogs')).toHaveLength(1)
+    await useDevice('B')
+    const b = backend.device()
+    await b.signIn('me@example.com')
+    expect(await syncOnce(b)).toMatchObject({ pulled: 3, invalid: 0 })
+    expect((await tableOf('pauses').toArray())[0]?.until).toBeNull()
+    expect((await tableOf('medications').toArray())[0]?.times).toEqual(['08:00', '20:00'])
+  })
+
   it('keeps pushing the rest of a table when one row is refused, and says so', async () => {
     const adapter = await signedIn()
     const rows = [
