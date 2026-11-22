@@ -458,6 +458,147 @@ begin
 end;
 $$;
 
+-- 4f. The 0006 tables are isolated the same way, and their (and the new columns') CHECKs hold --------
+reset role;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}', true);
+set local role authenticated;
+
+insert into public.pauses (id, user_id, created_at, updated_at, from_date, until, note)
+values ('a0000000-0000-4000-8000-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, '2026-01-01', null, 'private');
+insert into public.step_logs (id, user_id, created_at, updated_at, date, steps, source)
+values ('a0000000-0000-4000-8000-000000000002', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, '2026-01-01', 8000, 'manual');
+insert into public.medications (id, user_id, created_at, updated_at, name, dose, times)
+values ('a0000000-0000-4000-8000-000000000003', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, 'Private med', '500 mg', array['08:00', '20:00']);
+insert into public.med_logs (id, user_id, created_at, updated_at, medication_id, date, slot, taken)
+values ('a0000000-0000-4000-8000-000000000004', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, 'a0000000-0000-4000-8000-000000000003', '2026-01-01', 1, true);
+insert into public.focus_sessions (id, user_id, created_at, updated_at, date, started_at, minutes, label)
+values ('a0000000-0000-4000-8000-000000000005', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, '2026-01-01', 1700000000000, 25, 'private');
+insert into public.recurring_expenses (id, user_id, created_at, updated_at, amount, category, day_of_month, start_month, active)
+values ('a0000000-0000-4000-8000-000000000006', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        1, 1, 150000, 'Rent', 31, '2026-01', true);
+
+do $$
+declare
+  tbl text;
+  tables text[] := array['pauses','step_logs','medications','med_logs','focus_sessions','recurring_expenses'];
+  n_rows bigint;
+begin
+  foreach tbl in array tables loop
+    execute format('select count(*) from public.%I', tbl) into strict n_rows;
+    assert n_rows = 1, format('A should see their own %s row', tbl);
+    execute format('select min(synced_at) from public.%I', tbl) into strict n_rows;
+    assert n_rows > 0, format('server should stamp synced_at on %s', tbl);
+  end loop;
+end;
+$$;
+
+-- Check constraints mirror the zod schemas: each of these must be refused.
+do $$
+declare
+  me constant text := '''aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa''';
+  bad text[] := array[
+    -- habits.target, unit, rest_days, reminder_time
+    'insert into public.habits (id,user_id,created_at,updated_at,name,icon,color,schedule,target) values (gen_random_uuid(),' || me || ',1,1,''h'',''i'',''teal'',''{"kind":"daily"}'',1)',
+    'insert into public.habits (id,user_id,created_at,updated_at,name,icon,color,schedule,unit) values (gen_random_uuid(),' || me || ',1,1,''h'',''i'',''teal'',''{"kind":"daily"}'','''')',
+    'insert into public.habits (id,user_id,created_at,updated_at,name,icon,color,schedule,rest_days) values (gen_random_uuid(),' || me || ',1,1,''h'',''i'',''teal'',''{"kind":"daily"}'',''{1,1}'')',
+    'insert into public.habits (id,user_id,created_at,updated_at,name,icon,color,schedule,rest_days) values (gen_random_uuid(),' || me || ',1,1,''h'',''i'',''teal'',''{"kind":"daily"}'',''{7}'')',
+    'insert into public.habits (id,user_id,created_at,updated_at,name,icon,color,schedule,reminder_time) values (gen_random_uuid(),' || me || ',1,1,''h'',''i'',''teal'',''{"kind":"daily"}'',''24:00'')',
+    -- habit_logs.count
+    'insert into public.habit_logs (id,user_id,created_at,updated_at,habit_id,date,done,count) values (gen_random_uuid(),' || me || ',1,1,gen_random_uuid(),''2026-01-01'',false,-1)',
+    -- sleep_logs.source, weight_logs.source
+    'insert into public.sleep_logs (id,user_id,created_at,updated_at,date,bed_time,wake_time,hours,quality,source) values (gen_random_uuid(),' || me || ',1,1,''2026-01-01'',''23:00'',''07:00'',8,3,''import'')',
+    'insert into public.weight_logs (id,user_id,created_at,updated_at,date,weight_kg,source) values (gen_random_uuid(),' || me || ',1,1,''2026-01-01'',70,''scraped'')',
+    -- step_logs
+    'insert into public.step_logs (id,user_id,created_at,updated_at,date,steps,source) values (gen_random_uuid(),' || me || ',1,1,''2026-01-02'',200001,''manual'')',
+    'insert into public.step_logs (id,user_id,created_at,updated_at,date,steps,source) values (gen_random_uuid(),' || me || ',1,1,''2026-01-02'',1,''fitbit'')',
+    -- medications.times: empty, unsorted, duplicated, malformed, too many
+    'insert into public.medications (id,user_id,created_at,updated_at,name,times) values (gen_random_uuid(),' || me || ',1,1,''m'',''{}'')',
+    'insert into public.medications (id,user_id,created_at,updated_at,name,times) values (gen_random_uuid(),' || me || ',1,1,''m'',''{09:00,08:00}'')',
+    'insert into public.medications (id,user_id,created_at,updated_at,name,times) values (gen_random_uuid(),' || me || ',1,1,''m'',''{08:00,08:00}'')',
+    'insert into public.medications (id,user_id,created_at,updated_at,name,times) values (gen_random_uuid(),' || me || ',1,1,''m'',''{25:00}'')',
+    'insert into public.medications (id,user_id,created_at,updated_at,name,times) values (gen_random_uuid(),' || me || ',1,1,''m'',''{01:00,02:00,03:00,04:00,05:00,06:00,07:00}'')',
+    -- med_logs.slot, focus_sessions.minutes, recurring_expenses
+    'insert into public.med_logs (id,user_id,created_at,updated_at,medication_id,date,slot,taken) values (gen_random_uuid(),' || me || ',1,1,gen_random_uuid(),''2026-01-01'',6,true)',
+    'insert into public.focus_sessions (id,user_id,created_at,updated_at,date,started_at,minutes) values (gen_random_uuid(),' || me || ',1,1,''2026-01-01'',1,601)',
+    'insert into public.recurring_expenses (id,user_id,created_at,updated_at,amount,category,day_of_month,start_month,active) values (gen_random_uuid(),' || me || ',1,1,0,''Rent'',1,''2026-01'',true)',
+    'insert into public.recurring_expenses (id,user_id,created_at,updated_at,amount,category,day_of_month,start_month,active) values (gen_random_uuid(),' || me || ',1,1,1,''Rent'',32,''2026-01'',true)',
+    'insert into public.recurring_expenses (id,user_id,created_at,updated_at,amount,category,day_of_month,start_month,active) values (gen_random_uuid(),' || me || ',1,1,1,''Rent'',1,''2026-13'',true)'
+  ];
+  stmt text;
+begin
+  foreach stmt in array bad loop
+    begin
+      execute stmt;
+      raise exception 'constraint did not refuse: %', stmt;
+    exception when check_violation then
+      null; -- expected
+    end;
+  end loop;
+  -- The widened weight source and the new optional columns are accepted.
+  insert into public.weight_logs (id, user_id, created_at, updated_at, date, weight_kg, source)
+  values (gen_random_uuid(), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, 1, '2026-01-03', 70, 'health-connect');
+  insert into public.habits (id, user_id, created_at, updated_at, name, icon, color, schedule,
+                             target, unit, rest_days, reminder_time)
+  values (gen_random_uuid(), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, 1, 'Read', 'Book', 'teal',
+          '{"kind":"daily"}', 20, 'pages', '{0,6}', '07:30');
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare
+  tbl text;
+  tables text[] := array['pauses','step_logs','medications','med_logs','focus_sessions','recurring_expenses'];
+  n integer;
+begin
+  foreach tbl in array tables loop
+    execute format('select count(*) from public.%I', tbl) into n;
+    assert n = 0, format('B must not read A''s %s rows', tbl);
+    execute format('update public.%I set updated_at = 99 where id::text like ''a0000000-%%''', tbl);
+    get diagnostics n = row_count;
+    assert n = 0, format('B must not update A''s %s rows', tbl);
+    execute format('delete from public.%I where id::text like ''a0000000-%%''', tbl);
+    get diagnostics n = row_count;
+    assert n = 0, format('B must not delete A''s %s rows', tbl);
+  end loop;
+
+  begin
+    insert into public.step_logs (id, user_id, created_at, updated_at, date, steps, source)
+    values (gen_random_uuid(), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, 1, '2026-01-02', 1, 'manual');
+    raise exception 'B inserted a step log as A';
+  exception when insufficient_privilege then
+    null; -- expected: row-level security refusal
+  end;
+  begin
+    insert into public.medications (id, user_id, created_at, updated_at, name, times)
+    values (gen_random_uuid(), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, 1, 'Spoof', array['08:00']);
+    raise exception 'B inserted a medication as A';
+  exception when insufficient_privilege then
+    null; -- expected: row-level security refusal
+  end;
+end;
+$$;
+
+reset role;
+select set_config('request.jwt.claims', '', true);
+do $$
+begin
+  assert (select steps from public.step_logs
+          where id = 'a0000000-0000-4000-8000-000000000002') = 8000, 'step log unchanged';
+  assert (select name from public.medications
+          where id = 'a0000000-0000-4000-8000-000000000003') = 'Private med', 'medication unchanged';
+  assert (select until from public.pauses
+          where id = 'a0000000-0000-4000-8000-000000000001') is null, 'open-ended pause unchanged';
+end;
+$$;
+
 -- 5. The anonymous role (the public key with no session) gets nothing -------------------------
 reset role;
 do $$
@@ -481,7 +622,8 @@ declare
   tbl text;
   tables text[] := array['habits','habit_logs','mood_logs','sleep_logs','water_logs',
                          'workouts','expenses','budgets','tasks','journal','weight_logs','period_logs',
-                         'bad_habits','bad_habit_logs'];
+                         'bad_habits','bad_habit_logs','pauses','step_logs','medications','med_logs',
+                         'focus_sessions','recurring_expenses'];
   n integer;
 begin
   foreach tbl in array tables loop

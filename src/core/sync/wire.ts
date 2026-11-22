@@ -16,23 +16,54 @@ export const PG_TABLE: Record<TableName, string> = {
   periodLogs: 'period_logs',
   badHabits: 'bad_habits',
   badHabitLogs: 'bad_habit_logs',
+  pauses: 'pauses',
+  stepLogs: 'step_logs',
+  medications: 'medications',
+  medLogs: 'med_logs',
+  focusSessions: 'focus_sessions',
+  recurringExpenses: 'recurring_expenses',
 }
 
-// `order` is a reserved word in SQL, so its column is `sort_order`.
-const RENAMED: Record<string, string> = { order: 'sort_order' }
-const RENAMED_BACK: Record<string, string> = { sort_order: 'order' }
+// `order` and `from` are reserved words in SQL, so their columns are `sort_order` and `from_date`.
+const RENAMED: Record<string, string> = { order: 'sort_order', from: 'from_date' }
+const RENAMED_BACK: Record<string, string> = { sort_order: 'order', from_date: 'from' }
 
-/** Columns that are `undefined` locally but NULL on the server. Every other null is a real value. */
-const OPTIONAL_KEYS = new Set(['note', 'prompt', 'time', 'source'])
+/**
+ * Columns that are `undefined` locally but NULL on the server. Every other null is a real value:
+ * `pauses.until`, `focusSessions.taskId`, `tasks.dueDate` and `tasks.doneAt` must stay null, so they are
+ * deliberately NOT listed here.
+ */
+const OPTIONAL_KEYS = new Set([
+  'note',
+  'prompt',
+  'time',
+  'source',
+  'target',
+  'unit',
+  'restDays',
+  'reminderTime',
+  'count',
+  'skipped',
+  'recurringId',
+  'dose',
+  'label',
+])
 /** Optional columns per table: always sent, as NULL when cleared, so the server forgets the old value. */
 const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
+  habits: ['target', 'unit', 'restDays', 'reminderTime'],
+  habitLogs: ['count', 'skipped'],
+  sleepLogs: ['source'],
   moodLogs: ['note'],
   workouts: ['note'],
-  expenses: ['note'],
+  expenses: ['note', 'recurringId'],
   journal: ['prompt'],
   weightLogs: ['time', 'note', 'source'],
   periodLogs: ['note'],
   badHabits: ['note'],
+  pauses: ['note'],
+  medications: ['dose', 'note'],
+  focusSessions: ['label'],
+  recurringExpenses: ['note'],
 }
 /** Bookkeeping that never travels: `dirty` is local, `synced_at` is the server's own cursor. */
 const LOCAL_ONLY = new Set(['dirty'])
@@ -49,7 +80,7 @@ export function toWire<T extends TableName>(table: T, row: RowOf<T>): Record<str
     if (LOCAL_ONLY.has(k) || v === undefined) continue
     out[snake(k)] = v
   }
-  for (const k of OPTIONAL_COLUMNS[table] ?? []) if (!(k in out)) out[snake(k)] = null
+  for (const k of OPTIONAL_COLUMNS[table] ?? []) if (!(snake(k) in out)) out[snake(k)] = null
   return out
 }
 

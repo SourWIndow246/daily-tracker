@@ -27,6 +27,7 @@ const DAILY_TABLES: readonly DailyTable[] = [
   'waterLogs',
   'journal',
   'periodLogs',
+  'stepLogs',
 ]
 const USER_KEY = 'sync.userId'
 /**
