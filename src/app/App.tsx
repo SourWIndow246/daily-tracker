@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { MotionConfig } from 'motion/react'
 import { isNative } from '@/core/platform'
 import { ToastProvider } from '@/ui/Toast'
+import { AppLockGate } from './AppLockGate'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Layout } from './Layout'
 import { NativeEvents } from './NativeEvents'
@@ -22,14 +23,16 @@ export function App() {
             <BrowserRouter>
               {native && <NativeEvents />}
               {native && <ShortcutEvents />}
-              <Routes>
-                <Route element={<Layout />}>
-                  {registry.routes.map((r) => (
-                    <Route key={r.path} path={r.path} element={r.element} />
-                  ))}
-                  <Route path="*" element={<NotFound />} />
-                </Route>
-              </Routes>
+              <AppLockGate>
+                <Routes>
+                  <Route element={<Layout />}>
+                    {registry.routes.map((r) => (
+                      <Route key={r.path} path={r.path} element={r.element} />
+                    ))}
+                    <Route path="*" element={<NotFound />} />
+                  </Route>
+                </Routes>
+              </AppLockGate>
             </BrowserRouter>
           </ErrorBoundary>
           {/* The app ships its own files, so it has no service worker to update. */}

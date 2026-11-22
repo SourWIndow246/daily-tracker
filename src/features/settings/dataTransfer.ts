@@ -26,8 +26,11 @@ const DAILY: readonly DailyTable[] = ['moodLogs', 'sleepLogs', 'waterLogs', 'jou
 
 /** A row as it appears in a file: no local bookkeeping (`dirty`) and no account (`userId`). */
 export type ExportRow<T extends TableName> = Omit<RowOf<T>, 'dirty' | 'userId'>
-/** Neither the sync cursor, reminders nor weather location (they belong to this device) travel in a file. */
-export type ExportSettings = Omit<Settings, 'lastPulledAt' | 'reminders' | 'weatherLocation'>
+/** Neither the sync cursor, reminders, weather location nor app lock (they belong to this device) travel in a file. */
+export type ExportSettings = Omit<
+  Settings,
+  'lastPulledAt' | 'reminders' | 'weatherLocation' | 'appLock'
+>
 
 export interface ExportFile {
   app: typeof APP_ID
@@ -74,7 +77,13 @@ const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id 
 // ---------------------------------------------------------------------------------------------
 
 export async function buildExport(now: Date = new Date()): Promise<ExportFile> {
-  const settings = without(await getSettings(), 'lastPulledAt', 'reminders', 'weatherLocation')
+  const settings = without(
+    await getSettings(),
+    'lastPulledAt',
+    'reminders',
+    'weatherLocation',
+    'appLock',
+  )
   const tables: Record<string, unknown[]> = {}
   for (const name of TABLE_NAMES) {
     const rows = await tableOf(name).toArray()
@@ -142,7 +151,7 @@ const importSchema = z.object({
   version: z.literal(FORMAT_VERSION),
   exportedAt: z.string().optional(),
   settings: settingsSchema
-    .omit({ lastPulledAt: true, reminders: true, weatherLocation: true })
+    .omit({ lastPulledAt: true, reminders: true, weatherLocation: true, appLock: true })
     .default({}),
   tables: z.object(
     Object.fromEntries(TABLE_NAMES.map((t) => [t, z.array(importRowSchema(t)).optional()])),
