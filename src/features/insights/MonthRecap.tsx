@@ -51,7 +51,7 @@ function NumberSlide({ slide, reduce }: { slide: RecapSlide; reduce: boolean }) 
     >
       <motion.p
         variants={item}
-        className="text-sm font-medium uppercase tracking-wide"
+        className="text-sm font-medium"
         style={{ color: `var(${slide.tone})` }}
       >
         {slide.kicker}
@@ -120,8 +120,8 @@ function SummarySlide({ recap, name, reduce }: { recap: Recap; name: string; red
       animate="show"
       className="flex flex-col items-start gap-4"
     >
-      <motion.p variants={item} className="text-sm font-medium uppercase tracking-wide text-accent">
-        That is your {recap.name}
+      <motion.p variants={item} className="text-sm font-medium text-accent">
+        That was your {recap.name}
       </motion.p>
       <motion.h2 variants={item} className="font-display text-3xl font-semibold leading-tight">
         {titleFor(recap, name)}

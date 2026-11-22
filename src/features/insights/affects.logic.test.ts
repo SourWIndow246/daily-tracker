@@ -217,6 +217,22 @@ describe('findInsights', () => {
     )
   })
 
+  it('keeps one of two findings that are the same pattern seen from both sides', () => {
+    const d = empty()
+    for (let i = 0; i < 40; i++) {
+      const date = addDays(START, i)
+      const good = i % 2 === 0
+      d.sleepLogs.push(sleep(date, good ? 8 : 6))
+      d.moodLogs.push(mood(date, good ? 4 : 3, good ? 5 : 2))
+    }
+    const { findings } = run(d, 40)
+    // sleep 7h -> energy and energy good -> sleep are the same pair: only the behaviour side stays.
+    expect(findings.some((f) => f.id === 'sleep-7:energy')).toBe(true)
+    expect(findings.some((f) => f.id === 'energy-high:sleep')).toBe(false)
+    expect(findings.some((f) => f.id === 'sleep-7:mood')).toBe(true)
+    expect(findings.some((f) => f.id === 'mood-low:sleep')).toBe(false)
+  })
+
   it('accepts new factors and outcomes with one entry each', () => {
     const days: DayFacts[] = Array.from({ length: 30 }, (_, i) => ({
       date: addDays(START, i),

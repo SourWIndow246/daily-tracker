@@ -145,6 +145,8 @@ export interface Factor {
   /** Names for the two groups in the detail view. */
   yes: string
   no: string
+  /** A thing the person does (sleep, a workout) rather than a state they report (mood). Preferred when two findings mirror each other. */
+  behaviour?: boolean
   /** true / false puts the day in a group; null leaves it out. */
   test: (d: DayFacts) => boolean | null
 }
@@ -241,6 +243,7 @@ export const OUTCOMES: readonly Outcome[] = [
 export const FACTORS: readonly Factor[] = [
   {
     id: 'sleep-7',
+    behaviour: true,
     measures: 'sleep',
     lead: 'On days you slept 7 hours or more',
     yes: 'Slept 7 hours or more',
@@ -249,6 +252,7 @@ export const FACTORS: readonly Factor[] = [
   },
   {
     id: 'workout',
+    behaviour: true,
     measures: 'workout',
     lead: 'On days you worked out',
     yes: 'Worked out',
@@ -257,6 +261,7 @@ export const FACTORS: readonly Factor[] = [
   },
   {
     id: 'water-goal',
+    behaviour: true,
     measures: 'water',
     lead: 'On days you drank your water goal',
     yes: 'Reached the water goal',
@@ -287,6 +292,7 @@ export function badHabitFactors(badHabits: readonly BadHabit[]): Factor[] {
     .filter((h) => h.deletedAt === null && h.name.trim() !== '')
     .map((h) => ({
       id: `clean-${h.id}`,
+      behaviour: true,
       measures: `clean-${h.id}`,
       lead: `On days you stayed clean from ${h.name.trim()}`,
       yes: 'Stayed clean',
@@ -460,6 +466,21 @@ export function findInsights(days: readonly DayFacts[], opts: FindOptions = {}):
       }
     }
   }
+  // Sleep to energy and energy to sleep are one pattern seen from both sides: keep one, preferring
+  // the direction where the factor is something the person does.
+  const behaviour = new Map(factors.map((f) => [f.id, f.behaviour === true]))
+  const measuresOf = new Map(factors.map((f) => [f.id, f.measures]))
+  const outcomeMeasures = new Map(outcomes.map((o) => [o.id, o.measures]))
+  const pairs = new Map<string, Finding>()
+  for (const f of found) {
+    const pair = [measuresOf.get(f.factorId), outcomeMeasures.get(f.outcomeId)].sort().join('|')
+    const have = pairs.get(pair)
+    const mine = behaviour.get(f.factorId) ?? false
+    const theirs = have ? (behaviour.get(have.factorId) ?? false) : false
+    const better = !have || (mine !== theirs ? mine : f.strength > have.strength)
+    if (better) pairs.set(pair, f)
+  }
+  found.splice(0, found.length, ...pairs.values())
   found.sort((a, b) => b.strength - a.strength || a.id.localeCompare(b.id))
   const perFactor = new Map<string, number>()
   const top: Finding[] = []
