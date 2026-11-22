@@ -101,6 +101,7 @@ describe('registry (real stubs)', () => {
       ['Trends', '/insights'],
       ['Weight', '/weight'],
       ['Cycle', '/cycle'],
+      ['Medicines', '/meds'],
       ['Settings', '/settings'],
     ])
     expect(registry.mobileTabs.map((n) => n.label)).toEqual(['Today', 'Habits', 'Trends', 'Me'])
@@ -110,6 +111,7 @@ describe('registry (real stubs)', () => {
       'Journal',
       'Weight',
       'Cycle',
+      'Medicines',
     ])
   })
 })
