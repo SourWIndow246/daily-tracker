@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import { HABIT_COLORS, catBg } from '@/ui/colors'
 import { cn } from '@/ui/cn'
+import { todayKey } from '@/core/dates'
 import * as haptics from '@/core/haptics'
 import { create, remove, update } from '@/core/repo'
 import type { CategoryColor, Habit } from '@/core/types'
@@ -15,8 +16,9 @@ import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
 import { EmptyState } from '@/ui/EmptyState'
+import { useTargetFields } from './useTargetFields'
 import { LinkButton } from './LinkButton'
-import { useHabits } from './habits.data'
+import { reevaluateDay, useHabits } from './habits.data'
 import { suggestIcon } from './habits.logic'
 import { HABIT_ICONS, HABIT_ICON_NAMES } from './icons'
 
@@ -67,6 +69,7 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
   const [iconTouched, setIconTouched] = useState(Boolean(habit))
   const [error, setError] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const targetField = useTargetFields(habit) // count habits: target + unit
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -78,9 +81,27 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
       kind === 'daily'
         ? ({ kind: 'daily' } as const)
         : ({ kind: 'weekly', timesPerWeek: times } as const)
-    const data = { name: name.trim(), icon, color, schedule }
-    if (habit) await update('habits', habit.id, data)
-    else await create('habits', { ...data, archived: false, order: nextOrder })
+    const counted = targetField.resolve()
+    if (!counted) return
+    const base = { name: name.trim(), icon, color, schedule }
+    // On edit, undefined clears target and unit; on create they are simply left off.
+    if (habit) await update('habits', habit.id, { ...base, ...counted })
+    else {
+      const fresh = {
+        ...base,
+        ...(counted.target !== undefined ? { target: counted.target } : {}),
+        ...(counted.unit !== undefined ? { unit: counted.unit } : {}),
+      }
+      await create('habits', { ...fresh, archived: false, order: nextOrder })
+    }
+    // A new target re-decides today's done state only; earlier days keep what they were.
+    if (
+      habit &&
+      counted.target !== undefined &&
+      counted.target !== (habit as { target?: number }).target
+    ) {
+      await reevaluateDay(habit.id, todayKey(), counted.target)
+    }
     haptics.success()
     toast({ message: habit ? 'Habit saved' : 'Habit added', tone: 'success' })
     void navigate(from)
@@ -236,6 +257,9 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
             </>
           )}
         </div>
+
+        {/* Count habits: "Track a number" with target and unit. */}
+        {targetField.fields}
 
         <div className="flex flex-wrap gap-2">
           <Button type="submit">Save</Button>

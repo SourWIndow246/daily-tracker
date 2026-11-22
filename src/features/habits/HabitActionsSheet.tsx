@@ -2,6 +2,7 @@ import { Pencil, Undo2 } from 'lucide-react'
 import type { Habit } from '@/core/types'
 import { Button } from '@/ui/Button'
 import { Sheet } from '@/ui/Sheet'
+import { CountAdjuster, type CountAdjusterProps } from './CountAdjuster'
 import { LinkButton } from './LinkButton'
 
 export interface HabitActionsSheetProps {
@@ -10,6 +11,10 @@ export interface HabitActionsSheetProps {
   /** True when the viewed day is today, so the wording can say "today". */
   isToday: boolean
   onUndo: (habit: Habit) => void
+  /** Present for a count habit: shows the amount controls and turns Undo into a reset. */
+  count?: Omit<CountAdjusterProps, 'onSet'>
+  /** Where Edit returns to; Today by default. */
+  from?: string
   onClose: () => void
 }
 
@@ -22,6 +27,8 @@ export function HabitActionsSheet({
   done,
   isToday,
   onUndo,
+  count,
+  from = '/',
   onClose,
 }: HabitActionsSheetProps) {
   return (
@@ -35,7 +42,8 @@ export function HabitActionsSheet({
     >
       {habit && (
         <div className="flex flex-col gap-2">
-          {done && (
+          {count && <CountAdjuster {...count} onSet={onClose} />}
+          {(count ? count.value > 0 : done) && (
             <Button
               variant="secondary"
               className="justify-start"
@@ -45,12 +53,18 @@ export function HabitActionsSheet({
               }}
             >
               <Undo2 aria-hidden="true" className="size-5" />
-              {isToday ? "Undo today's log" : "Undo this day's log"}
+              {count
+                ? isToday
+                  ? "Reset today's count"
+                  : "Reset this day's count"
+                : isToday
+                  ? "Undo today's log"
+                  : "Undo this day's log"}
             </Button>
           )}
           <LinkButton
             to={`/habits/${habit.id}`}
-            state={{ from: '/' }}
+            state={{ from }}
             variant="secondary"
             className="justify-start"
           >

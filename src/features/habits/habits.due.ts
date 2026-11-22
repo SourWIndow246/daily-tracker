@@ -11,10 +11,13 @@ import {
   type WeekProgress,
 } from './habits.logic'
 import { useHabitLogs, useHabits } from './habits.data'
+import { countOnDay } from './habits.count'
 
 export interface DueHabit {
   habit: Habit
   done: boolean
+  /** Progress today for a count habit (0 for ordinary ones). */
+  count: number
   streak: number
 }
 
@@ -36,6 +39,7 @@ export function useDueHabits(
       .map((h) => ({
         habit: h,
         done: logs.some((l) => l.habitId === h.id && l.date === date && l.done),
+        count: countOnDay(h, logs, date),
         streak: currentStreak(h, logs, date, weekStartsOn),
       }))
     return { due, habits, logs }
@@ -69,6 +73,7 @@ export function useHabitBoard(
           habit: h,
           due: isDueOn(h, date, week),
           done: logs.some((l) => l.habitId === h.id && l.date === date && l.done),
+          count: countOnDay(h, logs, date),
           streak: currentStreak(h, logs, date, weekStartsOn),
           week: recentDays(h.id, logs, date, 7),
           progress: weekProgress(h, logs, date, weekStartsOn),

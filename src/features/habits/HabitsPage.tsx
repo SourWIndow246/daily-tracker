@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowDown, ArrowUp, Pencil, Plus, Repeat, Undo2 } from 'lucide-react'
 import { useSelectedDate } from '@/app/selectedDate'
+import { todayKey } from '@/core/dates'
 import * as haptics from '@/core/haptics'
 import { update } from '@/core/repo'
 import type { Habit } from '@/core/types'
@@ -15,6 +16,9 @@ import { IconButton } from '@/ui/IconButton'
 import { PageHeader } from '@/ui/PageHeader'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Skeleton } from '@/ui/Skeleton'
+import { CountProgressText } from './CountProgressText'
+import { CountRingButton } from './CountRingButton'
+import { HabitActionsSheet } from './HabitActionsSheet'
 import { HabitCheck } from './HabitCheck'
 import { HabitIcon } from './HabitIcon'
 import { HabitsTabs } from './HabitsTabs'
@@ -23,7 +27,9 @@ import { StreakBadge } from './StreakBadge'
 import { WeekStrip } from './WeekStrip'
 import { moveHabit, useSetHabitDone } from './habits.data'
 import { useHabitBoard, type BoardHabit } from './habits.due'
+import { isCountHabit } from './habits.count'
 import { streakUnit } from './habits.logic'
+import { useHabitCount } from './useHabitCount'
 
 const scheduleText = (h: Habit): string =>
   h.schedule.kind === 'daily' ? 'Every day' : `${h.schedule.timesPerWeek} times a week`
@@ -54,11 +60,14 @@ interface RowProps {
   index: number
   count: number
   onToggle: () => void
+  /** Opens the amount sheet (count habits only). */
+  onMenu: () => void
   onMove: (dir: -1 | 1) => void
 }
 
-function HabitRow({ row, editOrder, index, count, onToggle, onMove }: RowProps) {
+function HabitRow({ row, editOrder, index, count, onToggle, onMenu, onMove }: RowProps) {
   const { habit, done, streak, week } = row
+  const counting = isCountHabit(habit)
   return (
     <div
       className={cn(
@@ -66,7 +75,18 @@ function HabitRow({ row, editOrder, index, count, onToggle, onMove }: RowProps) 
         done && !editOrder && 'opacity-80',
       )}
     >
-      {!editOrder && (
+      {!editOrder && counting && (
+        <CountRingButton
+          name={habit.name}
+          count={row.count}
+          target={habit.target}
+          unit={habit.unit}
+          color={habit.color}
+          onAdd={onToggle}
+          onMenu={onMenu}
+        />
+      )}
+      {!editOrder && !counting && (
         <button
           type="button"
           aria-pressed={done}
@@ -86,6 +106,14 @@ function HabitRow({ row, editOrder, index, count, onToggle, onMove }: RowProps) 
             <HabitIcon name={habit.icon} className="size-4 shrink-0 text-ink-muted" />
             <span className="min-w-0 font-medium break-words">{habit.name}</span>
           </span>
+          {counting && (
+            <CountProgressText
+              count={row.count}
+              target={habit.target}
+              unit={habit.unit}
+              className="tabular mt-0.5 block text-sm font-medium break-words"
+            />
+          )}
           <span className="mt-1 flex items-center gap-3 text-sm text-ink-muted">
             <WeekStrip days={week} color={habit.color} />
           </span>
@@ -126,6 +154,8 @@ export function HabitsPage() {
   const board = useHabitBoard(date)
   const setDone = useSetHabitDone(board?.logs)
   const [editOrder, setEditOrder] = useState(false)
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const counts = useHabitCount(date)
 
   if (!board) {
     return (
@@ -142,7 +172,12 @@ export function HabitsPage() {
   const doneCount = dueRows.filter((r) => r.done).length
   const habitsOnly = active.map((r) => r.habit)
 
+  const menuRow = menuId ? active.find((r) => r.habit.id === menuId) : undefined
   const toggle = (r: BoardHabit) => {
+    if (isCountHabit(r.habit)) {
+      counts.tap(r.habit, r.count)
+      return
+    }
     if (!r.done && r.due && doneCount + 1 === dueRows.length) haptics.success()
     else haptics.tap()
     void setDone(r.habit.id, date, !r.done)
@@ -204,12 +239,37 @@ export function HabitsPage() {
                 index={active.indexOf(r)}
                 count={active.length}
                 onToggle={() => toggle(r)}
+                onMenu={() => setMenuId(r.habit.id)}
                 onMove={(dir) => void moveHabit(habitsOnly, active.indexOf(r), dir)}
               />
             )}
           />
         </>
       )}
+
+      <HabitActionsSheet
+        habit={menuRow && isCountHabit(menuRow.habit) ? menuRow.habit : null}
+        done={false}
+        isToday={date === todayKey()}
+        from="/habits"
+        onUndo={(h) => {
+          if (menuRow && isCountHabit(h)) counts.set(h, menuRow.count, 0)
+        }}
+        {...(menuRow && isCountHabit(menuRow.habit)
+          ? {
+              count: {
+                value: menuRow.count,
+                target: menuRow.habit.target,
+                unit: menuRow.habit.unit,
+                color: menuRow.habit.color,
+                onChange: (n: number) => {
+                  if (isCountHabit(menuRow.habit)) counts.set(menuRow.habit, menuRow.count, n)
+                },
+              },
+            }
+          : {})}
+        onClose={() => setMenuId(null)}
+      />
 
       {archived.length > 0 && (
         <details className="mt-6">

@@ -15,6 +15,8 @@ import { HabitActionsSheet } from './HabitActionsSheet'
 import { HabitRow } from './HabitRow'
 import { LinkButton } from './LinkButton'
 import { useSetHabitDone } from './habits.data'
+import { isCountHabit } from './habits.count'
+import { useHabitCount } from './useHabitCount'
 import { useDueHabits, type DueHabit } from './habits.due'
 
 /** How many rows show while the card is collapsed. */
@@ -29,6 +31,7 @@ export function HabitsToday({ date }: { date: DateKey }) {
   const reduce = useReducedMotion()
   const moreId = useId()
   const [menuHabit, setMenuHabit] = useState<Habit | null>(null)
+  const counts = useHabitCount(date)
 
   if (!data || !ready) return <Skeleton className="h-32 w-full" />
 
@@ -79,13 +82,14 @@ export function HabitsToday({ date }: { date: DateKey }) {
     }
   }
 
-  const row = ({ habit, done, streak }: DueHabit) => (
+  const row = ({ habit, done, streak, count }: DueHabit) => (
     <li key={habit.id} className="relative flex min-w-0 flex-col">
       <HabitRow
         habit={habit}
         done={done}
         streak={streak}
-        onToggle={() => toggle(habit.id, done)}
+        count={count}
+        onToggle={() => (isCountHabit(habit) ? counts.tap(habit, count) : toggle(habit.id, done))}
         onMenu={() => setMenuHabit(habit)}
       />
       {/* Keyboard and screen-reader route to the same menu; visible only while focused. */}
@@ -100,6 +104,7 @@ export function HabitsToday({ date }: { date: DateKey }) {
     </li>
   )
 
+  const menuRow = menuHabit ? rows.find((r) => r.habit.id === menuHabit.id) : undefined
   const head = canCollapse ? rows.slice(0, COLLAPSED_COUNT) : rows
   const extra = canCollapse ? rows.slice(COLLAPSED_COUNT) : []
   const instant = reduce === true
@@ -176,12 +181,24 @@ export function HabitsToday({ date }: { date: DateKey }) {
         ))}
       <HabitActionsSheet
         habit={menuHabit}
-        done={menuHabit ? rows.some((r) => r.habit.id === menuHabit.id && r.done) : false}
+        done={menuRow?.done ?? false}
         isToday={date === todayKey()}
         onUndo={(h) => {
           haptics.tap()
-          void setDone(h.id, date, false)
+          if (isCountHabit(h)) counts.set(h, menuRow?.count ?? 0, 0)
+          else void setDone(h.id, date, false)
         }}
+        {...(menuHabit && isCountHabit(menuHabit)
+          ? {
+              count: {
+                value: menuRow?.count ?? 0,
+                target: menuHabit.target,
+                unit: menuHabit.unit,
+                color: menuHabit.color,
+                onChange: (n: number) => counts.set(menuHabit, menuRow?.count ?? 0, n),
+              },
+            }
+          : {})}
         onClose={closeMenu}
       />
     </Card>
