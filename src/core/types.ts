@@ -190,6 +190,20 @@ export interface Settings {
   cycleTracking: boolean | null
   /** Where the Today island looks up the weather; null = weather off. Stays on this device. */
   weatherLocation: WeatherLocation | null
+  /** Daily steps goal for the Steps card. */
+  stepsGoal: number
+  /** Android Health Connect sync. Stays on this device: never exported, never synced. */
+  healthConnect: HealthConnectSettings
+}
+
+export interface HealthConnectSettings {
+  /** Connected: sync runs at start and on resume. */
+  enabled: boolean
+  steps: boolean
+  sleep: boolean
+  weight: boolean
+  /** When the last complete sync finished (ms since epoch), or null if none has. */
+  lastSyncAt: number | null
 }
 
 export interface TodayCards {

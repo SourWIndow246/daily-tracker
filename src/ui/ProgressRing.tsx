@@ -23,6 +23,8 @@ export interface ProgressRingProps {
    * accessible value; the arcs are purely visual.
    */
   segments?: readonly RingSegment[]
+  /** Fill from empty when first shown (default). False draws the ring already filled, for screens people open often. */
+  animateIn?: boolean
   /** Skip the progressbar role (use when a wrapping button already carries the name). */
   decorative?: boolean
   /** Content centred inside the ring (keep it short). */
@@ -42,6 +44,7 @@ export function ProgressRing({
   strokeWidth = 8,
   halo,
   segments,
+  animateIn = true,
   decorative,
   children,
   className,
@@ -132,7 +135,7 @@ export function ProgressRing({
               strokeWidth={strokeWidth}
               strokeLinecap="round"
               strokeDasharray={c}
-              initial={{ strokeDashoffset: c }}
+              initial={animateIn ? { strokeDashoffset: c } : false}
               animate={{ strokeDashoffset: c * (1 - ratio) }}
               transition={transition}
               className="stroke-accent"

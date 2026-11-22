@@ -1,11 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router'
+import { isNative } from '@/core/platform'
 import { AboutSection } from './AboutSection'
 import { AccountSection } from './AccountSection'
 import { AppearanceSection } from './AppearanceSection'
 import { DataSection } from './DataSection'
 import { GoalsSection } from './GoalsSection'
+import { HealthConnectSection } from '@/features/healthConnect/HealthConnectSection'
 import { ProfileSection } from './ProfileSection'
 import { RemindersSection } from './RemindersSection'
 import { WeatherSection } from './WeatherSection'
@@ -16,6 +18,7 @@ const BODY: Record<SectionId, () => ReactNode> = {
   appearance: () => <AppearanceSection />,
   goals: () => <GoalsSection />,
   reminders: () => <RemindersSection />,
+  healthConnect: () => <HealthConnectSection />,
   weather: () => <WeatherSection />,
   sync: () => <AccountSection />,
   data: () => <DataSection />,
@@ -25,7 +28,7 @@ const BODY: Record<SectionId, () => ReactNode> = {
 /** One settings screen at /settings/:section: a back link, the page title, then its controls. */
 export function SettingsSubPage() {
   const { section } = useParams()
-  const info = findSection(section)
+  const info = findSection(section, isNative())
   const heading = useRef<HTMLHeadingElement>(null)
   // Screen readers land on the new page's title, as with any navigation.
   useEffect(() => {

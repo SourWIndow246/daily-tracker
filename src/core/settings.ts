@@ -3,12 +3,21 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import { DEFAULT_REMINDERS, migrateReminders } from './reminders'
 import { settingsSchema } from './schema'
-import type { Settings, TodayCards } from './types'
+import type { HealthConnectSettings, Settings, TodayCards } from './types'
 
 const KEY = 'settings'
 
 /** Everything on Today in registry order, except the spend card (reachable from + and Me). */
 export const DEFAULT_TODAY_CARDS: TodayCards = { order: [], hidden: ['money-spend-today'] }
+
+/** Health Connect starts disconnected, with all three kinds of data ready to switch on. */
+export const DEFAULT_HEALTH_CONNECT: HealthConnectSettings = {
+  enabled: false,
+  steps: true,
+  sleep: true,
+  weight: true,
+  lastSyncAt: null,
+}
 
 export const DEFAULT_SETTINGS: Settings = {
   name: '',
@@ -27,6 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   gender: null,
   cycleTracking: null,
   weatherLocation: null,
+  stepsGoal: 10_000,
+  healthConnect: DEFAULT_HEALTH_CONNECT,
 }
 
 /** Whether the cycle tracker is shown: an explicit choice wins, otherwise on for women. */

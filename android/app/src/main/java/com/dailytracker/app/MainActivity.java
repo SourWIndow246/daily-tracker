@@ -25,6 +25,9 @@ public class MainActivity extends BridgeActivity {
         // app theme named by postSplashScreenTheme (no title bar, app background). Must run first.
         SplashScreen.installSplashScreen(this);
         EdgeToEdge.enable(this);
+        // Health Connect plugin (steps, sleep, weight; Kotlin, in ./healthconnect). App-local, so it
+        // is registered here, before super.onCreate, rather than by `cap sync`.
+        registerPlugin(com.dailytracker.app.healthconnect.HealthConnectPlugin.class);
         super.onCreate(savedInstanceState);
         applyOsTheme(getResources().getConfiguration());
     }

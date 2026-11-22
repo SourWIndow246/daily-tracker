@@ -12,4 +12,9 @@
     <string name="shortcut_task_long">Add a new task</string>
     <string name="shortcut_weight_short">Log weight</string>
     <string name="shortcut_weight_long">Log your weight</string>
+    <string name="hc_rationale_title">How Daily Tracker uses Health Connect</string>
+    <string name="hc_rationale_what">Daily Tracker reads your steps, sleep and weight from Health Connect, only the ones you switch on in the app, under Me and Health Connect. It never writes anything back.</string>
+    <string name="hc_rationale_where">What it reads is saved on this phone, in storage that only Daily Tracker can open. It goes to your Daily Tracker account only if you turn on sync, and it is never shared with anyone else.</string>
+    <string name="hc_rationale_control">You can turn each one off in the app, or take access away at any time in Health Connect.</string>
+    <string name="hc_rationale_close">Close</string>
 </resources>
