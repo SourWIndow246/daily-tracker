@@ -106,6 +106,7 @@ const WIDGET_LABEL: Record<string, string> = {
   'health-sleep': 'Sleep',
   'health-water': 'Water',
   'weight-today': 'Weight',
+  'meds-today': 'Medicines',
   'cycle-today': 'Cycle',
   'money-spend-today': 'Spending',
   'journal-today': 'Journal',

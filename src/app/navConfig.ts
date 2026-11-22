@@ -40,6 +40,7 @@ export const NAV_OVERRIDES: Readonly<Record<string, NavOverride>> = {
   },
   weight: { placement: 'me', order: 6.5 },
   cycle: { placement: 'me', order: 6.6 },
+  meds: { placement: 'me', order: 6.7 },
   health: { placement: 'hidden', order: 7 },
   settings: {
     placement: 'tab',
@@ -47,7 +48,7 @@ export const NAV_OVERRIDES: Readonly<Record<string, NavOverride>> = {
     label: 'Me',
     sidebarLabel: 'Settings',
     icon: CircleUser,
-    alsoActiveOn: ['/tasks', '/money', '/journal', '/weight'],
+    alsoActiveOn: ['/tasks', '/money', '/journal', '/weight', '/meds'],
   },
 }
 
