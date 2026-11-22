@@ -16,7 +16,10 @@ export function WeekStrip({ days, color }: { days: readonly RecentDay[]; color: 
         <span
           key={d.date}
           aria-hidden="true"
-          className={cn('size-2 rounded-full', d.done ? catBg[color] : 'bg-line')}
+          className={cn(
+            'size-2 rounded-full',
+            d.done ? catBg[color] : d.neutral ? 'border border-dashed border-line-strong' : 'bg-line',
+          )}
         />
       ))}
     </span>

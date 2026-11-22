@@ -14,7 +14,7 @@ import { CAN_ANIMATE, EASE_IN, EASE_OUT } from '@/ui/motionTokens'
 import { HabitActionsSheet } from './HabitActionsSheet'
 import { HabitRow } from './HabitRow'
 import { LinkButton } from './LinkButton'
-import { useSetHabitDone } from './habits.data'
+import { useSetHabitDone, useSetHabitSkipped } from './habits.data'
 import { useDueHabits, type DueHabit } from './habits.due'
 
 /** How many rows show while the card is collapsed. */
@@ -25,6 +25,7 @@ const listClass = 'flex flex-col divide-y divide-line'
 export function HabitsToday({ date }: { date: DateKey }) {
   const data = useDueHabits(date)
   const setDone = useSetHabitDone(data?.logs)
+  const setSkipped = useSetHabitSkipped(data?.logs)
   const { settings, ready } = useSettingsStatus()
   const reduce = useReducedMotion()
   const moreId = useId()
@@ -32,7 +33,9 @@ export function HabitsToday({ date }: { date: DateKey }) {
 
   if (!data || !ready) return <Skeleton className="h-32 w-full" />
 
-  const { due: rows, habits } = data
+  const { due: rows, habits, paused } = data
+  // Paused: Today shows one calm banner (in TodayPage) and no habits at all.
+  if (paused) return null
   if (rows.length === 0) {
     const noneActive = habits.every((h) => h.archived)
     return (
@@ -64,9 +67,11 @@ export function HabitsToday({ date }: { date: DateKey }) {
 
   const collapsed = settings.habitsCollapsed
   const canCollapse = rows.length > COLLAPSED_COUNT
-  const doneCount = rows.filter((r) => r.done).length
+  // Resting habits are not on today's list: they stay out of the count.
+  const counted = rows.filter((r) => !r.rest)
+  const doneCount = counted.filter((r) => r.done).length
   const toggle = (habitId: string, done: boolean) => {
-    if (!done && doneCount + 1 === rows.length) haptics.success()
+    if (!done && doneCount + 1 === counted.length) haptics.success()
     else haptics.tap()
     void setDone(habitId, date, !done)
   }
@@ -79,12 +84,13 @@ export function HabitsToday({ date }: { date: DateKey }) {
     }
   }
 
-  const row = ({ habit, done, streak }: DueHabit) => (
+  const row = ({ habit, done, streak, rest }: DueHabit) => (
     <li key={habit.id} className="relative flex min-w-0 flex-col">
       <HabitRow
         habit={habit}
         done={done}
         streak={streak}
+        rest={rest}
         onToggle={() => toggle(habit.id, done)}
         onMenu={() => setMenuHabit(habit)}
       />
@@ -115,7 +121,7 @@ export function HabitsToday({ date }: { date: DateKey }) {
               <span
                 aria-live="polite"
                 className="tabular"
-              >{`${doneCount} of ${rows.length} done`}</span>
+              >{counted.length === 0 ? 'Rest day' : `${doneCount} of ${counted.length} done`}</span>
             }
           />
         </div>
@@ -178,6 +184,15 @@ export function HabitsToday({ date }: { date: DateKey }) {
         habit={menuHabit}
         done={menuHabit ? rows.some((r) => r.habit.id === menuHabit.id && r.done) : false}
         isToday={date === todayKey()}
+        rest={menuHabit ? (rows.find((r) => r.habit.id === menuHabit.id)?.rest ?? null) : null}
+        onRest={(h) => {
+          haptics.tap()
+          void setSkipped(h.id, date, true)
+        }}
+        onUndoRest={(h) => {
+          haptics.tap()
+          void setSkipped(h.id, date, false)
+        }}
         onUndo={(h) => {
           haptics.tap()
           void setDone(h.id, date, false)

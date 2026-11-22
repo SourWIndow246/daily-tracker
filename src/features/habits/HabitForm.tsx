@@ -4,6 +4,7 @@ import * as RadioGroup from '@radix-ui/react-radio-group'
 import { HABIT_COLORS, catBg } from '@/ui/colors'
 import { cn } from '@/ui/cn'
 import * as haptics from '@/core/haptics'
+import { useSettings } from '@/core/settings'
 import { create, remove, update } from '@/core/repo'
 import type { CategoryColor, Habit } from '@/core/types'
 import { Button } from '@/ui/Button'
@@ -15,9 +16,11 @@ import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
 import { EmptyState } from '@/ui/EmptyState'
+import { HabitRestDays } from './HabitRestDays'
 import { LinkButton } from './LinkButton'
 import { useHabits } from './habits.data'
 import { suggestIcon } from './habits.logic'
+import { restDaysOf } from './habits.rest'
 import { HABIT_ICONS, HABIT_ICON_NAMES } from './icons'
 
 const optionClass = (selected: boolean) =>
@@ -65,6 +68,9 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
     habit?.schedule.kind === 'weekly' ? habit.schedule.timesPerWeek : startsWeekly ? 1 : 3,
   )
   const [iconTouched, setIconTouched] = useState(Boolean(habit))
+  // rest days: planned weekdays off (daily habits only)
+  const { weekStartsOn } = useSettings()
+  const [restDays, setRestDays] = useState<number[]>(habit ? [...restDaysOf(habit)] : [])
   const [error, setError] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -78,7 +84,13 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
       kind === 'daily'
         ? ({ kind: 'daily' } as const)
         : ({ kind: 'weekly', timesPerWeek: times } as const)
-    const data = { name: name.trim(), icon, color, schedule }
+    const data = {
+      name: name.trim(),
+      icon,
+      color,
+      schedule,
+      restDays: kind === 'daily' ? restDays : [],
+    }
     if (habit) await update('habits', habit.id, data)
     else await create('habits', { ...data, archived: false, order: nextOrder })
     haptics.success()
@@ -236,6 +248,11 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
             </>
           )}
         </div>
+
+        {/* rest days (daily habits only) */}
+        {kind === 'daily' && (
+          <HabitRestDays value={restDays} onChange={setRestDays} weekStartsOn={weekStartsOn} />
+        )}
 
         <div className="flex flex-wrap gap-2">
           <Button type="submit">Save</Button>

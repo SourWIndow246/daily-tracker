@@ -1,5 +1,6 @@
 import { addDays, fromKey, monthRange, rangeKeys, toKey, weekRange } from '@/core/dates'
 import { formatMoney } from '@/core/settings'
+import { isPausedOn, isRestLog, restDaysOf, weekdayOf, type PauseSpan } from '@/features/habits/habits.rest'
 import type {
   DateKey,
   Expense,
@@ -20,6 +21,8 @@ export interface DateRange {
 export interface InsightData {
   habits: Habit[]
   habitLogs: HabitLog[]
+  /** Pauses: every day they cover is neutral for all habits. Absent means none. */
+  pauses?: PauseSpan[]
   moodLogs: MoodLog[]
   sleepLogs: SleepLog[]
   waterLogs: WaterLog[]
@@ -70,8 +73,11 @@ const clamp01 = (n: number): number => Math.min(1, Math.max(0, n))
 
 /** Rows grouped by date once, so scoring a year of days is linear in the data. */
 interface DayIndex {
-  dailyHabits: { id: string; createdKey: DateKey }[]
+  dailyHabits: { id: string; createdKey: DateKey; restDays: ReadonlySet<number> }[]
   doneByDate: Map<DateKey, Set<string>>
+  /** Habits given a one-off rest day, by date. */
+  skippedByDate: Map<DateKey, Set<string>>
+  pauses: PauseSpan[]
   mood: Map<DateKey, number[]>
   sleep: Map<DateKey, number[]>
   water: Map<DateKey, number>
@@ -85,11 +91,13 @@ function push<V>(map: Map<DateKey, V[]>, key: DateKey, value: V): void {
 
 function buildIndex(data: InsightData): DayIndex {
   const doneByDate = new Map<DateKey, Set<string>>()
+  const skippedByDate = new Map<DateKey, Set<string>>()
   for (const l of live(data.habitLogs)) {
-    if (!l.done) continue
-    const set = doneByDate.get(l.date) ?? new Set<string>()
+    const into = l.done ? doneByDate : isRestLog(l) ? skippedByDate : null
+    if (!into) continue
+    const set = into.get(l.date) ?? new Set<string>()
     set.add(l.habitId)
-    doneByDate.set(l.date, set)
+    into.set(l.date, set)
   }
   const mood = new Map<DateKey, number[]>()
   for (const m of live(data.moodLogs)) push(mood, m.date, m.mood)
@@ -100,8 +108,14 @@ function buildIndex(data: InsightData): DayIndex {
   return {
     dailyHabits: live(data.habits)
       .filter((h) => !h.archived && h.schedule.kind === 'daily')
-      .map((h) => ({ id: h.id, createdKey: toKey(new Date(h.createdAt)) })),
+      .map((h) => ({
+        id: h.id,
+        createdKey: toKey(new Date(h.createdAt)),
+        restDays: new Set(restDaysOf(h)),
+      })),
     doneByDate,
+    skippedByDate,
+    pauses: data.pauses ?? [],
     mood,
     sleep,
     water,
@@ -110,9 +124,18 @@ function buildIndex(data: InsightData): DayIndex {
 
 function partsFromIndex(date: DateKey, ix: DayIndex, s: InsightSettings): DayParts {
   const parts: DayParts = {}
-  const due = ix.dailyHabits.filter((h) => h.createdKey <= date)
+  const done = ix.doneByDate.get(date)
+  const skipped = ix.skippedByDate.get(date)
+  const paused = isPausedOn(ix.pauses, date)
+  const weekday = weekdayOf(date)
+  // A neutral day (paused, one-off rest, rest weekday) is not due unless the habit was done anyway.
+  const due = ix.dailyHabits.filter(
+    (h) =>
+      h.createdKey <= date &&
+      (done?.has(h.id) === true ||
+        !(paused || skipped?.has(h.id) === true || h.restDays.has(weekday))),
+  )
   if (due.length > 0) {
-    const done = ix.doneByDate.get(date)
     parts.habits = due.filter((h) => done?.has(h.id)).length / due.length
   }
   const mood = mean(ix.mood.get(date) ?? [])
