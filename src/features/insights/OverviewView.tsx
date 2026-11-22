@@ -7,6 +7,7 @@ import { Stagger, StaggerItem } from '@/ui/Reveal'
 import { RecapEntryCard } from './RecapCards'
 import { WhatAffectsWhatCard } from './WhatAffectsWhatCard'
 import { HeadlineStats } from './HeadlineStats'
+import { pausedDaysIn } from '@/features/habits/habits.rest'
 import { InsightCardsGrid } from './InsightCardsGrid'
 import { MAX_HEATMAP_WEEKS } from './heatmapRange'
 import { YearHeatmap } from './YearHeatmap'
@@ -34,6 +35,7 @@ export function OverviewView({ range }: { range: DateRange }) {
       prevStats: periodStats(prev, data, settings),
       parts: partsMap(yearRange, data, settings),
       scores: scoreMap(yearRange, data, settings),
+      paused: pausedDaysIn(data.pauses ?? [], yearRange.from, yearRange.to),
     }
   }, [data, range, prev, settings, yearFrom, today])
   const cards = useMemo(() => registry.insightCards.filter((c) => !HOSTED_ELSEWHERE.has(c.id)), [])
@@ -48,6 +50,7 @@ export function OverviewView({ range }: { range: DateRange }) {
             <YearHeatmap
               parts={derived.parts}
               scores={derived.scores}
+              paused={derived.paused}
               today={today}
               weekStartsOn={weekStartsOn}
             />

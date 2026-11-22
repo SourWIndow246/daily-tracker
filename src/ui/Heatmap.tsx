@@ -16,6 +16,8 @@ export interface HeatmapProps {
   weeks?: number
   endDate?: DateKey
   weekStartsOn?: 0 | 1
+  /** Days drawn quietly (hatched) when empty: rest and paused days, neither done nor missed. */
+  quiet?: ReadonlySet<DateKey>
   /** Makes each day a button (e.g. navigate to that day). */
   onSelect?: (date: DateKey) => void
   /** Tooltip / accessible text for one day. Default "date: value". */
@@ -43,6 +45,7 @@ export function Heatmap({
   weeks = 12,
   endDate,
   weekStartsOn = 1,
+  quiet,
   onSelect,
   describe = (d, v) => `${d}: ${v}`,
   className,
@@ -91,9 +94,11 @@ export function Heatmap({
         const style = {
           '--d': wave,
           background:
-            pct === 0
-              ? 'var(--surface-2)'
-              : `color-mix(in srgb, ${catVar(color)} ${Math.max(pct, 30)}%, var(--surface-2))`,
+            pct === 0 && quiet?.has(d)
+              ? 'repeating-linear-gradient(135deg, var(--line) 0 1px, var(--surface-2) 1px 4px)'
+              : pct === 0
+                ? 'var(--surface-2)'
+                : `color-mix(in srgb, ${catVar(color)} ${Math.max(pct, 30)}%, var(--surface-2))`,
         } as CSSProperties
         const base = 'heat-cell aspect-square min-w-0 rounded-sm'
         if (future)

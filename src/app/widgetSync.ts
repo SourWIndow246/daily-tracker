@@ -23,6 +23,7 @@ import type { DateKey, Habit, HabitLog } from '@/core/types'
 import { getGlasses, setGlasses } from '@/features/health/water.actions'
 import { setHabitDone } from '@/features/habits/habits.data'
 import { selectDueHabits } from '@/features/habits/habits.due'
+import type { PauseSpan } from '@/features/habits/habits.rest'
 
 // ---- Snapshot -----------------------------------------------------------------------------------
 
@@ -41,6 +42,8 @@ export interface SnapshotInput {
   glasses: number
   waterGoal: number
   weekStartsOn: 0 | 1
+  /** Pauses: a paused day lists no habits (as on Today). */
+  pauses?: readonly PauseSpan[]
 }
 
 /** Today's due habits (the same rule as the Today list) with their done state, plus water. */
@@ -49,7 +52,7 @@ export function buildSnapshot(input: SnapshotInput): WidgetSnapshot {
   const live = [...input.habits]
     .filter((h) => h.deletedAt === null)
     .sort((a, b) => a.order - b.order)
-  const due = selectDueHabits(live, logs, date, input.weekStartsOn)
+  const due = selectDueHabits(live, logs, date, input.weekStartsOn, input.pauses ?? [])
   return {
     v: 1,
     date,
@@ -68,7 +71,7 @@ export function buildSnapshot(input: SnapshotInput): WidgetSnapshot {
 export async function readSnapshot(date: DateKey): Promise<WidgetSnapshot> {
   const settings = await getSettings()
   const { from, to } = weekRange(date, settings.weekStartsOn)
-  const [habits, logs, glasses] = await Promise.all([
+  const [habits, logs, glasses, pauses] = await Promise.all([
     db.habits.filter((h) => h.deletedAt === null).toArray(),
     db.habitLogs
       .where('date')
@@ -76,6 +79,7 @@ export async function readSnapshot(date: DateKey): Promise<WidgetSnapshot> {
       .filter((l) => l.deletedAt === null)
       .toArray(),
     getGlasses(date),
+    db.pauses.filter((p) => p.deletedAt === null).toArray(),
   ])
   return buildSnapshot({
     date,
@@ -84,6 +88,7 @@ export async function readSnapshot(date: DateKey): Promise<WidgetSnapshot> {
     glasses,
     waterGoal: settings.waterGoal,
     weekStartsOn: settings.weekStartsOn,
+    pauses,
   })
 }
 

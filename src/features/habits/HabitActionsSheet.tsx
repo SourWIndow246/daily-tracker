@@ -1,4 +1,4 @@
-import { Pencil, Undo2 } from 'lucide-react'
+import { Moon, Pencil, Undo2 } from 'lucide-react'
 import type { Habit } from '@/core/types'
 import { Button } from '@/ui/Button'
 import { Sheet } from '@/ui/Sheet'
@@ -10,18 +10,26 @@ export interface HabitActionsSheetProps {
   /** True when the viewed day is today, so the wording can say "today". */
   isToday: boolean
   onUndo: (habit: Habit) => void
+  /** Why the habit rests on this day (null = normal day). */
+  rest?: 'rest-day' | 'skipped' | null
+  /** Mark the day as a rest day for this habit. */
+  onRest?: (habit: Habit) => void
+  /** Take the one-off rest day back. */
+  onUndoRest?: (habit: Habit) => void
   onClose: () => void
 }
 
 /**
- * Quick actions for a Today habit tile. Habit logs have no note or skip concept in the data
- * model, so only undo and edit are offered.
+ * Quick actions for a Today habit tile: undo, take (or undo) a one-off rest day, and edit.
  */
 export function HabitActionsSheet({
   habit,
   done,
   isToday,
   onUndo,
+  rest = null,
+  onRest,
+  onUndoRest,
   onClose,
 }: HabitActionsSheetProps) {
   return (
@@ -46,6 +54,32 @@ export function HabitActionsSheet({
             >
               <Undo2 aria-hidden="true" className="size-5" />
               {isToday ? "Undo today's log" : "Undo this day's log"}
+            </Button>
+          )}
+          {!done && rest === null && onRest && (
+            <Button
+              variant="secondary"
+              className="min-h-12 justify-start"
+              onClick={() => {
+                onRest(habit)
+                onClose()
+              }}
+            >
+              <Moon aria-hidden="true" className="size-5" />
+              {isToday ? 'Take a rest day today' : 'Take a rest day'}
+            </Button>
+          )}
+          {rest === 'skipped' && onUndoRest && (
+            <Button
+              variant="secondary"
+              className="min-h-12 justify-start"
+              onClick={() => {
+                onUndoRest(habit)
+                onClose()
+              }}
+            >
+              <Undo2 aria-hidden="true" className="size-5" />
+              Undo rest day
             </Button>
           )}
           <LinkButton
