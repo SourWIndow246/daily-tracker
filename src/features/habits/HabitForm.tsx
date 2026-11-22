@@ -66,9 +66,7 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
     habit?.schedule.kind === 'weekly' ? habit.schedule.timesPerWeek : startsWeekly ? 1 : 3,
   )
   // Remind me (reminders feature): this habit's own reminder time, "HH:mm", or none.
-  const [reminderTime, setReminderTime] = useState<string | undefined>(
-    (habit as (Habit & { reminderTime?: string }) | undefined)?.reminderTime,
-  )
+  const [reminderTime, setReminderTime] = useState<string | undefined>(habit?.reminderTime)
   const [iconTouched, setIconTouched] = useState(Boolean(habit))
   const [error, setError] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)

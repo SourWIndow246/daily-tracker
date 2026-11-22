@@ -26,8 +26,8 @@ export const HORIZON_DAYS = 3
 const LEAD_MS = 5000
 
 export const ROUTE_TODAY = '/'
-/** Where a dose reminder lands: Today, scrolled to the medicine card (hash read by that card). */
-export const ROUTE_MEDS = '/#meds'
+/** Where a dose reminder lands: The medicine page (its Today card is `meds-today`). */
+export const ROUTE_MEDS = '/meds'
 
 // ---- Notification ids -----------------------------------------------------------------------
 // Ids 1 to 3 and 300 to 339 belong to the old repeating reminders (cancelled once, see REMINDER_IDS in

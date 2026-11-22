@@ -127,16 +127,16 @@ describe('NativeEvents', () => {
     await waitFor(() => expect(mocks.syncReminders).toHaveBeenCalledTimes(4))
   })
 
-  it('opens the medicine card when a dose reminder is tapped', async () => {
+  it('opens the medicine page when a dose reminder is tapped', async () => {
     setup(['/money'], 0)
     await waitFor(() => expect(listeners.has('localNotificationActionPerformed')).toBe(true))
     act(() =>
       listeners.get('localNotificationActionPerformed')?.({
         actionId: 'tap',
-        notification: { id: 2000, extra: { route: '/#meds', kind: 'med' } },
+        notification: { id: 2000, extra: { route: '/meds', kind: 'med' } },
       }),
     )
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/meds$/))
   })
 })
 

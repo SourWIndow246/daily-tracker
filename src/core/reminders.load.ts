@@ -5,14 +5,7 @@
 import { liveQuery, type Subscription } from 'dexie'
 import { addDays, todayKey } from './dates'
 import { db } from './db'
-import type {
-  PlanHabit,
-  PlanHabitLog,
-  PlanInputs,
-  PlanMedLog,
-  PlanMedication,
-  PlanPause,
-} from './reminders.inputs'
+import type { PlanInputs } from './reminders.inputs'
 import { getSettings } from './settings'
 import type { DateKey } from './types'
 
@@ -32,41 +25,37 @@ export type PlanData = Pick<
 /** Logs older than this many days cannot change today's or the next days' reminders (week of a weekly habit at most). */
 const LOOKBACK_DAYS = 8
 
-interface Row {
-  deletedAt: number | null
-  date?: DateKey
-}
-
-/** Live rows of a table; empty when the table does not exist (older database layout). */
-async function live<T extends Row>(table: string, since?: DateKey): Promise<T[]> {
-  if (!db.tables.some((t) => t.name === table)) return []
-  const rows = (await db.table(table).toArray()) as T[]
-  return rows.filter((r) => r.deletedAt === null && (!since || (r.date ?? '') >= since))
-}
+/** Live (not soft-deleted) rows, optionally only those dated on or after `since`. */
+const alive = <T extends { deletedAt: number | null; date?: DateKey }>(
+  rows: T[],
+  since?: DateKey,
+): T[] => rows.filter((r) => r.deletedAt === null && (!since || (r.date ?? '') >= since))
 
 export async function readPlanData(): Promise<PlanData> {
   const since = addDays(todayKey(), -LOOKBACK_DAYS)
   const [habits, habitLogs, medications, medLogs, pauses, moods, sleeps, waters] =
     await Promise.all([
-      live<Row & PlanHabit>('habits'),
-      live<Row & PlanHabitLog>('habitLogs', since),
-      live<Row & PlanMedication>('medications'),
-      live<Row & PlanMedLog>('medLogs', since),
-      live<Row & PlanPause>('pauses'),
-      live<Row & { date: DateKey }>('moodLogs', since),
-      live<Row & { date: DateKey }>('sleepLogs', since),
-      live<Row & { date: DateKey; glasses: number }>('waterLogs', since),
+      db.habits.toArray(),
+      db.habitLogs.toArray(),
+      db.medications.toArray(),
+      db.medLogs.toArray(),
+      db.pauses.toArray(),
+      db.moodLogs.toArray(),
+      db.sleepLogs.toArray(),
+      db.waterLogs.toArray(),
     ])
   const waterGlasses: Record<DateKey, number> = {}
-  for (const w of waters) waterGlasses[w.date] = Math.max(waterGlasses[w.date] ?? 0, w.glasses)
+  for (const w of alive(waters, since)) {
+    waterGlasses[w.date] = Math.max(waterGlasses[w.date] ?? 0, w.glasses)
+  }
   return {
-    habits,
-    habitLogs,
-    medications,
-    medLogs,
-    pauses,
-    moodDates: moods.map((m) => m.date),
-    sleepDates: sleeps.map((s) => s.date),
+    habits: alive(habits),
+    habitLogs: alive(habitLogs, since),
+    medications: alive(medications),
+    medLogs: alive(medLogs, since),
+    pauses: alive(pauses),
+    moodDates: alive(moods, since).map((m) => m.date),
+    sleepDates: alive(sleeps, since).map((s) => s.date),
     waterGlasses,
   }
 }

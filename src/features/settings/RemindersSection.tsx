@@ -43,8 +43,7 @@ const KIND_LABEL: Record<ReminderKind, string> = {
 const UPCOMING_COUNT = 5
 
 /** The habit's own reminder time, "HH:mm" (set in the habit form). */
-const habitTime = (h: Habit): string | undefined =>
-  (h as Habit & { reminderTime?: string }).reminderTime
+const habitTime = (h: Habit): string | undefined => h.reminderTime
 
 /** Up to three reminders (water repeats through the day). They fire on this phone only and are not synced. */
 export function RemindersSection() {
