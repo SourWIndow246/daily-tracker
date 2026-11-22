@@ -1,4 +1,4 @@
-import { Check, Pencil, Trash2 } from 'lucide-react'
+import { Check, Pencil, Timer, Trash2 } from 'lucide-react'
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { fromKey } from '@/core/dates'
 import type { Task } from '@/core/types'
@@ -6,6 +6,7 @@ import { AnimatedCheck } from '@/ui/AnimatedCheck'
 import { cn } from '@/ui/cn'
 import { IconButton } from '@/ui/IconButton'
 import { CAN_ANIMATE, spring } from '@/ui/motionTokens'
+import { formatMinutes } from '@/features/focus/focus.stats'
 import type { TaskBucket } from './logic'
 
 const dueFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' })
@@ -19,12 +20,18 @@ export function TaskRow({
   onToggle,
   onEdit,
   onDelete,
+  focusMinutes = 0,
+  onFocus,
 }: {
   task: Task
   bucket: TaskBucket
   onToggle: (t: Task) => void
   onEdit?: (t: Task) => void
   onDelete?: (t: Task) => void
+  /** Total minutes focused on this task. */
+  focusMinutes?: number
+  /** Start a focus session on this task, growing from the tapped button. */
+  onFocus?: (t: Task, origin: { x: number; y: number }) => void
 }) {
   const done = task.doneAt !== null
   const reduce = useReducedMotion()
@@ -38,6 +45,7 @@ export function TaskRow({
       : null,
     bucket === 'upcoming' && task.dueDate ? `Due ${dueFmt.format(fromKey(task.dueDate))}` : null,
     PRIORITY[task.priority] ?? null,
+    focusMinutes > 0 ? `Focused ${formatMinutes(focusMinutes)}` : null,
   ].filter(Boolean)
 
   const body = (
@@ -103,6 +111,16 @@ export function TaskRow({
         </motion.div>
       ) : (
         body
+      )}
+      {onFocus && !done && (
+        <IconButton
+          icon={Timer}
+          label={`Focus on ${task.title}`}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            onFocus(task, { x: r.left + r.width / 2, y: r.top + r.height / 2 })
+          }}
+        />
       )}
       {onEdit && (
         <IconButton icon={Pencil} label={`Edit ${task.title}`} onClick={() => onEdit(task)} />

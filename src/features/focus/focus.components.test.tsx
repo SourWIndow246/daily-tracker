@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import type { Task } from '@/core/types'
+import { TaskRow } from '@/features/tasks/TaskRow'
 import { FocusFinish } from './FocusFinish'
 import { FocusPill } from './FocusPill'
 import { FocusStatsLine, TaskFocusTime } from './FocusStats'
@@ -119,5 +121,30 @@ describe('FocusPill and stats', () => {
     expect(container).toBeEmptyDOMElement()
     rerender(<TaskFocusTime minutes={80} />)
     expect(container).toHaveTextContent('Focused 1 h 20 min')
+  })
+})
+
+describe('TaskRow focus action', () => {
+  it('shows total focused time and starts focus from the button', async () => {
+    const onFocus = vi.fn()
+    const task = {
+      id: 't1',
+      title: LONG,
+      dueDate: null,
+      doneAt: null,
+      priority: 2,
+    } as unknown as Task
+    render(
+      <TaskRow
+        task={task}
+        bucket="someday"
+        onToggle={() => {}}
+        focusMinutes={80}
+        onFocus={onFocus}
+      />,
+    )
+    expect(screen.getByText(/Focused 1 h 20 min/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: `Focus on ${LONG}` }))
+    expect(onFocus).toHaveBeenCalledWith(task, { x: expect.any(Number), y: expect.any(Number) })
   })
 })

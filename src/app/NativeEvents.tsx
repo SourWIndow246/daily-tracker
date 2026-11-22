@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { getSettings, useSettings } from '@/core/settings'
 import { syncNow } from '@/core/sync'
+import { focusUi } from '@/features/focus/focus.ui'
 import { backAction } from './backAction'
 
 interface Handle {
@@ -50,6 +51,8 @@ export function NativeEvents() {
 
       keep(
         await App.addListener('backButton', () => {
+          // The focus view sits above everything: back minimises it (the timer keeps running).
+          if (focusUi.isShowing()) return focusUi.minimise()
           const { navigate: go, location: loc } = nav.current
           const action = backAction({ pathname: loc.pathname, hasHistory: loc.key !== 'default' })
           if (action === 'back') void go(-1)

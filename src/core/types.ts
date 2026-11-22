@@ -262,6 +262,8 @@ export interface Settings {
   cycleTracking: boolean | null
   /** Where the Today island looks up the weather; null = weather off. Stays on this device. */
   weatherLocation: WeatherLocation | null
+  /** Focus timer lengths in minutes. Stays on this device. */
+  focus: { minutes: number; breakMinutes: number }
 }
 
 export interface TodayCards {

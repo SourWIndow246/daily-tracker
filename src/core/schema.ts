@@ -265,5 +265,9 @@ export const settingsSchema = z
     gender: z.enum(['female', 'male', 'nonbinary', 'unspecified']).nullable(),
     cycleTracking: z.boolean().nullable(),
     weatherLocation: weatherLocationSchema.nullable(),
+    focus: z.object({
+      minutes: z.number().int().min(1).max(180),
+      breakMinutes: z.number().int().min(1).max(60),
+    }),
   })
   .partial() satisfies z.ZodType<Partial<Settings>>
