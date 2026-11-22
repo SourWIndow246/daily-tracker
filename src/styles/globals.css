@@ -695,3 +695,16 @@ html[data-keyboard='open'] main#main {
     inset 0 0 0 1px rgb(255 255 255 / 0.06),
     var(--shadow-2);
 }
+
+/* One quiet fade on a freshly auto-posted expense: a colour fade only, fine under reduced motion. */
+@keyframes post-highlight {
+  from {
+    background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.post-highlight {
+  animation: post-highlight 600ms ease-out 1 both;
+}

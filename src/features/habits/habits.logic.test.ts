@@ -225,7 +225,7 @@ describe('weekProgress', () => {
     // Sun 2026-03-01 belongs to the previous week when weeks start on Monday.
     const l = logs('2026-03-01', '2026-03-02', '2026-03-04', '2026-03-04')
     const p = weekProgress(weekly(2), l, WED, 1)
-    expect(p).toEqual({ count: 2, target: 2, met: true, doneToday: true })
+    expect(p).toEqual({ count: 2, target: 2, met: true, doneToday: true, neutral: false })
     expect(weekProgressText(p)).toBe('2 of 2 this week')
   })
   it('respects a Sunday week start', () => {

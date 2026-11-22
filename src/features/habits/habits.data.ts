@@ -34,10 +34,47 @@ export async function setHabitDone(
   try {
     const existing = logs.filter((l) => l.habitId === habitId && l.date === date)
     if (existing.length === 0) await create('habitLogs', { habitId, date, done })
-    else await Promise.all(existing.map((l) => update('habitLogs', l.id, { done })))
+    else {
+      // Doing it clears a rest day on the same day; undoing it leaves the day plain.
+      const patch = done ? { done, skipped: false } : { done }
+      await Promise.all(existing.map((l) => update('habitLogs', l.id, patch)))
+    }
   } finally {
     inFlight.delete(key)
   }
+}
+
+/**
+ * Mark (or un-mark) a one-off rest day for a habit: neither done nor missed. Keeps one log per
+ * habit+day like `setHabitDone`; resting a day clears `done`.
+ */
+export async function setHabitSkipped(
+  habitId: string,
+  date: DateKey,
+  skipped: boolean,
+  logs: readonly HabitLog[],
+): Promise<void> {
+  const key = `${habitId}|${date}`
+  if (inFlight.has(key)) return
+  inFlight.add(key)
+  try {
+    const existing = logs.filter((l) => l.habitId === habitId && l.date === date)
+    // Built apart from the calls so the log fields can be added to the data model separately.
+    const patch = { done: false, skipped }
+    if (existing.length === 0) {
+      if (skipped) await create('habitLogs', { habitId, date, ...patch })
+    } else await Promise.all(existing.map((l) => update('habitLogs', l.id, patch)))
+  } finally {
+    inFlight.delete(key)
+  }
+}
+
+export function useSetHabitSkipped(logs: readonly HabitLog[] | undefined) {
+  return useCallback(
+    (habitId: string, date: DateKey, skipped: boolean) =>
+      setHabitSkipped(habitId, date, skipped, logs ?? []),
+    [logs],
+  )
 }
 
 /** Callback bound to the current logs. */
@@ -87,10 +124,12 @@ export function writeHabitCount(
       await db.habitLogs.where('[habitId+date]').equals([habit.id, date]).toArray()
     ).filter((l) => l.deletedAt === null)
     const current = countOnDay(habit, existing, date)
-    const patch = countPatch(next(current), habit.target)
+    const counted = countPatch(next(current), habit.target)
+    // Finishing the day makes it an ordinary done day, never a rest day.
+    const patch = counted.done ? { ...counted, skipped: false } : counted
     if (existing.length === 0) await create('habitLogs', { habitId: habit.id, date, ...patch })
     else await Promise.all(existing.map((l) => update('habitLogs', l.id, patch)))
-    return patch.count
+    return counted.count
   }
   const prev = countQueue.get(key) ?? Promise.resolve()
   const p = prev.then(run, run)

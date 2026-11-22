@@ -1,10 +1,13 @@
 import { createElement, lazy, Suspense } from 'react'
 import { ChartLine } from 'lucide-react'
 import type { FeatureModule } from '@/app/feature'
+import { inRecapWindow } from './recap.logic'
+import { RecapTodayCard } from './RecapCards'
 import { Skeleton } from '@/ui/Skeleton'
 
 // Everything heavy (Recharts, the page) loads on demand so it stays out of the initial bundle.
 const InsightsPage = lazy(() => import('./InsightsPage'))
+const MonthRecap = lazy(() => import('./MonthRecap'))
 const WeeklyReviewCard = lazy(() =>
   import('./WeeklyReviewCard').then((m) => ({ default: m.WeeklyReviewCard })),
 )
@@ -26,8 +29,22 @@ export const module: FeatureModule = {
         createElement(InsightsPage),
       ),
     },
+    {
+      // Full-screen recap; closing it (or Android back) returns to where it was opened from.
+      path: '/recap',
+      element: createElement(Suspense, { fallback: null }, createElement(MonthRecap)),
+    },
   ],
   nav: { label: 'Insights', icon: ChartLine, path: '/insights', order: 3, mobileTab: true },
+  todayWidgets: [
+    {
+      id: 'recap-today',
+      order: 80,
+      size: 'md',
+      when: () => inRecapWindow(new Date()),
+      Component: RecapTodayCard,
+    },
+  ],
   insightCards: [
     { id: 'insights-weekly-review', order: 0, Component: WeeklyReviewCard },
     { id: 'insights-streaks', order: 1, Component: StreakLeaderboardCard },

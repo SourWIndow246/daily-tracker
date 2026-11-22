@@ -124,6 +124,13 @@ describe('countStats', () => {
     expect(s.days).toBe(3)
     expect(s.average).toBe(2)
   })
+  it('leaves rest days out of the average unless something was logged on them', () => {
+    const young = { ...habit, createdAt: new Date('2026-03-08T09:00:00').getTime() }
+    const rest = (d: string) => d === '2026-03-08' || d === '2026-03-09'
+    const s = countStats(young, [log('2026-03-09', 6), log('2026-03-10', 10)], today, 30, rest)
+    expect(s.days).toBe(2)
+    expect(s.average).toBe(8)
+  })
   it('has no best day when nothing was logged', () => {
     expect(countStats(habit, [], today).best).toBeNull()
     expect(countStats(habit, [], today).average).toBe(0)

@@ -21,12 +21,16 @@ export const DEFAULT_SETTINGS: Settings = {
   goalWeightKg: null,
   lastPulledAt: 0,
   reminders: DEFAULT_REMINDERS,
+  medicineReminders: true,
+  skipIfLogged: true,
   onboarded: false,
   habitsCollapsed: false,
   todayCards: DEFAULT_TODAY_CARDS,
   gender: null,
   cycleTracking: null,
   weatherLocation: null,
+  appLock: null,
+  focus: { minutes: 25, breakMinutes: 5 },
 }
 
 /** Whether the cycle tracker is shown: an explicit choice wins, otherwise on for women. */

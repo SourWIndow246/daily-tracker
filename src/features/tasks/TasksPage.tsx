@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ListChecks, Plus } from 'lucide-react'
+import { ListChecks, Plus, Timer } from 'lucide-react'
 import { todayKey } from '@/core/dates'
 import { remove, restore, update, useRows } from '@/core/repo'
 import type { Task } from '@/core/types'
@@ -11,6 +11,11 @@ import { PageHeader } from '@/ui/PageHeader'
 import { Sheet } from '@/ui/Sheet'
 import { Skeleton } from '@/ui/Skeleton'
 import { useToast } from '@/ui/Toast'
+import { startFocus, useFocusSessions } from '@/features/focus/focus.data'
+import { totals, perTask } from '@/features/focus/focus.stats'
+import { FocusStatsLine } from '@/features/focus/FocusStats'
+import { FocusLengths } from '@/features/focus/FocusLengths'
+import { useSettings } from '@/core/settings'
 import { toggleTask } from './actions'
 import { BUCKET_ORDER, groupTasks, isClearable, type TaskBucket } from './logic'
 import { QuickAddTask } from './QuickAddTask'
@@ -27,6 +32,9 @@ const TITLES: Record<TaskBucket, string> = {
 
 export default function TasksPage() {
   const tasks = useRows('tasks')
+  const sessions = useFocusSessions()
+  const { weekStartsOn } = useSettings()
+  const [lengths, setLengths] = useState(false)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Task | null>(null)
   const { toast } = useToast()
@@ -36,6 +44,8 @@ export default function TasksPage() {
   if (!tasks) return <Skeleton className="h-40 w-full" />
 
   const groups = groupTasks(tasks, today)
+  const stats = totals(sessions ?? [], today, weekStartsOn)
+  const taskMinutes = perTask(sessions ?? [])
   const clearable = groups.done.filter((t) => isClearable(t, now))
 
   async function onDelete(t: Task) {
@@ -62,12 +72,25 @@ export default function TasksPage() {
       <PageHeader
         title="Tasks"
         action={
-          <Button onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" className="size-4" />
-            Add task
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                void startFocus({}, { x: r.left + r.width / 2, y: r.top + r.height / 2 })
+              }}
+            >
+              <Timer aria-hidden="true" className="size-4" />
+              Start focus
+            </Button>
+            <Button onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" className="size-4" />
+              Add task
+            </Button>
+          </div>
         }
       />
+      <FocusStatsLine today={stats.today} week={stats.week} />
       {tasks.length === 0 ? (
         <EmptyState
           icon={ListChecks}
@@ -95,6 +118,8 @@ export default function TasksPage() {
                     onToggle={(x) => void toggleTask(x)}
                     onEdit={setEditing}
                     onDelete={(x) => void onDelete(x)}
+                    focusMinutes={taskMinutes.get(t.id) ?? 0}
+                    onFocus={(x, o) => void startFocus({ taskId: x.id, title: x.title }, o)}
                   />
                 )}
               />
@@ -107,6 +132,12 @@ export default function TasksPage() {
           ))}
         </div>
       )}
+      <Button variant="ghost" className="mt-4" onClick={() => setLengths(true)}>
+        Focus timer lengths
+      </Button>
+      <Sheet open={lengths} onOpenChange={setLengths} title="Focus timer lengths">
+        <FocusLengths />
+      </Sheet>
       <Sheet open={adding} onOpenChange={setAdding} title="Add task">
         <QuickAddTask onDone={() => setAdding(false)} />
       </Sheet>

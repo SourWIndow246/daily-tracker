@@ -6,6 +6,7 @@ import { AccountSection } from './AccountSection'
 import { AppearanceSection } from './AppearanceSection'
 import { DataSection } from './DataSection'
 import { GoalsSection } from './GoalsSection'
+import { LockSection } from './LockSection'
 import { ProfileSection } from './ProfileSection'
 import { RemindersSection } from './RemindersSection'
 import { WeatherSection } from './WeatherSection'
@@ -17,6 +18,7 @@ const BODY: Record<SectionId, () => ReactNode> = {
   goals: () => <GoalsSection />,
   reminders: () => <RemindersSection />,
   weather: () => <WeatherSection />,
+  lock: () => <LockSection />,
   sync: () => <AccountSection />,
   data: () => <DataSection />,
   about: () => <AboutSection />,

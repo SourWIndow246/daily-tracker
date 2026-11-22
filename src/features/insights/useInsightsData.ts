@@ -9,6 +9,7 @@ import type { InsightData } from './insights.logic'
  */
 export function useInsightsData(from: DateKey, to: DateKey): InsightData | undefined {
   const habits = useRows('habits')
+  const pauses = useRows('pauses')
   const habitLogs = useRowsInRange('habitLogs', from, to)
   const moodLogs = useRowsInRange('moodLogs', from, to)
   const sleepLogs = useRowsInRange('sleepLogs', from, to)
@@ -17,9 +18,18 @@ export function useInsightsData(from: DateKey, to: DateKey): InsightData | undef
   const expenses = useRowsInRange('expenses', from, to)
 
   return useMemo(() => {
-    if (!habits || !habitLogs || !moodLogs || !sleepLogs || !waterLogs || !workouts || !expenses) {
+    if (
+      !habits ||
+      !pauses ||
+      !habitLogs ||
+      !moodLogs ||
+      !sleepLogs ||
+      !waterLogs ||
+      !workouts ||
+      !expenses
+    ) {
       return undefined
     }
-    return { habits, habitLogs, moodLogs, sleepLogs, waterLogs, workouts, expenses }
-  }, [habits, habitLogs, moodLogs, sleepLogs, waterLogs, workouts, expenses])
+    return { habits, pauses, habitLogs, moodLogs, sleepLogs, waterLogs, workouts, expenses }
+  }, [habits, pauses, habitLogs, moodLogs, sleepLogs, waterLogs, workouts, expenses])
 }

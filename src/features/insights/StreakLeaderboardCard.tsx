@@ -16,7 +16,10 @@ export function StreakLeaderboardCard() {
   const today = todayKey()
   const data = useInsightsData(addDays(today, -LOOKBACK_DAYS), today)
   const streaks = useMemo(
-    () => (data ? topStreaks(data.habits, data.habitLogs, today, settings.weekStartsOn) : null),
+    () =>
+      data
+        ? topStreaks(data.habits, data.habitLogs, today, settings.weekStartsOn, 5, data.pauses)
+        : null,
     [data, today, settings.weekStartsOn],
   )
   return (

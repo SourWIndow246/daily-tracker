@@ -3,6 +3,7 @@ import {
   CloudSun,
   Database,
   Info,
+  Lock,
   Palette,
   RefreshCw,
   Target,
@@ -12,7 +13,7 @@ import {
 import type { CategoryColor } from '@/core/types'
 
 export type SectionId =
-  'profile' | 'appearance' | 'goals' | 'reminders' | 'weather' | 'sync' | 'data' | 'about'
+  'profile' | 'appearance' | 'goals' | 'reminders' | 'weather' | 'lock' | 'sync' | 'data' | 'about'
 
 export interface SectionInfo {
   id: SectionId
@@ -28,6 +29,7 @@ export const SECTIONS: readonly SectionInfo[] = [
   { id: 'goals', label: 'Goals and units', icon: Target },
   { id: 'reminders', label: 'Reminders', icon: Bell },
   { id: 'weather', label: 'Weather', icon: CloudSun },
+  { id: 'lock', label: 'App lock', icon: Lock },
   { id: 'sync', label: 'Sync and account', icon: RefreshCw },
   { id: 'data', label: 'Backup and data', icon: Database },
   { id: 'about', label: 'About', icon: Info },

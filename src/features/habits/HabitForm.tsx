@@ -5,6 +5,7 @@ import { HABIT_COLORS, catBg } from '@/ui/colors'
 import { cn } from '@/ui/cn'
 import { todayKey } from '@/core/dates'
 import * as haptics from '@/core/haptics'
+import { useSettings } from '@/core/settings'
 import { create, remove, update } from '@/core/repo'
 import type { CategoryColor, Habit } from '@/core/types'
 import { Button } from '@/ui/Button'
@@ -17,9 +18,12 @@ import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
 import { EmptyState } from '@/ui/EmptyState'
 import { useTargetFields } from './useTargetFields'
+import { HabitReminderField } from './HabitReminderField'
+import { HabitRestDays } from './HabitRestDays'
 import { LinkButton } from './LinkButton'
 import { reevaluateDay, useHabits } from './habits.data'
 import { suggestIcon } from './habits.logic'
+import { restDaysOf } from './habits.rest'
 import { HABIT_ICONS, HABIT_ICON_NAMES } from './icons'
 
 const optionClass = (selected: boolean) =>
@@ -66,7 +70,12 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
   const [times, setTimes] = useState(
     habit?.schedule.kind === 'weekly' ? habit.schedule.timesPerWeek : startsWeekly ? 1 : 3,
   )
+  // Remind me (reminders feature): this habit's own reminder time, "HH:mm", or none.
+  const [reminderTime, setReminderTime] = useState<string | undefined>(habit?.reminderTime)
   const [iconTouched, setIconTouched] = useState(Boolean(habit))
+  // rest days: planned weekdays off (daily habits only)
+  const { weekStartsOn } = useSettings()
+  const [restDays, setRestDays] = useState<number[]>(habit ? [...restDaysOf(habit)] : [])
   const [error, setError] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const targetField = useTargetFields(habit) // count habits: target + unit
@@ -83,7 +92,14 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
         : ({ kind: 'weekly', timesPerWeek: times } as const)
     const counted = targetField.resolve()
     if (!counted) return
-    const base = { name: name.trim(), icon, color, schedule }
+    const base = {
+      name: name.trim(),
+      icon,
+      color,
+      schedule,
+      reminderTime,
+      restDays: kind === 'daily' ? restDays : [],
+    }
     // On edit, undefined clears target and unit; on create they are simply left off.
     if (habit) await update('habits', habit.id, { ...base, ...counted })
     else {
@@ -254,8 +270,16 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
           )}
         </div>
 
+        {/* rest days (daily habits only) */}
+        {kind === 'daily' && (
+          <HabitRestDays value={restDays} onChange={setRestDays} weekStartsOn={weekStartsOn} />
+        )}
+
         {/* Count habits: "Track a number" with target and unit. */}
         {targetField.fields}
+
+        {/* Remind me: owned by the reminders feature (HabitReminderField). */}
+        <HabitReminderField value={reminderTime} onChange={setReminderTime} />
 
         <div className="flex flex-wrap gap-2">
           <Button type="submit">Save</Button>

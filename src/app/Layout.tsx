@@ -8,6 +8,7 @@ import { CAN_ANIMATE, spring } from '@/ui/motionTokens'
 import { Skeleton } from '@/ui/Skeleton'
 import { ErrorBoundary } from './ErrorBoundary'
 import { prefetchRoute } from './prefetchScreens'
+import { FocusHost } from '@/features/focus/FocusHost'
 import { QuickAddSheet } from './QuickAddSheet'
 import { SyncIndicator } from './SyncIndicator'
 import { useRegistry, type NavEntry } from './registry'
@@ -254,6 +255,8 @@ export function Layout() {
           <Tab key={item.path} item={item} pathname={location.pathname} />
         ))}
       </nav>
+
+      <FocusHost />
 
       <QuickAddSheet
         actions={registry.quickAdd}

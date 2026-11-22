@@ -139,6 +139,29 @@ describe('HabitsToday with a count habit', () => {
   })
 })
 
+describe('count habit on a rest day', () => {
+  it('shows Rest day but can still be counted, and finishing clears the rest', async () => {
+    const h = await newCountHabit('Read', { target: 2, unit: 'pages' })
+    await create('habitLogs', { habitId: h.id, date: todayKey(), done: false, skipped: true })
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <HabitsToday date={todayKey()} />
+      </MemoryRouter>,
+    )
+    const row = await screen.findByRole('button', { name: /Read/ })
+    expect(within(row).getByText('Rest day')).toBeInTheDocument()
+    await user.click(row)
+    await user.click(row)
+    await waitFor(async () => {
+      const logs = await logsOf(h.id)
+      expect(logs).toHaveLength(1)
+      expect(logs[0]).toMatchObject({ count: 2, done: true, skipped: false })
+    })
+    await waitFor(() => expect(within(row).queryByText('Rest day')).not.toBeInTheDocument())
+  })
+})
+
 describe('HabitsPage with a count habit', () => {
   it('shows the ring button and adds on tap', async () => {
     const h = await newCountHabit()

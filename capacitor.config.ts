@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
     // with "Error injecting safe area CSS", leaving the header under the status bar.)
     SystemBars: { insetsHandling: 'native', initialViewportFitValueHint: 'cover' },
     // Edge-to-edge apps must opt in to resizing for the keyboard, or inputs end up behind it.
+    // Hides the app in Recents and blocks screenshots. Off at start; the app turns it on only while the app lock is on.
+    PrivacyScreen: { enable: false },
     Keyboard: { resize: 'body', resizeOnFullScreen: true },
   },
 }

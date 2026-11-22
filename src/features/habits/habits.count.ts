@@ -109,13 +109,15 @@ export interface CountStats {
 
 /**
  * Average per day over the last `windowDays` days ending at `today` (fewer if the habit is newer),
- * and the best day ever. Not-yet-existing days do not drag the average down.
+ * and the best day ever. Not-yet-existing days and neutral days (rest days, pauses) do not drag
+ * the average down.
  */
 export function countStats(
   habit: CountHabitLike & { createdAt: number },
   logs: readonly CountLogLike[],
   today: DateKey,
   windowDays = 30,
+  isNeutral: (d: DateKey) => boolean = () => false,
 ): CountStats {
   const per = new Map<DateKey, number>()
   for (const l of logs) {
@@ -132,9 +134,13 @@ export function countStats(
   const created = toKey(new Date(habit.createdAt))
   const from = addDays(today, -(windowDays - 1))
   const start = from > created ? from : created
-  const days = start > today ? 0 : rangeKeys(start, today).length
+  // Rest days and pauses are left out of the average, unless something was logged on them anyway.
+  const counted = (start > today ? [] : rangeKeys(start, today)).filter(
+    (d) => !isNeutral(d) || (per.get(d) ?? 0) > 0,
+  )
+  const days = counted.length
   let sum = 0
-  for (const d of days > 0 ? rangeKeys(start, today) : []) sum += per.get(d) ?? 0
+  for (const d of counted) sum += per.get(d) ?? 0
   return { average: days > 0 ? sum / days : 0, best, days }
 }
 
