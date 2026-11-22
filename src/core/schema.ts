@@ -49,6 +49,10 @@ export const categoryColorSchema = z.enum([
   'stone',
 ])
 
+const isUnique = (a: readonly number[]) => new Set(a).size === a.length
+const isStrictlyAscending = (a: readonly string[]) =>
+  a.every((v, i) => i === 0 || (a[i - 1] ?? '') < v)
+
 const nonEmpty = z.string().trim().min(1)
 const minor = z.number().int()
 // Mirrors the CHECK constraints in supabase/migrations/0001_init.sql: keep the two in step, or one
@@ -56,6 +60,7 @@ const minor = z.number().int()
 const note = z.string().max(5000)
 const smallInt = z.number().int().max(1_000_000)
 const epochMs = z.number().int()
+const monthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected YYYY-MM')
 
 // ---- New-row input schemas (what callers supply to create/update) ----
 export const newRowSchemas = {
@@ -69,8 +74,22 @@ export const newRowSchemas = {
     ]),
     archived: z.boolean(),
     order: z.number(),
+    target: z.number().int().min(2).max(100_000).optional(),
+    unit: nonEmpty.max(24).optional(),
+    restDays: z
+      .array(z.number().int().min(0).max(6))
+      .max(7)
+      .refine(isUnique, 'Duplicate weekday')
+      .optional(),
+    reminderTime: timeSchema.optional(),
   }),
-  habitLogs: z.object({ habitId: z.uuid(), date: dateKeySchema, done: z.boolean() }),
+  habitLogs: z.object({
+    habitId: z.uuid(),
+    date: dateKeySchema,
+    done: z.boolean(),
+    count: z.number().int().min(0).max(1_000_000).optional(),
+    skipped: z.boolean().optional(),
+  }),
   moodLogs: z.object({
     date: dateKeySchema,
     mood: scale5,
@@ -84,6 +103,7 @@ export const newRowSchemas = {
     wakeTime: timeSchema,
     hours: z.number().min(0).max(24),
     quality: scale5,
+    source: z.enum(['manual', 'health-connect']).optional(),
   }),
   waterLogs: z.object({ date: dateKeySchema, glasses: smallInt.min(0) }),
   workouts: z.object({
@@ -98,6 +118,7 @@ export const newRowSchemas = {
     amount: minor.min(0),
     category: nonEmpty.max(80),
     note: note.optional(),
+    recurringId: z.uuid().optional(),
   }),
   budgets: z.object({ category: nonEmpty.max(80), monthlyLimit: minor.min(0) }),
   tasks: z.object({
@@ -116,7 +137,7 @@ export const newRowSchemas = {
     time: timeSchema.optional(),
     weightKg: z.number().min(1).max(1000),
     note: note.optional(),
-    source: z.enum(['manual', 'import']).optional(),
+    source: z.enum(['manual', 'import', 'health-connect']).optional(),
   }),
   periodLogs: z.object({
     date: dateKeySchema,
@@ -131,6 +152,45 @@ export const newRowSchemas = {
     order: z.number(),
   }),
   badHabitLogs: z.object({ badHabitId: z.uuid(), date: dateKeySchema, clean: z.boolean() }),
+  pauses: z.object({ from: dateKeySchema, until: dateKeySchema.nullable(), note: note.optional() }),
+  stepLogs: z.object({
+    date: dateKeySchema,
+    steps: z.number().int().min(0).max(200_000),
+    source: z.enum(['manual', 'health-connect']),
+  }),
+  medications: z.object({
+    name: nonEmpty.max(80),
+    dose: z.string().max(40).optional(),
+    times: z
+      .array(timeSchema)
+      .min(1)
+      .max(6)
+      .refine(isStrictlyAscending, 'Times must be sorted and unique'),
+    archived: z.boolean(),
+    order: z.number(),
+    note: note.optional(),
+  }),
+  medLogs: z.object({
+    medicationId: z.uuid(),
+    date: dateKeySchema,
+    slot: z.number().int().min(0).max(5),
+    taken: z.boolean(),
+  }),
+  focusSessions: z.object({
+    date: dateKeySchema,
+    startedAt: epochMs.min(0),
+    minutes: z.number().int().min(1).max(600),
+    taskId: z.uuid().nullable(),
+    label: z.string().max(80).optional(),
+  }),
+  recurringExpenses: z.object({
+    amount: minor.min(1),
+    category: nonEmpty.max(80),
+    note: note.optional(),
+    dayOfMonth: z.number().int().min(1).max(31),
+    startMonth: monthKeySchema,
+    active: z.boolean(),
+  }),
 } satisfies { [T in TableName]: z.ZodType<NewRow<T>> }
 
 // ---- Full row schemas (use on imports and rows pulled from the server) ----
@@ -158,6 +218,12 @@ export const rowSchemas = {
   periodLogs: baseRowSchema.extend(newRowSchemas.periodLogs.shape),
   badHabits: baseRowSchema.extend(newRowSchemas.badHabits.shape),
   badHabitLogs: baseRowSchema.extend(newRowSchemas.badHabitLogs.shape),
+  pauses: baseRowSchema.extend(newRowSchemas.pauses.shape),
+  stepLogs: baseRowSchema.extend(newRowSchemas.stepLogs.shape),
+  medications: baseRowSchema.extend(newRowSchemas.medications.shape),
+  medLogs: baseRowSchema.extend(newRowSchemas.medLogs.shape),
+  focusSessions: baseRowSchema.extend(newRowSchemas.focusSessions.shape),
+  recurringExpenses: baseRowSchema.extend(newRowSchemas.recurringExpenses.shape),
 } satisfies { [T in TableName]: z.ZodType<RowOf<T>> }
 
 // ---- Reminders (device-local, part of settings) ----
