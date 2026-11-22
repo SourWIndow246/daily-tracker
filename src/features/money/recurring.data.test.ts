@@ -59,7 +59,7 @@ describe('runRecurringPosting', () => {
     await addRecurring({ amount: 100, category: 'Bills', dayOfMonth: 1 }, '2026-11-01')
     await runRecurringPosting('2026-11-10')
     const [row] = await live()
-    await remove('expenses', row!.id)
+    await remove('expenses', (row?.id as string))
     await runRecurringPosting('2026-11-11')
     expect(await live()).toHaveLength(0)
     await runRecurringPosting('2026-12-02')

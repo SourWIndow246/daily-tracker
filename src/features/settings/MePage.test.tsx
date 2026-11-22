@@ -98,12 +98,12 @@ describe('Me overview', () => {
     expect(await screen.findByRole('link', { name: /^Add your name/ })).toBeVisible()
   })
 
-  it('links to Tasks, Money, Journal, Weight and Health (which lives in Trends)', () => {
+  it('links to Tasks, Money, Journal, Weight, Medicines and Health (which lives in Trends)', () => {
     renderAt()
     const hrefs = group('Your logs')
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/tasks', '/money', '/journal', '/weight', '/health'])
+    expect(hrefs).toEqual(['/tasks', '/money', '/journal', '/weight', '/meds', '/health'])
     expect(group('Your logs').getByRole('link', { name: /^Tasks/ })).toBeVisible()
   })
 

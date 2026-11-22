@@ -41,7 +41,7 @@ describe('Money page, Recurring tab', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add recurring' }))
     await userEvent.type(await screen.findByLabelText('Name or note'), 'Gym')
     await userEvent.type(screen.getByLabelText('Amount per month (INR)'), '999')
-    await userEvent.click(screen.getAllByRole('button', { name: 'Add recurring' }).at(-1)!)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add recurring' }).at(-1) as HTMLElement)
     await waitFor(async () => expect(await db.recurringExpenses.count()).toBe(1))
     expect(await screen.findByText(/Gym · ₹999 · on the/)).toBeInTheDocument()
   })

@@ -181,8 +181,8 @@ describe('two devices', () => {
     const planB = planPostings([r], [], '2026-11-06')
     expect(planA).toEqual(planB)
     const rows = [
-      post({ id: 'A', date: planA[0]!.date, createdAt: 100 }),
-      post({ id: 'B', date: planB[0]!.date, createdAt: 101 }),
+      post({ id: 'A', date: planA[0]?.date as string, createdAt: 100 }),
+      post({ id: 'B', date: planB[0]?.date as string, createdAt: 101 }),
     ]
     const drop = dedupeRecurringPosts(rows)
     expect(drop).toEqual(['B'])
