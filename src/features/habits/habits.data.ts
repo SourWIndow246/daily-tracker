@@ -133,7 +133,7 @@ export async function reevaluateDay(
     ).filter((l) => l.deletedAt === null)
     await Promise.all(
       logs.flatMap((l) => {
-        const count = (l as { count?: number }).count
+        const count = l.count
         return count === undefined ? [] : [update('habitLogs', l.id, { done: count >= newTarget })]
       }),
     )

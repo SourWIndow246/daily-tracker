@@ -95,11 +95,7 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
       await create('habits', { ...fresh, archived: false, order: nextOrder })
     }
     // A new target re-decides today's done state only; earlier days keep what they were.
-    if (
-      habit &&
-      counted.target !== undefined &&
-      counted.target !== (habit as { target?: number }).target
-    ) {
+    if (habit && counted.target !== undefined && counted.target !== habit.target) {
       await reevaluateDay(habit.id, todayKey(), counted.target)
     }
     haptics.success()
