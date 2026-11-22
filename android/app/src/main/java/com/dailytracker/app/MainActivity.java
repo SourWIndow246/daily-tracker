@@ -1,5 +1,6 @@
 package com.dailytracker.app;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.webkit.WebView;
@@ -10,6 +11,7 @@ import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import com.dailytracker.app.widget.WidgetBridgePlugin;
 import com.getcapacitor.BridgeActivity;
 
 import java.util.Collections;
@@ -25,6 +27,12 @@ public class MainActivity extends BridgeActivity {
         // app theme named by postSplashScreenTheme (no title bar, app background). Must run first.
         SplashScreen.installSplashScreen(this);
         EdgeToEdge.enable(this);
+
+        // Home-screen widget and the shortcut replay guard: both must run before super.onCreate.
+        dropReplayedLaunchData();
+        registerPlugin(WidgetBridgePlugin.class);
+        // End of widget block.
+
         super.onCreate(savedInstanceState);
         applyOsTheme(getResources().getConfiguration());
     }
@@ -39,6 +47,19 @@ public class MainActivity extends BridgeActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applyOsTheme(newConfig); // uiMode is in configChanges, so the activity is not recreated
+    }
+
+    /**
+     * Reopening the app from Recents after Android killed it replays the task's first intent, which
+     * for a long-press shortcut is the dailytracker://open/... URL, so "Log water" would add a second
+     * glass. Android marks that replay with FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY; the URL is dropped
+     * then, before Capacitor reads it (Bridge keeps getIntent().getData() as the launch URL).
+     */
+    private void dropReplayedLaunchData() {
+        Intent launch = getIntent();
+        if (launch != null && (launch.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+            setIntent(new Intent(launch).setData(null));
+        }
     }
 
     /**
