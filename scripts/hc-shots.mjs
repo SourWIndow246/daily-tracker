@@ -68,7 +68,15 @@ for (const scheme of ['light', 'dark']) {
   await page.getByRole('status').first().waitFor()
   await page.screenshot({ path: `${out}/settings-connected-${scheme}.png` })
   await page.goto(`${base}/`)
+  const intro = page.getByRole('dialog', { name: 'Welcome to Daily Tracker' })
+  if (await intro.waitFor({ timeout: 6000 }).then(() => true, () => false)) {
+    for (const name of ['Skip', 'Skip', 'Skip', 'Not now']) {
+      await intro.getByRole('button', { name, exact: true }).click()
+    }
+  }
   await page.getByText('6,420').waitFor()
+  await page.getByText('6,420').scrollIntoViewIfNeeded()
+  await page.evaluate(() => window.scrollBy(0, 120))
   await page.waitForTimeout(1200)
   await page.screenshot({ path: `${out}/today-steps-${scheme}.png` })
   await ctx.close()
