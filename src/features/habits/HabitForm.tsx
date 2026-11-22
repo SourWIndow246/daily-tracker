@@ -15,6 +15,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
 import { EmptyState } from '@/ui/EmptyState'
+import { HabitReminderField } from './HabitReminderField'
 import { LinkButton } from './LinkButton'
 import { useHabits } from './habits.data'
 import { suggestIcon } from './habits.logic'
@@ -64,6 +65,8 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
   const [times, setTimes] = useState(
     habit?.schedule.kind === 'weekly' ? habit.schedule.timesPerWeek : startsWeekly ? 1 : 3,
   )
+  // Remind me (reminders feature): this habit's own reminder time, "HH:mm", or none.
+  const [reminderTime, setReminderTime] = useState<string | undefined>(habit?.reminderTime)
   const [iconTouched, setIconTouched] = useState(Boolean(habit))
   const [error, setError] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -78,7 +81,7 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
       kind === 'daily'
         ? ({ kind: 'daily' } as const)
         : ({ kind: 'weekly', timesPerWeek: times } as const)
-    const data = { name: name.trim(), icon, color, schedule }
+    const data = { name: name.trim(), icon, color, schedule, reminderTime }
     if (habit) await update('habits', habit.id, data)
     else await create('habits', { ...data, archived: false, order: nextOrder })
     haptics.success()
@@ -236,6 +239,9 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
             </>
           )}
         </div>
+
+        {/* Remind me: owned by the reminders feature (HabitReminderField). */}
+        <HabitReminderField value={reminderTime} onChange={setReminderTime} />
 
         <div className="flex flex-wrap gap-2">
           <Button type="submit">Save</Button>
