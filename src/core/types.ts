@@ -268,6 +268,8 @@ export interface Settings {
   weatherLocation: WeatherLocation | null
   /** App lock (PIN, optional fingerprint). null = off. Stays on this device: never synced or exported. */
   appLock: AppLock | null
+  /** Focus timer lengths in minutes. Stays on this device. */
+  focus: { minutes: number; breakMinutes: number }
 }
 
 /** Minutes away before the app locks again; 0 locks as soon as it is backgrounded. */

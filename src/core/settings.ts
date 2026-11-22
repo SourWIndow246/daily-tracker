@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cycleTracking: null,
   weatherLocation: null,
   appLock: null,
+  focus: { minutes: 25, breakMinutes: 5 },
 }
 
 /** Whether the cycle tracker is shown: an explicit choice wins, otherwise on for women. */

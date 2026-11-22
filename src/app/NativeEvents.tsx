@@ -4,6 +4,7 @@ import { useSettings } from '@/core/settings'
 import { isLocked } from '@/core/lockState'
 import { watchDateChange, watchPlanData } from '@/core/reminders.load'
 import { syncNow } from '@/core/sync'
+import { focusUi } from '@/features/focus/focus.ui'
 import { backAction } from './backAction'
 
 interface Handle {
@@ -52,6 +53,8 @@ export function NativeEvents() {
 
       keep(
         await App.addListener('backButton', () => {
+          // The focus view sits above everything: back minimises it (the timer keeps running).
+          if (focusUi.isShowing()) return focusUi.minimise()
           const { navigate: go, location: loc } = nav.current
           const action = backAction({
             pathname: loc.pathname,

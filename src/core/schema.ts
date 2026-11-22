@@ -279,5 +279,9 @@ export const settingsSchema = z
     cycleTracking: z.boolean().nullable(),
     weatherLocation: weatherLocationSchema.nullable(),
     appLock: appLockSchema.nullable(),
+    focus: z.object({
+      minutes: z.number().int().min(1).max(180),
+      breakMinutes: z.number().int().min(1).max(60),
+    }),
   })
   .partial() satisfies z.ZodType<Partial<Settings>>
