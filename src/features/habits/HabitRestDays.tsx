@@ -13,7 +13,7 @@ const DAYS = [
 ] as const
 
 /** Weekdays (0 = Sunday .. 6 = Saturday) in the order the week is shown. */
-export function orderedWeekdays(weekStartsOn: 0 | 1): readonly (typeof DAYS)[number][] {
+function orderedWeekdays(weekStartsOn: 0 | 1): readonly (typeof DAYS)[number][] {
   return weekStartsOn === 1 ? [...DAYS.slice(1), DAYS[0]] : DAYS
 }
 

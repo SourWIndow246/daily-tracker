@@ -25,7 +25,7 @@ test('a rest day on today shows Rest day and stays out of the count', async ({ p
   await addHabit(page, 'Read', true)
   await addHabit(page, 'Stretch')
   await page.goto('/')
-  await expect(page.getByText('Rest day', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Read.*Rest day/ })).toBeVisible()
   await expect(page.getByText('0 of 1 done')).toBeVisible()
 })
 
