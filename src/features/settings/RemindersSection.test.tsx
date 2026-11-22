@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/core/db'
 import { getSettings } from '@/core/settings'
+import { MemoryRouter } from 'react-router'
 import { ToastProvider } from '@/ui/Toast'
 
 const mocks = vi.hoisted(() => ({
@@ -24,9 +25,11 @@ import { RemindersSection } from './RemindersSection'
 
 function renderSection() {
   return render(
-    <ToastProvider>
-      <RemindersSection />
-    </ToastProvider>,
+    <MemoryRouter>
+      <ToastProvider>
+        <RemindersSection />
+      </ToastProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -119,6 +122,83 @@ describe('RemindersSection in the app', () => {
     expect(screen.queryByText(/^Next:/)).not.toBeInTheDocument()
     await user.click(within(screen.getByRole('group', { name: 'Water' })).getByRole('switch'))
     expect(await screen.findByText(/^Next: \d+:\d\d (AM|PM), /)).toBeInTheDocument()
+  })
+})
+
+async function addHabit(name: string, reminderTime?: string) {
+  const now = Date.now()
+  await db.table('habits').add({
+    id: `h-${name}`,
+    userId: null,
+    createdAt: now - 10 * 86_400_000,
+    updatedAt: now,
+    deletedAt: null,
+    dirty: 0,
+    name,
+    icon: 'Target',
+    color: 'teal',
+    schedule: { kind: 'daily' },
+    archived: false,
+    order: 0,
+    ...(reminderTime ? { reminderTime } : {}),
+  })
+}
+
+describe('RemindersSection smarter reminders', () => {
+  it('saves the medicine and skip switches and re-plans', async () => {
+    const user = userEvent.setup()
+    renderSection()
+    const med = screen.getByRole('switch', { name: /Medicine reminders/ })
+    const skip = screen.getByRole('switch', { name: /Skip reminders for things I've logged/ })
+    expect(med).toHaveAttribute('aria-checked', 'true')
+    expect(skip).toHaveAttribute('aria-checked', 'true')
+    await user.click(skip)
+    await waitFor(async () => expect((await getSettings()).skipIfLogged).toBe(false))
+    await user.click(med)
+    await waitFor(async () => expect((await getSettings()).medicineReminders).toBe(false))
+    expect(mocks.syncReminders).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks for permission when medicine reminders are turned back on, and stays off if refused', async () => {
+    const { setSettings } = await import('@/core/settings')
+    await setSettings({ medicineReminders: false })
+    mocks.requestReminderPermission.mockResolvedValue(false)
+    const user = userEvent.setup()
+    renderSection()
+    await user.click(await screen.findByRole('switch', { name: /Medicine reminders/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/notifications are off/i)
+    expect((await getSettings()).medicineReminders).toBe(false)
+  })
+
+  it('lists habits that have a reminder time, with whole names, linking to the habit', async () => {
+    const long = 'Practise the guitar scales and a new song every single evening'
+    await addHabit(long, '18:30')
+    await addHabit('No reminder')
+    renderSection()
+    const link = await screen.findByRole('link', { name: new RegExp(long) })
+    expect(link).toHaveAttribute('href', `/habits/h-${long}`)
+    expect(link).toHaveTextContent('6:30 PM')
+    expect(screen.queryByRole('link', { name: /No reminder/ })).not.toBeInTheDocument()
+  })
+
+  it('says so when no habit has a reminder', async () => {
+    renderSection()
+    expect(await screen.findByText(/No habit has a reminder yet/)).toBeInTheDocument()
+  })
+
+  it('shows what is coming up today', async () => {
+    await addHabit('Stretch', '23:59')
+    renderSection()
+    const list = await screen.findByRole('list', { name: 'Upcoming reminders today' })
+    expect(within(list).getByText('Time for Stretch')).toBeInTheDocument()
+    expect(within(list).getByText('Habit')).toBeInTheDocument()
+    expect(within(list).getByText('11:59 PM')).toBeInTheDocument()
+  })
+
+  it('says nothing more is coming when nothing is scheduled', async () => {
+    renderSection()
+    expect(await screen.findByText('Nothing more today.')).toBeInTheDocument()
+    expect(screen.queryByText(/Open Daily once a day/)).not.toBeInTheDocument()
   })
 })
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { getSettings, useSettings } from '@/core/settings'
+import { watchDateChange, watchPlanData } from '@/core/reminders.load'
+import { useSettings } from '@/core/settings'
 import { syncNow } from '@/core/sync'
 import { backAction } from './backAction'
 
@@ -10,7 +11,7 @@ interface Handle {
 
 /**
  * Wires the Android app to the router and the OS: back button, resume-to-sync, reminder taps,
- * saved reminders re-armed at start, and system-bar icon colours. Renders nothing; mounted only
+ * reminders rebuilt at start, on change and on a new day, and system-bar icon colours. Renders nothing; mounted only
  * inside the native app. Plugins load lazily so the web bundle never carries them.
  */
 export function NativeEvents() {
@@ -62,10 +63,8 @@ export function NativeEvents() {
       keep(
         await App.addListener('resume', () => {
           void syncNow()
-          // Back from settings (e.g. "Alarms & reminders" just allowed): re-arm so it takes effect.
-          void getSettings()
-            .then((s) => syncReminders(s.reminders))
-            .catch(() => {})
+          // Back from settings (e.g. "Alarms & reminders" just allowed), or a new day: re-plan.
+          void syncReminders().catch(() => {})
         }),
       )
       keep(
@@ -76,8 +75,12 @@ export function NativeEvents() {
           )
         }),
       )
-      // Re-arm saved reminders at every start (an update or restore can drop OS alarms).
-      await syncReminders((await getSettings()).reminders)
+      // Reminders are one-shot notifications for a rolling window, so rebuild them at every start
+      // (an update or restore can drop OS alarms), when the data they depend on changes (debounced),
+      // and just after midnight while the app is open. Resume (above) covers the rest.
+      keep({ remove: watchPlanData(() => void syncReminders().catch(() => {})) })
+      keep({ remove: watchDateChange(() => void syncReminders().catch(() => {})) })
+      await syncReminders()
     })().catch(() => {}) // a missing plugin must never break the app
 
     return () => {

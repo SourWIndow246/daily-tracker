@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   setStyle: vi.fn(() => Promise.resolve()),
   syncNow: vi.fn(() => Promise.resolve()),
   syncReminders: vi.fn(() => Promise.resolve()),
+  watchPlanData: vi.fn<(cb: () => void) => () => void>(() => () => {}),
+  watchDateChange: vi.fn<(cb: () => void) => () => void>(() => () => {}),
 }))
 
 vi.mock('@capacitor/app', () => ({
@@ -33,6 +35,10 @@ vi.mock('@capacitor/core', () => ({
 }))
 vi.mock('@/core/sync', () => ({ syncNow: mocks.syncNow }))
 vi.mock('@/core/reminders.native', () => ({ syncReminders: mocks.syncReminders }))
+vi.mock('@/core/reminders.load', () => ({
+  watchPlanData: mocks.watchPlanData,
+  watchDateChange: mocks.watchDateChange,
+}))
 
 import { backAction } from './backAction'
 import { NativeEvents } from './NativeEvents'
@@ -110,9 +116,27 @@ describe('NativeEvents', () => {
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/))
   })
 
-  it('re-arms the saved reminders on start', async () => {
+  it('re-plans the reminders on start, when the data changes, at a new day and on resume', async () => {
     setup(['/'])
-    await waitFor(() => expect(mocks.syncReminders).toHaveBeenCalled())
+    await waitFor(() => expect(mocks.syncReminders).toHaveBeenCalledTimes(1))
+    expect(mocks.watchPlanData).toHaveBeenCalledTimes(1)
+    expect(mocks.watchDateChange).toHaveBeenCalledTimes(1)
+    mocks.watchPlanData.mock.calls[0]?.[0]()
+    mocks.watchDateChange.mock.calls[0]?.[0]()
+    act(() => listeners.get('resume')?.())
+    await waitFor(() => expect(mocks.syncReminders).toHaveBeenCalledTimes(4))
+  })
+
+  it('opens the medicine card when a dose reminder is tapped', async () => {
+    setup(['/money'], 0)
+    await waitFor(() => expect(listeners.has('localNotificationActionPerformed')).toBe(true))
+    act(() =>
+      listeners.get('localNotificationActionPerformed')?.({
+        actionId: 'tap',
+        notification: { id: 2000, extra: { route: '/#meds', kind: 'med' } },
+      }),
+    )
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/))
   })
 })
 

@@ -190,6 +190,8 @@ export const settingsSchema = z
     goalWeightKg: z.number().min(1).max(1000).nullable(),
     lastPulledAt: z.number().min(0),
     reminders: z.array(reminderSchema).max(3),
+    medicineReminders: z.boolean(),
+    skipIfLogged: z.boolean(),
     onboarded: z.boolean(),
     habitsCollapsed: z.boolean(),
     todayCards: z.object({

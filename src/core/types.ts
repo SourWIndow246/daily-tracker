@@ -175,6 +175,10 @@ export interface Settings {
   lastPulledAt: number // sync cursor
   /** Android app only; lives in this device's settings, not in the synced tables. */
   reminders: Reminder[]
+  /** Reminders for each dose of each medicine (this device). */
+  medicineReminders: boolean
+  /** Leave out reminders for things already logged today (this device). */
+  skipIfLogged: boolean
   /** True once the first-run flow has been finished or skipped. */
   onboarded: boolean
   /** Today's habits card shows only its first few rows (this device). */
