@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bell,
   CloudSun,
   Database,
@@ -13,13 +14,24 @@ import {
 import type { CategoryColor } from '@/core/types'
 
 export type SectionId =
-  'profile' | 'appearance' | 'goals' | 'reminders' | 'weather' | 'lock' | 'sync' | 'data' | 'about'
+  | 'profile'
+  | 'appearance'
+  | 'goals'
+  | 'reminders'
+  | 'healthConnect'
+  | 'weather'
+  | 'lock'
+  | 'sync'
+  | 'data'
+  | 'about'
 
 export interface SectionInfo {
   id: SectionId
   /** Row label on the overview, also the sub-page title. */
   label: string
   icon: LucideIcon
+  /** Only listed (and reachable) in the Android app. */
+  nativeOnly?: true
 }
 
 /** The Settings group on the Me overview, in order; each is a sub-page at /settings/<id>. */
@@ -28,6 +40,7 @@ export const SECTIONS: readonly SectionInfo[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'goals', label: 'Goals and units', icon: Target },
   { id: 'reminders', label: 'Reminders', icon: Bell },
+  { id: 'healthConnect', label: 'Health Connect', icon: Activity, nativeOnly: true },
   { id: 'weather', label: 'Weather', icon: CloudSun },
   { id: 'lock', label: 'App lock', icon: Lock },
   { id: 'sync', label: 'Sync and account', icon: RefreshCw },
@@ -37,7 +50,12 @@ export const SECTIONS: readonly SectionInfo[] = [
 
 export const sectionPath = (id: SectionId) => `/settings/${id}`
 
-export const findSection = (id: string | undefined) => SECTIONS.find((s) => s.id === id)
+/** The sections this device can show: Health Connect exists only in the Android app. */
+export const sectionsFor = (native: boolean): readonly SectionInfo[] =>
+  SECTIONS.filter((s) => native || !s.nativeOnly)
+
+export const findSection = (id: string | undefined, native = true) =>
+  sectionsFor(native).find((s) => s.id === id)
 
 /** Display names for the accent colours. */
 export const COLOR_NAMES: Record<CategoryColor, string> = {

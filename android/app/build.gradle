@@ -1,4 +1,6 @@
 apply plugin: 'com.android.application'
+// Kotlin: the Health Connect plugin (java/com/dailytracker/app/healthconnect) is written in Kotlin.
+apply plugin: 'org.jetbrains.kotlin.android'
 
 // Version: CI passes VERSION_CODE / VERSION_NAME; locally they default to 1 and package.json's version.
 def pkgVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
@@ -50,6 +52,11 @@ android {
     }
 }
 
+// Same JDK as the Capacitor plugins and capacitor.build.gradle (Java 21), so Kotlin and Java agree.
+kotlin {
+    jvmToolchain(21)
+}
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
@@ -63,6 +70,10 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation project(':capacitor-android')
+    // Health Connect (Me, Health Connect): read steps, sleep and weight. Its minSdk is 26, which
+    // the manifest overrides because the plugin only calls it on Android 9 and newer.
+    implementation "androidx.health.connect:connect-client:$androidxHealthConnectVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

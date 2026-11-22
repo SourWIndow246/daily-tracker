@@ -33,10 +33,11 @@ const DEVICE_SETTINGS = [
   'skipIfLogged',
   'weatherLocation',
   'appLock',
+  'healthConnect',
 ] as const
 type DeviceSetting = (typeof DEVICE_SETTINGS)[number]
 
-/** Device-only settings (sync cursor, reminders, weather location, app lock) never travel in a file. */
+/** Device-only settings (sync cursor, reminders, weather location, app lock, Health Connect) never travel in a file. */
 export type ExportSettings = Omit<Settings, DeviceSetting>
 
 export interface ExportFile {
@@ -165,6 +166,7 @@ const importSchema = z.object({
       skipIfLogged: true,
       weatherLocation: true,
       appLock: true,
+      healthConnect: true,
     })
     .default({}),
   tables: z.object(

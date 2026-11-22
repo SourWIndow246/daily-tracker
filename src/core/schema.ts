@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   CYCLE_SYMPTOMS,
   FLOW_LEVELS,
+  type HealthConnectSettings,
   type NewRow,
   type Reminder,
   type RowOf,
@@ -243,6 +244,15 @@ export const weatherLocationSchema = z.object({
   name: z.string().trim().min(1).max(120),
 }) satisfies z.ZodType<WeatherLocation>
 
+// ---- Health Connect sync (device-local, part of settings) ----
+export const healthConnectSchema = z.object({
+  enabled: z.boolean(),
+  steps: z.boolean(),
+  sleep: z.boolean(),
+  weight: z.boolean(),
+  lastSyncAt: z.number().int().min(0).nullable(),
+}) satisfies z.ZodType<HealthConnectSettings>
+
 // ---- Settings (partial; every field optional) ----
 export const appLockSchema = z.object({
   salt: z.string().min(1).max(64),
@@ -283,5 +293,7 @@ export const settingsSchema = z
       minutes: z.number().int().min(1).max(180),
       breakMinutes: z.number().int().min(1).max(60),
     }),
+    stepsGoal: z.number().int().min(100).max(200_000),
+    healthConnect: healthConnectSchema,
   })
   .partial() satisfies z.ZodType<Partial<Settings>>

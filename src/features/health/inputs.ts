@@ -25,6 +25,8 @@ export function toSleepInput(
     wakeTime: d.wakeTime,
     hours: hoursBetween(d.bedTime, d.wakeTime),
     quality: d.quality as SleepLog['quality'],
+    // A night the person saves is theirs: a later Health Connect sync must not overwrite it.
+    source: 'manual' as const,
   }
 }
 

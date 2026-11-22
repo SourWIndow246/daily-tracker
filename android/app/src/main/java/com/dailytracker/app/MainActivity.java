@@ -33,6 +33,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WidgetBridgePlugin.class);
         // End of widget block.
 
+        // Health Connect plugin (steps, sleep, weight; Kotlin, in ./healthconnect). App-local, so it
+        // is registered here, before super.onCreate, rather than by `cap sync`.
+        registerPlugin(com.dailytracker.app.healthconnect.HealthConnectPlugin.class);
         super.onCreate(savedInstanceState);
         applyOsTheme(getResources().getConfiguration());
     }

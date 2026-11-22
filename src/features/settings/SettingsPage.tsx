@@ -6,7 +6,7 @@ import { isNative } from '@/core/platform'
 import { useSettings } from '@/core/settings'
 import { useSyncSession } from '@/core/sync'
 import { PageHeader } from '@/ui/PageHeader'
-import { COLOR_NAMES, SECTIONS, sectionPath, type SectionId } from './sections'
+import { COLOR_NAMES, sectionPath, sectionsFor, type SectionId } from './sections'
 
 const rowClass =
   'flex min-h-14 items-center gap-3 px-4 py-2 transition-[background-color,scale] hover:bg-surface-2 active:bg-surface-2'
@@ -72,6 +72,7 @@ export function SettingsPage() {
         ? `${enabledReminders} on`
         : 'Off'
       : 'Android app',
+    healthConnect: settings.healthConnect.enabled ? 'On' : 'Off',
     weather: settings.weatherLocation ? settings.weatherLocation.name : 'Off',
     lock: settings.appLock ? 'On' : 'Off',
     sync: user ? (user.email ?? 'Signed in') : configured ? 'Signed out' : 'This device only',
@@ -112,7 +113,7 @@ export function SettingsPage() {
         </Group>
 
         <Group title="Settings">
-          {SECTIONS.map((s) => (
+          {sectionsFor(isNative()).map((s) => (
             <Row
               key={s.id}
               to={sectionPath(s.id)}

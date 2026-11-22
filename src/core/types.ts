@@ -270,6 +270,20 @@ export interface Settings {
   appLock: AppLock | null
   /** Focus timer lengths in minutes. Stays on this device. */
   focus: { minutes: number; breakMinutes: number }
+  /** Daily steps goal for the Steps card. */
+  stepsGoal: number
+  /** Android Health Connect sync. Stays on this device: never exported, never synced. */
+  healthConnect: HealthConnectSettings
+}
+
+export interface HealthConnectSettings {
+  /** Connected: sync runs at start and on resume. */
+  enabled: boolean
+  steps: boolean
+  sleep: boolean
+  weight: boolean
+  /** When the last complete sync finished (ms since epoch), or null if none has. */
+  lastSyncAt: number | null
 }
 
 /** Minutes away before the app locks again; 0 locks as soon as it is backgrounded. */
