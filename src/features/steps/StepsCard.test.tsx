@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { StepsCard, resetStepsCardIntro } from './StepsCard'
+import { StepsCard } from './StepsCard'
+import { resetStepsCardIntro } from './steps.intro'
 import { formatSteps, stepsCardOffered, stepsSub } from './steps.logic'
 
 beforeEach(() => resetStepsCardIntro())

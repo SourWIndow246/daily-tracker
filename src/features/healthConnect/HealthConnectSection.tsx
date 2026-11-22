@@ -19,11 +19,16 @@ const TYPE_INFO: Record<HcType, { label: string; hint: string }> = {
 
 type Notice = { tone: 'ok' | 'error'; text: string; settings?: boolean } | null
 
-const loadPlugin = async (): Promise<HealthConnectPlugin> =>
-  (await import('./hc.plugin')).HealthConnect
+/**
+ * Returned inside an object on purpose: a Capacitor plugin is a Proxy, and resolving a promise
+ * with one makes JavaScript look up `.then` on it, which Capacitor reports as "not implemented".
+ */
+const loadPlugin = async (): Promise<{ plugin: HealthConnectPlugin }> => ({
+  plugin: (await import('./hc.plugin')).HealthConnect,
+})
 
 /** Short, kind description of what a sync did or why it could not. */
-export function describeOutcome(o: SyncOutcome): NonNullable<Notice> {
+function describeOutcome(o: SyncOutcome): NonNullable<Notice> {
   if (o.state === 'unavailable') {
     return { tone: 'error', text: 'Health Connect is not available on this phone right now.' }
   }
@@ -59,7 +64,7 @@ export function HealthConnectSection() {
 
   const refresh = useCallback(async () => {
     try {
-      setStatus(await (await loadPlugin()).getStatus())
+      setStatus(await (await loadPlugin()).plugin.getStatus())
     } catch {
       setStatus({ status: 'unsupported', granted: [] })
     }
@@ -68,13 +73,26 @@ export function HealthConnectSection() {
   // Check on open, and again when the person comes back from Health Connect or Google Play.
   useEffect(() => {
     if (!native) return
-    void refresh()
+    let live = true
+    const check = async () => {
+      let next: HcStatus
+      try {
+        next = await (await loadPlugin()).plugin.getStatus()
+      } catch {
+        next = { status: 'unsupported', granted: [] }
+      }
+      if (live) setStatus(next)
+    }
+    void check()
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void refresh()
+      if (document.visibilityState === 'visible') void check()
     }
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [native, refresh])
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [native])
 
   // Keeps "3 min ago" honest while the page stays open.
   useEffect(() => {
@@ -98,7 +116,7 @@ export function HealthConnectSection() {
     setBusy('connect')
     setNotice(null)
     try {
-      const plugin = await loadPlugin()
+      const { plugin } = await loadPlugin()
       const res = await plugin.requestPermissions({ types: [...HC_TYPES] })
       if (res.granted.length === 0) {
         setNotice({
@@ -157,7 +175,7 @@ export function HealthConnectSection() {
     setBusy(`type-${type}`)
     try {
       if (!status?.granted.includes(type)) {
-        const res = await (await loadPlugin()).requestPermissions({ types: [type] })
+        const res = await (await loadPlugin()).plugin.requestPermissions({ types: [type] })
         if (!res.granted.includes(type)) {
           setNotice({
             tone: 'error',
@@ -188,7 +206,7 @@ export function HealthConnectSection() {
 
   async function openSettings() {
     try {
-      await (await loadPlugin()).openSettings()
+      await (await loadPlugin()).plugin.openSettings()
     } catch {
       setNotice({
         tone: 'error',
@@ -199,7 +217,7 @@ export function HealthConnectSection() {
 
   async function openPlayStore() {
     try {
-      await (await loadPlugin()).openPlayStore()
+      await (await loadPlugin()).plugin.openPlayStore()
     } catch {
       setNotice({
         tone: 'error',

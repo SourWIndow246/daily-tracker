@@ -4,7 +4,7 @@
  *  - the rows we write, as local shapes. Stage 1 keeps these local; once the data foundation is
  *    merged they are replaced by the core row types (`NewRow<'stepLogs'>` and friends).
  */
-import type { DateKey } from '@/core/types'
+import type { DateKey, SleepSource, StepSource, WeightSource } from '@/core/types'
 
 /** The three kinds of data we read. Names match the plugin's `types` argument. */
 export type HcType = 'steps' | 'sleep' | 'weight'
@@ -66,9 +66,7 @@ export interface HealthConnectPlugin {
 
 // ---- Rows we write ----
 
-export type StepSource = 'manual' | 'health-connect'
-export type SleepSource = 'manual' | 'health-connect'
-export type WeightSource = 'manual' | 'import' | 'health-connect'
+export type { SleepSource, StepSource, WeightSource } from '@/core/types'
 
 export interface StepLogDraft {
   date: DateKey

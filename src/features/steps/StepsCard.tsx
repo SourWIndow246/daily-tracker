@@ -1,17 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { Footprints } from 'lucide-react'
 import { Card } from '@/ui/Card'
 import { CountUp } from '@/ui/CountUp'
 import { ProgressRing } from '@/ui/ProgressRing'
+import { introPending, markIntroShown } from './steps.intro'
 import { formatSteps, stepsProgress, stepsSub } from './steps.logic'
-
-/** The ring fills and the number counts up the first time the card shows in a session; after that it is just drawn. */
-let announced = false
-
-/** Test hook: forget that the card has been shown. */
-export function resetStepsCardIntro(): void {
-  announced = false
-}
 
 export interface StepsCardProps {
   /** Steps for the day, or null when nothing is recorded. */
@@ -21,9 +14,9 @@ export interface StepsCardProps {
 
 /** Today row: a progress ring toward the daily steps goal, the count and what is left. */
 export function StepsCard({ steps, goal }: StepsCardProps) {
-  const intro = useRef(!announced)
+  const [intro] = useState(introPending)
   useEffect(() => {
-    announced = true
+    markIntroShown()
   }, [])
   const count = steps ?? 0
   const { ratio } = stepsProgress(count, goal)
@@ -37,7 +30,7 @@ export function StepsCard({ steps, goal }: StepsCardProps) {
           size={56}
           strokeWidth={6}
           halo
-          animateIn={intro.current}
+          animateIn={intro}
           decorative
         >
           <Footprints aria-hidden="true" className="size-5 text-accent" />
@@ -45,7 +38,7 @@ export function StepsCard({ steps, goal }: StepsCardProps) {
         <div className="min-w-0 flex-1">
           <span className="text-sm text-ink-muted">Steps</span>
           <p className="tabular text-2xl leading-tight font-semibold text-ink">
-            {steps !== null && intro.current ? (
+            {steps !== null && intro ? (
               <CountUp value={steps} format={formatSteps} />
             ) : (
               formatSteps(count)

@@ -50,6 +50,19 @@ export function GoalsSection() {
           />
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm font-medium">Daily steps goal</span>
+          <NumberStepper
+            label="steps per day"
+            value={settings.stepsGoal}
+            min={1000}
+            max={100000}
+            step={500}
+            format={(n) => `${n.toLocaleString('en-IN')} steps`}
+            onChange={(stepsGoal) => void setSettings({ stepsGoal })}
+          />
+        </div>
+
         <WeightPreferences />
       </div>
     </Card>

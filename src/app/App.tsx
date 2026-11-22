@@ -9,6 +9,7 @@ import { NotFound } from './NotFound'
 import { ShortcutEvents } from './ShortcutEvents'
 import { ThemeProvider } from './ThemeProvider'
 import { UpdatePrompt } from './UpdatePrompt'
+import { HealthConnectEvents } from './HealthConnectEvents'
 import { WidgetEvents } from './WidgetEvents'
 import { registry } from './registry'
 
@@ -24,6 +25,7 @@ export function App() {
               {native && <NativeEvents />}
               {native && <ShortcutEvents />}
               {native && <WidgetEvents />}
+              {native && <HealthConnectEvents />}
               <Routes>
                 <Route element={<Layout />}>
                   {registry.routes.map((r) => (
