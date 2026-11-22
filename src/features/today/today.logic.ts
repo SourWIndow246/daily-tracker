@@ -110,6 +110,7 @@ const WIDGET_LABEL: Record<string, string> = {
   'cycle-today': 'Cycle',
   'money-spend-today': 'Spending',
   'journal-today': 'Journal',
+  'recap-today': 'Monthly recap',
 }
 
 export function widgetLabel(id: string): string {

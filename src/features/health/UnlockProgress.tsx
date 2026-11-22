@@ -2,8 +2,16 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { MIN_TREND_DAYS } from './constants'
 
 /** Stands in for a chart that would say nothing yet: how far along the user is, not a blank. */
-export function UnlockProgress({ count, what }: { count: number; what: string }) {
-  const needed = MIN_TREND_DAYS
+export function UnlockProgress({
+  count,
+  what,
+  needed = MIN_TREND_DAYS,
+}: {
+  count: number
+  what: string
+  /** Days to log before it unlocks. */
+  needed?: number
+}) {
   return (
     <div className="flex flex-col gap-2 rounded-md bg-surface-2 p-4">
       <p className="font-medium">Not enough data yet</p>
