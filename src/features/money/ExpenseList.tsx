@@ -1,9 +1,10 @@
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Repeat, Trash2 } from 'lucide-react'
 import { fromKey } from '@/core/dates'
 import { formatMoney } from '@/core/settings'
 import type { Expense } from '@/core/types'
 import { AnimatedList } from '@/ui/AnimatedList'
 import { ColorDot } from '@/ui/ColorDot'
+import { cn } from '@/ui/cn'
 import { IconButton } from '@/ui/IconButton'
 import { categoryColor, groupByDay } from './logic'
 
@@ -17,8 +18,12 @@ export function ExpenseList({
   expenses,
   onEdit,
   onDelete,
+  highlightIds,
 }: {
-  expenses: readonly Expense[]
+  /** `recurringId` is set on expenses a recurring one posted. */
+  expenses: readonly (Expense & { recurringId?: string | null })[]
+  /** Freshly auto-posted ids: they get one quiet highlight fade. */
+  highlightIds?: ReadonlySet<string>
   onEdit: (e: Expense) => void
   onDelete: (e: Expense) => void
 }) {
@@ -36,12 +41,24 @@ export function ExpenseList({
             items={g.items}
             getKey={(e) => e.id}
             renderItem={(e) => (
-              <div className="flex min-h-14 items-center gap-3 py-2 pl-4 pr-1">
+              <div
+                className={cn(
+                  'flex min-h-14 items-center gap-3 py-2 pl-4 pr-1',
+                  highlightIds?.has(e.id) && 'post-highlight',
+                )}
+              >
                 <ColorDot color={categoryColor(e.category)} size="md" />
                 <div className="min-w-0 flex-1">
                   <p className="break-words">{e.note || e.category}</p>
                   {e.note && <p className="text-sm text-ink-muted">{e.category}</p>}
                 </div>
+                {(e as { recurringId?: string | null }).recurringId && (
+                  <Repeat
+                    role="img"
+                    aria-label="Repeats monthly"
+                    className="size-4 shrink-0 text-ink-muted"
+                  />
+                )}
                 <span className="tabular shrink-0 font-medium">{formatMoney(e.amount)}</span>
                 <IconButton
                   icon={Pencil}
