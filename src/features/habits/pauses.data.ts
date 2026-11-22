@@ -1,17 +1,12 @@
 import { useMemo } from 'react'
+import { create, remove, update, useRows } from '@/core/repo'
 import type { DateKey } from '@/core/types'
 import type { NewPause, PauseRow } from './PauseManager'
 import { pauseOn, resumeOutcome, type PauseSpan } from './habits.rest'
 
-/*
- * Stage 1 placeholder: the `pauses` table lands with the data foundation. Until then there are
- * never any pauses and the writes do nothing.
- */
-const NONE: PauseRow[] = []
-
 /** Live pauses with ids; `undefined` while loading. */
 export function usePauseRows(): PauseRow[] | undefined {
-  return NONE
+  return useRows('pauses')
 }
 
 /** Live pauses; `undefined` while loading. */
@@ -25,17 +20,23 @@ export function usePauseOn(date: DateKey): PauseSpan | null {
   return useMemo(() => (pauses ? pauseOn(pauses, date) : null), [pauses, date])
 }
 
-export async function addPause(_p: NewPause): Promise<void> {
-  await Promise.resolve()
+/** Starts a pause. The data layer does not check the order of the dates, so callers do. */
+export async function addPause(p: NewPause): Promise<void> {
+  if (p.until !== null && p.until < p.from) return
+  await create('pauses', {
+    from: p.from,
+    until: p.until,
+    ...(p.note ? { note: p.note } : {}),
+  })
 }
 
-export async function deletePause(_p: PauseRow): Promise<void> {
-  await Promise.resolve()
+export async function deletePause(p: PauseRow): Promise<void> {
+  await remove('pauses', p.id)
 }
 
 /** Ends the pause today: deleted when it starts today or later, otherwise it ends yesterday. */
 export async function resumePause(p: PauseRow, today: DateKey): Promise<void> {
   const out = resumeOutcome(p, today)
   if (out.kind === 'delete') await deletePause(p)
-  await Promise.resolve()
+  else await update('pauses', p.id, { until: out.until })
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "+N more" row, also used for the empty messages. Opens the app. Height 28dp. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_row_more"
+    android:layout_width="match_parent"
+    android:layout_height="28dp"
+    android:gravity="center_vertical"
+    android:textColor="@color/widget_accent"
+    android:textSize="13sp"
+    android:textStyle="bold" />
