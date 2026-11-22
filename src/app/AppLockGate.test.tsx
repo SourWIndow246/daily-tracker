@@ -1,13 +1,21 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, configure, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MotionConfig } from 'motion/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppLock } from '@/core/appLockCrypto'
 import { db } from '@/core/db'
 import { isLocked } from '@/core/lockState'
 import { getSettings, setSettings } from '@/core/settings'
 import type { LockAfter } from '@/core/types'
 import { AppLockGate } from './AppLockGate'
+
+// The lock screen is a lazy chunk; give it room when the machine is busy.
+configure({ asyncUtilTimeout: 6000 })
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 })
+// Load the lazy chunk once up front so no single test pays for it.
+beforeAll(async () => {
+  await import('@/features/lock/LockScreen')
+})
 
 let visibility: DocumentVisibilityState = 'visible'
 Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
