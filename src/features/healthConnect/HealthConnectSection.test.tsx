@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   native: true,
   plugin: {
     getStatus: vi.fn(),
-    requestPermissions: vi.fn(),
+    requestHealthPermissions: vi.fn(),
     openSettings: vi.fn(() => Promise.resolve()),
     openPlayStore: vi.fn(() => Promise.resolve()),
   },
@@ -58,7 +58,7 @@ describe('HealthConnectSection', () => {
   })
 
   it('connects: asks permission, saves only what was allowed, then syncs 30 days', async () => {
-    mocks.plugin.requestPermissions.mockResolvedValue({
+    mocks.plugin.requestHealthPermissions.mockResolvedValue({
       granted: ['steps', 'weight'],
       denied: ['sleep'],
     })
@@ -67,13 +67,13 @@ describe('HealthConnectSection', () => {
     await waitFor(async () => expect((await getSettings()).healthConnect.enabled).toBe(true))
     const hc = (await getSettings()).healthConnect
     expect([hc.steps, hc.sleep, hc.weight]).toEqual([true, false, true])
-    expect(mocks.plugin.requestPermissions).toHaveBeenCalledWith({ types: all })
+    expect(mocks.plugin.requestHealthPermissions).toHaveBeenCalledWith({ types: all })
     await waitFor(() => expect(mocks.sync).toHaveBeenCalled(), { timeout: 8000 })
     expect(mocks.sync.mock.calls[0]?.[1]).toEqual({ force: true, full: ['steps', 'weight'] })
   })
 
   it('handles permission denied: stays disconnected and points to Health Connect', async () => {
-    mocks.plugin.requestPermissions.mockResolvedValue({ granted: [], denied: all })
+    mocks.plugin.requestHealthPermissions.mockResolvedValue({ granted: [], denied: all })
     render(<HealthConnectSection />)
     await userEvent.click(await screen.findByRole('button', { name: 'Connect' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/did not give access/i)
@@ -109,14 +109,14 @@ describe('HealthConnectSection', () => {
       healthConnect: { enabled: true, steps: true, sleep: true, weight: true, lastSyncAt: 1 },
     })
     mocks.plugin.getStatus.mockResolvedValue({ status: 'available', granted: ['steps', 'weight'] })
-    mocks.plugin.requestPermissions.mockResolvedValue({ granted: [], denied: ['sleep'] })
+    mocks.plugin.requestHealthPermissions.mockResolvedValue({ granted: [], denied: ['sleep'] })
     render(<HealthConnectSection />)
     await userEvent.click(await screen.findByRole('switch', { name: /weight/i }))
     await waitFor(async () => expect((await getSettings()).healthConnect.weight).toBe(false))
     // Sleep is on but not allowed in Health Connect: it says so and can ask again.
     await userEvent.click(await screen.findByRole('button', { name: /allow sleep/i }))
     await waitFor(() =>
-      expect(mocks.plugin.requestPermissions).toHaveBeenCalledWith({ types: ['sleep'] }),
+      expect(mocks.plugin.requestHealthPermissions).toHaveBeenCalledWith({ types: ['sleep'] }),
     )
   })
 })

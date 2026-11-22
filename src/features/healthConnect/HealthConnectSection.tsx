@@ -117,7 +117,7 @@ export function HealthConnectSection() {
     setNotice(null)
     try {
       const { plugin } = await loadPlugin()
-      const res = await plugin.requestPermissions({ types: [...HC_TYPES] })
+      const res = await plugin.requestHealthPermissions({ types: [...HC_TYPES] })
       if (res.granted.length === 0) {
         setNotice({
           tone: 'error',
@@ -175,7 +175,7 @@ export function HealthConnectSection() {
     setBusy(`type-${type}`)
     try {
       if (!status?.granted.includes(type)) {
-        const res = await (await loadPlugin()).plugin.requestPermissions({ types: [type] })
+        const res = await (await loadPlugin()).plugin.requestHealthPermissions({ types: [type] })
         if (!res.granted.includes(type)) {
           setNotice({
             tone: 'error',

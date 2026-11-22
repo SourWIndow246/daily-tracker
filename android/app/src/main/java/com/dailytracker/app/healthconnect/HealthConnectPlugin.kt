@@ -127,7 +127,7 @@ class HealthConnectPlugin : Plugin() {
      * showing the screen and answers "denied" immediately.
      */
     @PluginMethod
-    fun requestPermissions(call: PluginCall) {
+    fun requestHealthPermissions(call: PluginCall) {
         val reader = readerOrReject(call) ?: return
         val wanted = typesArg(call)
         launchSafely(call) {

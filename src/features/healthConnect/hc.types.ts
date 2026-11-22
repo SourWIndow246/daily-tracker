@@ -56,7 +56,7 @@ export interface HcRange {
 /** The native plugin, as the web layer sees it. */
 export interface HealthConnectPlugin {
   getStatus(): Promise<HcStatus>
-  requestPermissions(opts: { types: HcType[] }): Promise<HcPermissionResult>
+  requestHealthPermissions(opts: { types: HcType[] }): Promise<HcPermissionResult>
   readSteps(range: HcRange): Promise<{ days: HcStepDay[] }>
   readSleep(range: HcRange): Promise<{ sessions: HcSleepSession[] }>
   readWeight(range: HcRange): Promise<{ records: HcWeightRecord[] }>

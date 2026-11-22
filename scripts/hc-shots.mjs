@@ -19,7 +19,7 @@ function bridge() {
   }
   const answers = {
     getStatus: { status: 'available', granted: [] },
-    requestPermissions: { granted: ['steps', 'sleep', 'weight'], denied: [] },
+    requestHealthPermissions: { granted: ['steps', 'sleep', 'weight'], denied: [] },
     readSteps: { days: [0, 1, 2, 3].map((n) => ({ date: day(n), steps: [6420, 9100, 12040, 4300][n] })) },
     readSleep: { sessions: [] },
     readWeight: { records: [] },
@@ -37,7 +37,7 @@ function bridge() {
   window.Capacitor.nativePromise = (pluginName, methodName) => {
     if (pluginName !== 'HealthConnect') return Promise.resolve({})
     const data = answers[methodName] ?? {}
-    if (methodName === 'requestPermissions') answers.getStatus.granted = ['steps', 'sleep', 'weight']
+    if (methodName === 'requestHealthPermissions') answers.getStatus.granted = ['steps', 'sleep', 'weight']
     return Promise.resolve(data)
   }
   window.Capacitor.nativeCallback = () => {}

@@ -46,7 +46,7 @@ export function HabitRestDays({ value, onChange, weekStartsOn = 1 }: HabitRestDa
               key={day}
               type="button"
               aria-pressed={on}
-              aria-label={full}
+              title={full}
               onClick={() => toggle(day)}
               whileTap={animated ? { scale: 0.94 } : undefined}
               transition={spring.snappy}

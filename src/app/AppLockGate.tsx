@@ -11,6 +11,28 @@ const LockScreen = lazy(() =>
   import('@/features/lock/LockScreen').then((m) => ({ default: m.LockScreen })),
 )
 
+/**
+ * A synchronous hint that a lock is set, so a device without one renders the app on the first
+ * frame instead of waiting for IndexedDB. The stored settings stay the source of truth: if they
+ * hold a lock the hint missed, the app is unmounted the moment they load.
+ */
+const LOCK_HINT_KEY = 'dt.applock.v1'
+function readLockHint(): boolean {
+  try {
+    return localStorage.getItem(LOCK_HINT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+function writeLockHint(on: boolean) {
+  try {
+    if (on) localStorage.setItem(LOCK_HINT_KEY, '1')
+    else localStorage.removeItem(LOCK_HINT_KEY)
+  } catch {
+    // storage blocked: the gate still works, it just waits for settings when a lock is set
+  }
+}
+
 /** Covers the screen while the lock screen's code loads, so nothing shows through. */
 function LockCover() {
   return <div className="fixed inset-0 z-[100] bg-bg" aria-hidden="true" />
@@ -28,6 +50,7 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   const lockAfter = lock?.lockAfterMinutes
   const hasLock = lock !== null
   const [unlocked, setUnlocked] = useState(false)
+  const [hinted] = useState(readLockHint)
 
   // No lock (yet, or any more): nothing to unlock. Turning the lock on from Settings therefore
   // leaves you in the app, since you are already in.
@@ -35,9 +58,13 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   const locked = ready && hasLock && !unlocked
 
   useLayoutEffect(() => {
-    setLocked(!ready || locked)
+    setLocked(locked || (!ready && hinted))
     return () => setLocked(false)
-  }, [ready, locked])
+  }, [ready, locked, hinted])
+
+  useEffect(() => {
+    if (ready) writeLockHint(hasLock)
+  }, [ready, hasLock])
 
   // Re-lock after time in the background: the page being hidden (web) or the app going to the
   // background (Android). "Immediately" locks as it leaves, so nothing shows when it comes back.
@@ -107,7 +134,9 @@ export function AppLockGate({ children }: { children: ReactNode }) {
     }
   }, [locked])
 
-  if (!ready) return null
+  // Settings not read yet: with no lock hinted, show the app straight away (same tree position as
+  // below, so it stays mounted); with one hinted, keep everything covered until the PIN.
+  if (!ready) return hinted ? createPortal(<LockCover />, document.body) : <>{children}</>
   return (
     <>
       {/* Mounted while unlocked, and during the lock screen's short exit so the app is revealed. */}
