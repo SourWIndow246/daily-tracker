@@ -13,7 +13,7 @@ async function addHabit(page: Page, name: string, restToday = false) {
   await page.goto('/habits/new')
   await page.getByLabel('Name').fill(name)
   if (restToday) {
-    const day = new Date().toLocaleDateString('en-US', { weekday: 'long' })
+    const day = new Date().toLocaleDateString('en-US', { weekday: 'short' })
     await page.getByRole('button', { name: day, exact: true }).click()
   }
   await page.getByRole('button', { name: 'Save' }).click()
