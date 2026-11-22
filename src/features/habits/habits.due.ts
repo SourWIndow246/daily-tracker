@@ -74,7 +74,8 @@ export function useDueHabits(date: DateKey):
       const reason = restReason(h, date, logs, pauses)
       const rest = reason === 'paused' ? null : reason
       // A resting habit stays listed (quietly) so the rest day can be undone.
-      const listed = isDueOn(h, date, week, isNeutral, weekStartsOn) || (rest !== null && !h.archived)
+      const listed =
+        isDueOn(h, date, week, isNeutral, weekStartsOn) || (rest !== null && !h.archived)
       if (!listed) continue
       due.push({
         habit: h,

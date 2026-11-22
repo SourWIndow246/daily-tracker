@@ -24,13 +24,7 @@ export function topStreaks(
   const out: HabitStreak[] = []
   for (const habit of habits) {
     if (habit.archived || habit.deletedAt !== null) continue
-    const streak = currentStreak(
-      habit,
-      logs,
-      today,
-      weekStartsOn,
-      neutralFor(habit, logs, pauses),
-    )
+    const streak = currentStreak(habit, logs, today, weekStartsOn, neutralFor(habit, logs, pauses))
     if (streak > 0) {
       out.push({ habit, streak, unit: habit.schedule.kind === 'weekly' ? 'week' : 'day' })
     }

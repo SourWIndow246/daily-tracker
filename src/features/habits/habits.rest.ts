@@ -55,7 +55,9 @@ export function pauseOn(pauses: readonly PauseSpan[], date: DateKey): PauseSpan 
     (p) => date >= p.from && (p.until === null || date <= p.until),
   )
   if (hits.length === 0) return null
-  return hits.reduce((a, b) => (a.until === null ? a : b.until === null ? b : a.until >= b.until ? a : b))
+  return hits.reduce((a, b) =>
+    a.until === null ? a : b.until === null ? b : a.until >= b.until ? a : b,
+  )
 }
 
 /** Weekday (0 = Sunday .. 6 = Saturday) of a date key, without going through UTC. */
@@ -156,7 +158,11 @@ export function neutralDaysIn(
 }
 
 /** Days in the range covered by a live pause, clamped to `to` for an open-ended one. */
-export function pausedDaysIn(pauses: readonly PauseSpan[], from: DateKey, to: DateKey): Set<DateKey> {
+export function pausedDaysIn(
+  pauses: readonly PauseSpan[],
+  from: DateKey,
+  to: DateKey,
+): Set<DateKey> {
   const out = new Set<DateKey>()
   for (const p of livePauses(pauses)) {
     const a = p.from > from ? p.from : from

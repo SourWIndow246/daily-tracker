@@ -52,15 +52,21 @@ function monthLabels(start: DateKey, weeks: number): (string | null)[] {
 interface Props {
   parts: Record<DateKey, DayParts>
   scores: Record<DateKey, number>
+  /** Days every habit was paused: drawn quietly, not as empty. */
+  paused?: ReadonlySet<DateKey>
   today: DateKey
   weekStartsOn: 0 | 1
 }
 
 /** Daily scores from the week of the first log (at most a year). Each day opens that day on the Today page. */
-export function YearHeatmap({ parts, scores, today, weekStartsOn }: Props) {
+export function YearHeatmap({ parts, scores, paused, today, weekStartsOn }: Props) {
   const navigate = useNavigate()
   const loggedDays = Object.keys(scores).length
-  const describe = useMemo(() => (d: DateKey) => describeDay(d, parts[d]), [parts])
+  const describe = useMemo(
+    () => (d: DateKey) =>
+      paused?.has(d) && !parts[d] ? `${dayLabel(d)}: habits paused` : describeDay(d, parts[d]),
+    [parts, paused],
+  )
   const span = useMemo(
     () => heatmapSpan(firstLogDate(scores), today, weekStartsOn),
     [scores, today, weekStartsOn],
@@ -103,6 +109,7 @@ export function YearHeatmap({ parts, scores, today, weekStartsOn }: Props) {
                 weeks={span.weeks}
                 endDate={today}
                 weekStartsOn={weekStartsOn}
+                quiet={paused}
                 describe={(d) => describe(d)}
                 onSelect={(d) => navigate(d === today ? '/' : `/?date=${d}`)}
               />

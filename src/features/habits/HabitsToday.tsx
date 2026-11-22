@@ -118,10 +118,9 @@ export function HabitsToday({ date }: { date: DateKey }) {
             title="Habits"
             to="/habits"
             subtitle={
-              <span
-                aria-live="polite"
-                className="tabular"
-              >{counted.length === 0 ? 'Rest day' : `${doneCount} of ${counted.length} done`}</span>
+              <span aria-live="polite" className="tabular">
+                {counted.length === 0 ? 'Resting today' : `${doneCount} of ${counted.length} done`}
+              </span>
             }
           />
         </div>

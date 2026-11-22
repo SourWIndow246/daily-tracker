@@ -1,6 +1,12 @@
 import { addDays, fromKey, monthRange, rangeKeys, toKey, weekRange } from '@/core/dates'
 import { formatMoney } from '@/core/settings'
-import { isPausedOn, isRestLog, restDaysOf, weekdayOf, type PauseSpan } from '@/features/habits/habits.rest'
+import {
+  isPausedOn,
+  isRestLog,
+  restDaysOf,
+  weekdayOf,
+  type PauseSpan,
+} from '@/features/habits/habits.rest'
 import type {
   DateKey,
   Expense,

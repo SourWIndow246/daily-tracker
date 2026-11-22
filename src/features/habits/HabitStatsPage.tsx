@@ -10,6 +10,8 @@ import { PageHeader } from '@/ui/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
 import { Stat } from '@/ui/Stat'
 import { LinkButton } from './LinkButton'
+import { neutralFor, neutralDaysIn } from './habits.rest'
+import { usePauses } from './pauses.data'
 import { bestStreak, completionRate, currentStreak, streakUnit } from './habits.logic'
 import { useHabitLogs, useHabits } from './habits.data'
 
@@ -21,6 +23,7 @@ export function HabitStatsPage() {
   const { weekStartsOn } = useSettings()
   const habits = useHabits()
   const logs = useHabitLogs()
+  const pauses = usePauses()
   const habit = habits?.find((h) => h.id === id)
 
   const values = useMemo(() => {
@@ -29,7 +32,13 @@ export function HabitStatsPage() {
     return out
   }, [logs, id])
 
-  if (!habits || !logs) return <Skeleton className="h-64 w-full" />
+  const quiet = useMemo(() => {
+    if (!habit || !logs || !pauses) return new Set<string>()
+    const to = todayKey()
+    return new Set(neutralDaysIn(habit, logs, pauses, addDays(to, -(WEEKS * 7 + 6)), to))
+  }, [habit, logs, pauses])
+
+  if (!habits || !logs || !pauses) return <Skeleton className="h-64 w-full" />
   if (!habit) {
     return (
       <EmptyState
@@ -40,10 +49,11 @@ export function HabitStatsPage() {
   }
 
   const today = todayKey()
+  const isNeutral = neutralFor(habit, logs, pauses)
   const unit = streakUnit(habit)
   const plural = (n: number) => `${n} ${unit}${n === 1 ? '' : 's'}`
   const rate = (days: number) =>
-    `${Math.round(completionRate(habit, logs, addDays(today, -(days - 1)), today, weekStartsOn) * 100)}%`
+    `${Math.round(completionRate(habit, logs, addDays(today, -(days - 1)), today, weekStartsOn, isNeutral) * 100)}%`
 
   return (
     <>
@@ -64,9 +74,12 @@ export function HabitStatsPage() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Stat
             label="Current streak"
-            value={plural(currentStreak(habit, logs, today, weekStartsOn))}
+            value={plural(currentStreak(habit, logs, today, weekStartsOn, isNeutral))}
           />
-          <Stat label="Best streak" value={plural(bestStreak(habit, logs, weekStartsOn))} />
+          <Stat
+            label="Best streak"
+            value={plural(bestStreak(habit, logs, weekStartsOn, isNeutral))}
+          />
           <Stat label="Last 30 days" value={rate(30)} />
           <Stat label="12-week rate" value={rate(WEEKS * 7)} />
         </div>
@@ -80,7 +93,8 @@ export function HabitStatsPage() {
           label={`${habit.name}, last 12 weeks`}
           weeks={WEEKS}
           weekStartsOn={weekStartsOn}
-          describe={(d, v) => `${d}: ${v > 0 ? 'done' : 'not done'}`}
+          quiet={quiet}
+          describe={(d, v) => `${d}: ${v > 0 ? 'done' : quiet.has(d) ? 'rest day' : 'not done'}`}
           onSelect={(d) => void navigate(`/?date=${d}`)}
         />
       </Card>
