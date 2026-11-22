@@ -35,11 +35,24 @@ export interface Habit extends BaseRow {
   schedule: { kind: 'daily' } | { kind: 'weekly'; timesPerWeek: number }
   archived: boolean
   order: number
+  /** Count-based habit (e.g. read 20 pages): the daily goal, an integer 2..100000. Unset = plain done/not done. */
+  target?: number
+  /** What `target` counts, 1..24 chars (e.g. "pages"). */
+  unit?: string
+  /** Planned days off, weekdays 0 (Sunday) to 6, unique. Only meaningful for daily habits. */
+  restDays?: number[]
+  /** Per-habit reminder, 24h "HH:mm". */
+  reminderTime?: string
 }
 export interface HabitLog extends BaseRow {
   habitId: ID
   date: DateKey
+  /** For a count-based habit, true means `count` reached the target. Always the source of truth for "done". */
   done: boolean
+  /** Progress for a count-based habit, integer 0..1_000_000. */
+  count?: number
+  /** An ad-hoc rest day: neither done nor missed. */
+  skipped?: boolean
 }
 export interface MoodLog extends BaseRow {
   date: DateKey
@@ -54,7 +67,9 @@ export interface SleepLog extends BaseRow {
   wakeTime: string /* 'HH:mm' */
   hours: number
   quality: 1 | 2 | 3 | 4 | 5
+  source?: SleepSource
 }
+export type SleepSource = 'manual' | 'health-connect'
 export interface WaterLog extends BaseRow {
   date: DateKey
   glasses: number
@@ -71,12 +86,14 @@ export interface Expense extends BaseRow {
   amount: number /* minor units, integer */
   category: string
   note?: string
+  /** The recurring expense that created this row. At most one live expense per recurringId per calendar month (kept by the posting code). */
+  recurringId?: ID
 }
 export interface Budget extends BaseRow {
   category: string
   monthlyLimit: number /* minor units */
 }
-export type WeightSource = 'manual' | 'import'
+export type WeightSource = 'manual' | 'import' | 'health-connect'
 /** One weighing. Several per day are allowed; the day's value is the latest. Always stored in kg. */
 export interface WeightLog extends BaseRow {
   date: DateKey
@@ -118,6 +135,55 @@ export interface BadHabitLog extends BaseRow {
   date: DateKey
   clean: boolean
 }
+/** Holiday / pause mode: days in [from, until] are neutral for habit streaks. `until: null` = still paused. */
+export interface Pause extends BaseRow {
+  from: DateKey
+  until: DateKey | null
+  note?: string
+}
+export type StepSource = 'manual' | 'health-connect'
+/** Steps for one day (at most one live row per day). */
+export interface StepLog extends BaseRow {
+  date: DateKey
+  steps: number
+  source: StepSource
+}
+export interface Medication extends BaseRow {
+  name: string
+  /** e.g. "500 mg", up to 40 chars. */
+  dose?: string
+  /** One "HH:mm" per dose per day: 1..6 entries, strictly ascending. */
+  times: string[]
+  archived: boolean
+  order: number
+  note?: string
+}
+/** One dose taken (or not) on a day. `slot` indexes `Medication.times`. One live row per medication, date and slot. */
+export interface MedLog extends BaseRow {
+  medicationId: ID
+  date: DateKey
+  slot: number
+  taken: boolean
+}
+/** A finished focus (pomodoro) session. */
+export interface FocusSession extends BaseRow {
+  date: DateKey
+  startedAt: number /* epoch ms */
+  minutes: number
+  taskId: ID | null
+  label?: string
+}
+/** An expense that repeats monthly. The posting code creates the Expense rows. */
+export interface RecurringExpense extends BaseRow {
+  amount: number /* minor units, integer > 0 */
+  category: string
+  note?: string
+  /** 1..31; months shorter than this post on their last day. */
+  dayOfMonth: number
+  /** First month it posts, 'YYYY-MM'. */
+  startMonth: string
+  active: boolean
+}
 export interface Task extends BaseRow {
   title: string
   dueDate: DateKey | null
@@ -145,6 +211,12 @@ export type TableName =
   | 'periodLogs'
   | 'badHabits'
   | 'badHabitLogs'
+  | 'pauses'
+  | 'stepLogs'
+  | 'medications'
+  | 'medLogs'
+  | 'focusSessions'
+  | 'recurringExpenses'
 
 /** A daily local notification. Device-local: never synced or exported. */
 export interface Reminder {
@@ -226,6 +298,12 @@ export interface RowMap {
   periodLogs: PeriodLog
   badHabits: BadHabit
   badHabitLogs: BadHabitLog
+  pauses: Pause
+  stepLogs: StepLog
+  medications: Medication
+  medLogs: MedLog
+  focusSessions: FocusSession
+  recurringExpenses: RecurringExpense
 }
 
 /** The stored row type for a table. */
@@ -245,8 +323,12 @@ export type DatedTable =
   | 'weightLogs'
   | 'periodLogs'
   | 'badHabitLogs'
+  | 'stepLogs'
+  | 'medLogs'
+  | 'focusSessions'
 /** Tables with exactly one live row per day. */
-export type DailyTable = 'moodLogs' | 'sleepLogs' | 'waterLogs' | 'journal' | 'periodLogs'
+export type DailyTable =
+  'moodLogs' | 'sleepLogs' | 'waterLogs' | 'journal' | 'periodLogs' | 'stepLogs'
 
 export const TABLE_NAMES = [
   'habits',
@@ -263,4 +345,10 @@ export const TABLE_NAMES = [
   'periodLogs',
   'badHabits',
   'badHabitLogs',
+  'pauses',
+  'stepLogs',
+  'medications',
+  'medLogs',
+  'focusSessions',
+  'recurringExpenses',
 ] as const satisfies readonly TableName[]

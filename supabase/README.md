@@ -57,18 +57,27 @@ psql -v ON_ERROR_STOP=1 "$(supabase status -o env | grep DB_URL | cut -d= -f2- |
 
 ## How sync maps to the database
 
-| Local table | Postgres table |
-| ----------- | -------------- |
-| habits      | `habits`       |
-| habitLogs   | `habit_logs`   |
-| moodLogs    | `mood_logs`    |
-| sleepLogs   | `sleep_logs`   |
-| waterLogs   | `water_logs`   |
-| workouts    | `workouts`     |
-| expenses    | `expenses`     |
-| budgets     | `budgets`      |
-| tasks       | `tasks`        |
-| journal     | `journal`      |
-| weightLogs  | `weight_logs`  |
+| Local table       | Postgres table       |
+| ----------------- | -------------------- |
+| habits            | `habits`             |
+| habitLogs         | `habit_logs`         |
+| moodLogs          | `mood_logs`          |
+| sleepLogs         | `sleep_logs`         |
+| waterLogs         | `water_logs`         |
+| workouts          | `workouts`           |
+| expenses          | `expenses`           |
+| budgets           | `budgets`            |
+| tasks             | `tasks`              |
+| journal           | `journal`            |
+| weightLogs        | `weight_logs`        |
+| periodLogs        | `period_logs`        |
+| badHabits         | `bad_habits`         |
+| badHabitLogs      | `bad_habit_logs`     |
+| pauses            | `pauses`             |
+| stepLogs          | `step_logs`          |
+| medications       | `medications`        |
+| medLogs           | `med_logs`           |
+| focusSessions     | `focus_sessions`     |
+| recurringExpenses | `recurring_expenses` |
 
-Column names are snake_case versions of the app's field names (`createdAt` becomes `created_at`); `order` is stored as `sort_order` because `order` is a reserved word. Money is stored in paise (integer minor units), always INR.
+Column names are snake_case versions of the app's field names (`createdAt` becomes `created_at`); `order` is stored as `sort_order` and a pause's `from` as `from_date`, because both are reserved words. Money is stored in paise (integer minor units), always INR.
