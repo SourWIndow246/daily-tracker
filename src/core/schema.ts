@@ -178,6 +178,17 @@ export const weatherLocationSchema = z.object({
 }) satisfies z.ZodType<WeatherLocation>
 
 // ---- Settings (partial; every field optional) ----
+export const appLockSchema = z.object({
+  salt: z.string().min(1).max(64),
+  hash: z.string().min(1).max(128),
+  iterations: z.number().int().min(100_000).max(5_000_000),
+  length: z.number().int().min(4).max(6),
+  lockAfterMinutes: z.union([z.literal(0), z.literal(1), z.literal(5)]),
+  biometric: z.boolean(),
+  failed: z.number().int().min(0).max(1_000_000),
+  lockedUntil: z.number().min(0),
+})
+
 export const settingsSchema = z
   .object({
     name: z.string().max(80),
@@ -199,5 +210,6 @@ export const settingsSchema = z
     gender: z.enum(['female', 'male', 'nonbinary', 'unspecified']).nullable(),
     cycleTracking: z.boolean().nullable(),
     weatherLocation: weatherLocationSchema.nullable(),
+    appLock: appLockSchema.nullable(),
   })
   .partial() satisfies z.ZodType<Partial<Settings>>
