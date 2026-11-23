@@ -216,7 +216,16 @@ describe('applyAction', () => {
 
 describe('startWidgetSync', () => {
   let stop: (() => void) | undefined
-  afterEach(() => stop?.())
+  // Habits get createdAt from the real clock, and a habit created after the widget's day is not
+  // due on it. Pin Date (only Date, so waitFor's timers stay real) to the morning of that day.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 22, 8, 0))
+  })
+  afterEach(() => {
+    stop?.()
+    vi.useRealTimers()
+  })
 
   it('pushes today on start', async () => {
     const a = await create('habits', habit())
