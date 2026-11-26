@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { parseShortcutUrl, planShortcut, quickAddFromState } from './shortcuts'
 
 describe('parseShortcutUrl', () => {
-  it('maps the four whitelisted actions', () => {
+  it('maps the whitelisted actions', () => {
+    expect(parseShortcutUrl('dailytracker://open/money')).toBe('money')
+    expect(parseShortcutUrl('dailytracker://open/meds')).toBe('meds')
     expect(parseShortcutUrl('dailytracker://open/checkin')).toBe('checkin')
     expect(parseShortcutUrl('dailytracker://open/water')).toBe('water')
     expect(parseShortcutUrl('dailytracker://open/task')).toBe('task')
@@ -49,6 +51,8 @@ describe('planShortcut', () => {
     expect(planShortcut('task')).toEqual({ kind: 'quickAdd', id: 'tasks-add' })
     expect(planShortcut('weight')).toEqual({ kind: 'quickAdd', id: 'weight-log' })
     expect(planShortcut('today')).toEqual({ kind: 'navigate', to: '/' })
+    expect(planShortcut('money')).toEqual({ kind: 'navigate', to: '/money' })
+    expect(planShortcut('meds')).toEqual({ kind: 'navigate', to: '/meds' })
   })
 })
 
