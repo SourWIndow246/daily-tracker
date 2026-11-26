@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Daily widget, the configurable one. Default 4x3 cells (250 x 180 dp on Android 11 and older),
+  resizable down to 2x1. The configure screen opens when it is placed; on Android 12 and later it can
+  also be opened again from the launcher (reconfigurable) and may be skipped (configuration_optional,
+  the defaults apply). Cell counts, previewLayout and widgetFeatures are Android 12 attributes that
+  older versions ignore.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="180dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="3"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="3600000"
+    android:initialLayout="@layout/widget_daily"
+    android:previewImage="@drawable/widget_preview_image"
+    android:previewLayout="@layout/widget_daily_preview"
+    android:configure="com.dailytracker.app.widget.DailyConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:description="@string/widget_daily_description"
+    android:widgetCategory="home_screen" />

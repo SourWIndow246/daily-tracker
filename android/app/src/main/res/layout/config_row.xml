@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One section in the configure screen: a checkbox with its name, and move up and move down buttons. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="52dp"
+    android:orientation="horizontal">
+
+    <CheckBox
+        android:id="@+id/config_check"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:minHeight="48dp"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/config_up"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="&#8593;"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="22sp" />
+
+    <TextView
+        android:id="@+id/config_down"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="&#8595;"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="22sp" />
+</LinearLayout>

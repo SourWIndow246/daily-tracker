@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A line of accent text that opens the app: "+N more", the final "More" row and the empty messages.
+  At least 28dp tall; a longer message wraps instead of being cut (DailyRenderer estimates the lines).
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_row_note"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="28dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp"
+    android:textColor="@color/widget_accent"
+    android:textSize="13sp"
+    android:textStyle="bold" />

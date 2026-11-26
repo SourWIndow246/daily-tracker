@@ -1,13 +1,13 @@
 /**
  * Android home-screen shortcuts (long-press the app icon). Each shortcut opens
  * `dailytracker://open/<action>`; this module turns such a URL into a plan, with no React and no
- * plugins so it is trivially testable. Only the four whitelisted actions do anything: an unknown
+ * plugins so it is trivially testable. Only the whitelisted actions do anything: an unknown
  * action on our scheme opens Today, and any other scheme is ignored.
  */
-export const SHORTCUT_ACTIONS = ['checkin', 'water', 'task', 'weight'] as const
+export const SHORTCUT_ACTIONS = ['checkin', 'water', 'task', 'weight', 'money', 'meds'] as const
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number]
 
-/** What a shortcut URL asks for: one of the four actions, or plain Today for anything unknown. */
+/** What a shortcut URL asks for: one of the whitelisted actions, or plain Today for anything unknown. */
 export type ShortcutTarget = ShortcutAction | 'today'
 
 /** Quick-add sheet items a shortcut may pre-open (ids from the features' `quickAdd`). */
@@ -15,7 +15,7 @@ export const QUICK_ADD_IDS = ['tasks-add', 'weight-log'] as const
 export type QuickAddId = (typeof QUICK_ADD_IDS)[number]
 
 export type ShortcutPlan =
-  | { kind: 'navigate'; to: '/'; scrollToId?: string }
+  | { kind: 'navigate'; to: '/' | '/money' | '/meds'; scrollToId?: string }
   | { kind: 'water' }
   | { kind: 'quickAdd'; id: QuickAddId }
 
@@ -44,6 +44,11 @@ export function planShortcut(target: ShortcutTarget): ShortcutPlan {
       return { kind: 'quickAdd', id: 'tasks-add' }
     case 'weight':
       return { kind: 'quickAdd', id: 'weight-log' }
+    // Opened by the home-screen widgets (read-only sections): just show the page.
+    case 'money':
+      return { kind: 'navigate', to: '/money' }
+    case 'meds':
+      return { kind: 'navigate', to: '/meds' }
     default:
       return { kind: 'navigate', to: '/' }
   }

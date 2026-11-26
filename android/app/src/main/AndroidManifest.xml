@@ -30,8 +30,10 @@
 
         </activity>
 
-        <!-- Home-screen widget "Daily: Today". The provider must be exported for the launcher and the
-             system. Its taps go to the second receiver, which is not exported (own PendingIntents only). -->
+        <!-- Home-screen widgets: Habits (the original "Today" widget, kept under its old class name so
+             placed widgets keep working), the configurable Daily widget, Water and Spent today. Each provider
+             must be exported for the launcher and the system. Their taps go to the receiver below, which is
+             not exported (own PendingIntents only). -->
         <receiver
             android:name=".widget.TodayWidgetProvider"
             android:exported="true"
@@ -46,8 +48,59 @@
                 android:resource="@xml/today_widget_info" />
         </receiver>
         <receiver
+            android:name=".widget.DailyWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_daily_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/daily_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WaterWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_water_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/water_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.SpentWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_spent_picker_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/spent_widget_info" />
+        </receiver>
+        <receiver
             android:name=".widget.WidgetActionReceiver"
             android:exported="false" />
+
+        <!-- Opened by the launcher when the Daily widget is placed or reconfigured: choose its sections. -->
+        <activity
+            android:name=".widget.DailyConfigActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true"
+            android:label="@string/widget_config_title"
+            android:theme="@style/AppTheme.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <provider
             android:name="androidx.core.content.FileProvider"

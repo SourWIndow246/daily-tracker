@@ -1,8 +1,8 @@
 /**
  * Android home-screen widget: keeps the native side in step with the app (Android only).
  *
- * The widget cannot read IndexedDB, so the app pushes a small snapshot of today (due habits, water)
- * to the local `WidgetBridge` plugin, and the widget queues its taps natively for the app to apply
+ * The widget cannot read IndexedDB, so the app pushes a small snapshot of today (due habits, water,
+ * spent, medicines, steps, focus minutes) to the local `WidgetBridge` plugin, and the widget queues its taps natively for the app to apply
  * through the normal data layer. The flow, per run of `sync()`:
  *
  *   1. getPendingActions()      taps made on the widget since the last run (not cleared yet)
@@ -12,26 +12,44 @@
  *
  * Until step 4 the widget redraws from the old snapshot plus the queued taps, so it is right at
  * every moment, and a crash anywhere only means the same taps are offered again and skipped.
+ *
+ * Snapshot v2 only adds fields to v1 (spent, meds, steps, focus); the native side reads both. Only
+ * habits and water can be changed from a widget: the other sections are read-only.
  */
 import { liveQuery } from 'dexie'
 import { z } from 'zod'
 import { db } from '@/core/db'
-import { toKey, weekRange } from '@/core/dates'
+import { addDays, toKey, weekRange } from '@/core/dates'
 import { isNative } from '@/core/platform'
-import { getSettings } from '@/core/settings'
-import type { DateKey, Habit, HabitLog } from '@/core/types'
+import { formatMoney, getSettings } from '@/core/settings'
+import type {
+  DateKey,
+  Expense,
+  FocusSession,
+  Habit,
+  HabitLog,
+  MedLog,
+  Medication,
+} from '@/core/types'
 import { getGlasses, setGlasses } from '@/features/health/water.actions'
 import { setHabitDone } from '@/features/habits/habits.data'
 import { selectDueHabits } from '@/features/habits/habits.due'
 import type { PauseSpan } from '@/features/habits/habits.rest'
+import { dosesFor, medTitle } from '@/features/meds/meds.logic'
 
 // ---- Snapshot -----------------------------------------------------------------------------------
 
 export interface WidgetSnapshot {
-  v: 1
+  v: 2
   date: DateKey
   habits: { id: string; name: string; done: boolean }[]
   water: { glasses: number; goal: number }
+  /** What was spent today: minor units (paise) and the same figure as the app shows it ("₹1,250"). */
+  spent: { minor: number; text: string }
+  /** Every medicine dose due today, earliest first, with whether it was taken. */
+  meds: { name: string; time: string; taken: boolean }[]
+  steps: { count: number; goal: number }
+  focus: { minutes: number }
 }
 
 export interface SnapshotInput {
@@ -44,17 +62,34 @@ export interface SnapshotInput {
   weekStartsOn: 0 | 1
   /** Pauses: a paused day lists no habits (as on Today). */
   pauses?: readonly PauseSpan[]
+  /** Rows of any date: only live ones dated `date` count. All of these default to "nothing". */
+  expenses?: readonly Expense[]
+  medications?: readonly Medication[]
+  medLogs?: readonly MedLog[]
+  steps?: number
+  stepsGoal?: number
+  focusSessions?: readonly FocusSession[]
 }
 
-/** Today's due habits (the same rule as the Today list) with their done state, plus water. */
+/** Today's due habits (the same rule as the Today list) with their done state, plus the read-only figures. */
 export function buildSnapshot(input: SnapshotInput): WidgetSnapshot {
   const { date, logs } = input
   const live = [...input.habits]
     .filter((h) => h.deletedAt === null)
     .sort((a, b) => a.order - b.order)
   const due = selectDueHabits(live, logs, date, input.weekStartsOn, input.pauses ?? [])
+  const spent = (input.expenses ?? [])
+    .filter((e) => e.deletedAt === null && e.date === date)
+    .reduce((sum, e) => sum + e.amount, 0)
+  const meds = [...(input.medications ?? [])]
+    .filter((m) => m.deletedAt === null)
+    .sort((a, b) => a.order - b.order)
+  const medLogs = (input.medLogs ?? []).filter((l) => l.deletedAt === null)
+  const focus = (input.focusSessions ?? [])
+    .filter((f) => f.deletedAt === null && f.date === date)
+    .reduce((sum, f) => sum + Math.max(0, f.minutes), 0)
   return {
-    v: 1,
+    v: 2,
     date,
     habits: due.map((h) => ({
       id: h.id,
@@ -64,31 +99,68 @@ export function buildSnapshot(input: SnapshotInput): WidgetSnapshot {
       ),
     })),
     water: { glasses: Math.max(0, input.glasses), goal: input.waterGoal },
+    spent: { minor: spent, text: formatMoney(spent) },
+    // Only today's doses matter, so "overdue" (which needs the clock) is not asked for.
+    meds: dosesFor(meds, medLogs, date, date, 0).map((d) => ({
+      name: medTitle(d.med),
+      time: d.time,
+      taken: d.taken,
+    })),
+    steps: { count: Math.max(0, Math.round(input.steps ?? 0)), goal: input.stepsGoal ?? 0 },
+    focus: { minutes: Math.round(focus) },
   }
 }
 
-/** Reads what the widget needs from the database. Safe inside a Dexie liveQuery. */
+/**
+ * Reads what the widget needs from the database. Safe inside a Dexie liveQuery: every query is
+ * started before the first await, because Dexie only watches the tables a liveQuery touches
+ * synchronously (an await on a non-Dexie promise first would leave it watching nothing). The habit
+ * logs are therefore read for the widest week that could contain `date` and trimmed afterwards.
+ */
 export async function readSnapshot(date: DateKey): Promise<WidgetSnapshot> {
-  const settings = await getSettings()
-  const { from, to } = weekRange(date, settings.weekStartsOn)
-  const [habits, logs, glasses, pauses] = await Promise.all([
-    db.habits.filter((h) => h.deletedAt === null).toArray(),
+  const live = <T extends { deletedAt: number | null }>(r: T) => r.deletedAt === null
+  const [
+    settings,
+    allLogs,
+    habits,
+    glasses,
+    pauses,
+    expenses,
+    medications,
+    medLogs,
+    stepRows,
+    focus,
+  ] = await Promise.all([
+    getSettings(),
     db.habitLogs
       .where('date')
-      .between(from, to, true, true)
-      .filter((l) => l.deletedAt === null)
+      .between(addDays(date, -6), addDays(date, 6), true, true)
+      .filter(live)
       .toArray(),
+    db.habits.filter(live).toArray(),
     getGlasses(date),
-    db.pauses.filter((p) => p.deletedAt === null).toArray(),
+    db.pauses.filter(live).toArray(),
+    db.expenses.where('date').equals(date).filter(live).toArray(),
+    db.medications.filter(live).toArray(),
+    db.medLogs.where('date').equals(date).filter(live).toArray(),
+    db.stepLogs.where('date').equals(date).filter(live).toArray(),
+    db.focusSessions.where('date').equals(date).filter(live).toArray(),
   ])
+  const { from, to } = weekRange(date, settings.weekStartsOn)
   return buildSnapshot({
     date,
     habits,
-    logs,
+    logs: allLogs.filter((l) => l.date >= from && l.date <= to),
     glasses,
     waterGoal: settings.waterGoal,
     weekStartsOn: settings.weekStartsOn,
     pauses,
+    expenses,
+    medications,
+    medLogs,
+    steps: stepRows[0]?.steps ?? 0,
+    stepsGoal: settings.stepsGoal,
+    focusSessions: focus,
   })
 }
 

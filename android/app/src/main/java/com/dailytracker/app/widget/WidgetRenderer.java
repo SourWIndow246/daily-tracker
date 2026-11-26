@@ -8,10 +8,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.StrikethroughSpan;
+import android.util.SizeF;
 import android.widget.RemoteViews;
 
 import com.dailytracker.app.MainActivity;
@@ -21,13 +23,21 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * Builds the widget's RemoteViews from the stored snapshot plus pending taps, and works out how many
- * whole habit rows fit. A habit name wraps over as many lines as it needs and is never shortened;
- * when the rows do not all fit, the ones that do are shown in full followed by "+N more".
+ * Shared widget plumbing plus the Habits ("Today") widget: builds RemoteViews from the stored snapshot
+ * plus pending taps, and works out how many whole habit rows fit. A habit name wraps over as many
+ * lines as it needs and is never shortened; when the rows do not all fit, the ones that do are shown
+ * in full followed by "+N more".
+ *
+ * Sizes: on Android 12 and later a widget hands the launcher one RemoteViews per size (see sized), and
+ * the launcher picks the one that fits. Before that, the sizes the launcher reports are used.
+ *
+ * The other widgets are DailyRenderer (the configurable one) and SmallWidgetRenderer (water, spent).
  */
 final class WidgetRenderer {
     static final String ACTION_TOGGLE = "com.dailytracker.app.widget.TOGGLE";
@@ -36,7 +46,29 @@ final class WidgetRenderer {
     static final String EXTRA_HABIT_ID = "habitId";
     static final String EXTRA_DONE = "done";
 
-    private static final String OPEN_URL = "dailytracker://open/today";
+    /** Which widget an appWidgetId belongs to: the index into PROVIDERS. */
+    static final int KIND_HABITS = 0;
+    static final int KIND_DAILY = 1;
+    static final int KIND_WATER = 2;
+    static final int KIND_SPENT = 3;
+
+    /** Every provider class, in KIND order. Add new widgets here so they are all redrawn together. */
+    private static final Class<?>[] PROVIDERS = {
+        TodayWidgetProvider.class,
+        DailyWidgetProvider.class,
+        WaterWidgetProvider.class,
+        SpentWidgetProvider.class
+    };
+
+    /** Where a tap opens the app. Routes are handled in src/app/shortcuts.ts. */
+    static final String URL_TODAY = "dailytracker://open/today";
+    static final String URL_MONEY = "dailytracker://open/money";
+    static final String URL_MEDS = "dailytracker://open/meds";
+
+    // Sizes (dp) of the RemoteViews offered to the launcher on Android 12 and later: the launcher uses
+    // the biggest one that fits the widget. Habits needs at least 110 x 110 (its minimum size).
+    private static final int[] HABIT_WIDTHS = {110, 200, 300};
+    private static final int[] HABIT_HEIGHTS = {110, 180, 300};
 
     // Metrics in dp. They mirror res/layout/widget_today.xml and widget_row_*.xml: keep in step.
     private static final int PAD_H = 12;
@@ -49,46 +81,122 @@ final class WidgetRenderer {
     private static final int ICON_AND_GAP = 24 + 10;
     // Estimates for 14sp text. Deliberately a little pessimistic: too few rows costs a "+N more",
     // too many would clip a row, which is worse.
-    private static final float LINE_DP = 18f;
-    private static final float CHAR_DP = 7.8f;
+    static final float LINE_DP = 18f;
+    static final float CHAR_DP = 7.8f;
     private static final int NARROW_BELOW_DP = 200;
 
     private WidgetRenderer() {}
 
-    /** Re-renders every placed instance of the widget. */
-    static void updateAll(Context context) {
-        Context app = context.getApplicationContext();
-        AppWidgetManager manager = AppWidgetManager.getInstance(app);
-        int[] ids = manager.getAppWidgetIds(new ComponentName(app, TodayWidgetProvider.class));
-        for (int id : ids) update(app, manager, id);
-        if (ids.length > 0) scheduleMidnightRefresh(app);
+    /** Builds a widget's RemoteViews for one size. */
+    interface SizedBuilder {
+        RemoteViews build(int widthDp, int heightDp);
     }
 
-    static void update(Context context, AppWidgetManager manager, int widgetId) {
-        manager.updateAppWidget(widgetId, build(context, manager.getAppWidgetOptions(widgetId)));
-    }
-
-    static RemoteViews build(Context context, Bundle options) {
-        WidgetModel model =
-            WidgetModel.build(
-                WidgetStore.readSnapshot(context),
-                WidgetStore.readActions(context),
-                WidgetStore.todayKey());
-
-        // Width: the narrower figure is always safe. Height: the launcher reports a taller figure for
-        // portrait and a shorter one for landscape; the shorter one is used whenever unsure.
-        int widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
+    /**
+     * Android 12 and later: one RemoteViews per size in widths x heights, so the launcher always
+     * shows the layout made for the size the widget really has. Earlier versions: one RemoteViews
+     * for the size the launcher reports (the narrower width; the shorter height whenever unsure).
+     */
+    static RemoteViews sized(
+            Context context,
+            Bundle options,
+            int[] widths,
+            int[] heights,
+            int defaultWidthDp,
+            int defaultHeightDp,
+            SizedBuilder builder) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Map<SizeF, RemoteViews> map = new HashMap<>();
+            for (int w : widths) {
+                for (int h : heights) {
+                    map.put(new SizeF(w, h), builder.build(w, h));
+                }
+            }
+            return new RemoteViews(map);
+        }
+        int widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, defaultWidthDp);
         boolean portrait =
             context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
         int heightDp =
             portrait
-                ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180)
-                : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180);
-        float fontScale = Math.max(1f, context.getResources().getConfiguration().fontScale);
+                ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, defaultHeightDp)
+                : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, defaultHeightDp);
+        return builder.build(widthDp, heightDp);
+    }
+
+    static float fontScale(Context context) {
+        return Math.max(1f, context.getResources().getConfiguration().fontScale);
+    }
+
+    static WidgetModel readModel(Context context) {
+        return WidgetModel.build(
+            WidgetStore.readSnapshot(context), WidgetStore.readActions(context), WidgetStore.todayKey());
+    }
+
+    /** Re-renders every placed instance of every widget. */
+    static void updateAll(Context context) {
+        Context app = context.getApplicationContext();
+        AppWidgetManager manager = AppWidgetManager.getInstance(app);
+        int total = 0;
+        for (int kind = 0; kind < PROVIDERS.length; kind++) {
+            int[] ids = manager.getAppWidgetIds(new ComponentName(app, PROVIDERS[kind]));
+            total += ids.length;
+            for (int id : ids) update(app, manager, id, kind);
+        }
+        if (total > 0) scheduleMidnightRefresh(app);
+    }
+
+    /** True while at least one widget of any kind is on a home screen. */
+    static boolean anyPlaced(Context context) {
+        Context app = context.getApplicationContext();
+        AppWidgetManager manager = AppWidgetManager.getInstance(app);
+        for (Class<?> provider : PROVIDERS) {
+            if (manager.getAppWidgetIds(new ComponentName(app, provider)).length > 0) return true;
+        }
+        return false;
+    }
+
+    static void update(Context context, AppWidgetManager manager, int widgetId, int kind) {
+        try {
+            Bundle options = manager.getAppWidgetOptions(widgetId);
+            if (options == null) options = new Bundle();
+            RemoteViews views;
+            if (kind == KIND_DAILY) {
+                views = DailyRenderer.build(context, widgetId, options);
+            } else if (kind == KIND_WATER) {
+                views = SmallWidgetRenderer.buildWater(context, options);
+            } else if (kind == KIND_SPENT) {
+                views = SmallWidgetRenderer.buildSpent(context, options);
+            } else {
+                views = buildHabits(context, options);
+            }
+            manager.updateAppWidget(widgetId, views);
+        } catch (RuntimeException e) {
+            // One widget that cannot be drawn must not stop the others (or crash the app).
+        }
+    }
+
+    // ---- Habits ("Today") widget ------------------------------------------------------------------
+
+    static RemoteViews buildHabits(Context context, Bundle options) {
+        final WidgetModel model = readModel(context);
+        return sized(
+            context,
+            options,
+            HABIT_WIDTHS,
+            HABIT_HEIGHTS,
+            250,
+            180,
+            (w, h) -> renderHabits(context, model, w, h));
+    }
+
+    private static RemoteViews renderHabits(
+            Context context, WidgetModel model, int widthDp, int heightDp) {
+        float fontScale = fontScale(context);
         boolean narrow = widthDp < NARROW_BELOW_DP;
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_today);
-        PendingIntent open = openApp(context);
+        PendingIntent open = openApp(context, URL_TODAY);
         views.setOnClickPendingIntent(R.id.widget_header, open);
 
         // Header: today's real date (not the snapshot's) and the count.
@@ -155,20 +263,25 @@ final class WidgetRenderer {
 
         for (int i = 0; i < shown; i++) {
             WidgetModel.Habit h = ordered.get(i);
-            RemoteViews row =
-                new RemoteViews(
-                    context.getPackageName(), h.done ? R.layout.widget_row_done : R.layout.widget_row_todo);
-            row.setTextViewText(R.id.widget_row_name, h.done ? struck(h.name) : h.name);
-            row.setContentDescription(
-                R.id.widget_row,
-                context.getString(h.done ? R.string.widget_row_cd_done : R.string.widget_row_cd_todo, h.name));
-            row.setOnClickPendingIntent(R.id.widget_row, toggleIntent(context, h.id, !h.done));
-            views.addView(R.id.widget_rows, row);
+            views.addView(R.id.widget_rows, habitRow(context, h));
         }
         int hidden = ordered.size() - shown;
         if (hidden > 0 && budget >= MORE) {
             addMessage(context, views, R.string.widget_more, hidden, open);
         }
+    }
+
+    /** One tickable habit row (shared with the Daily widget). */
+    static RemoteViews habitRow(Context context, WidgetModel.Habit h) {
+        RemoteViews row =
+            new RemoteViews(
+                context.getPackageName(), h.done ? R.layout.widget_row_done : R.layout.widget_row_todo);
+        row.setTextViewText(R.id.widget_row_name, h.done ? struck(h.name) : h.name);
+        row.setContentDescription(
+            R.id.widget_row,
+            context.getString(h.done ? R.string.widget_row_cd_done : R.string.widget_row_cd_todo, h.name));
+        row.setOnClickPendingIntent(R.id.widget_row, toggleIntent(context, h.id, !h.done));
+        return row;
     }
 
     /** The "+N more" row and the empty messages: one line of accent text that opens the app. */
@@ -189,8 +302,7 @@ final class WidgetRenderer {
         int[] heights = new int[names.size()];
         int total = 0;
         for (int i = 0; i < heights.length; i++) {
-            int lines = estimateLines(names.get(i), charsPerLine);
-            heights[i] = Math.max(ROW_MIN, Math.round(lines * LINE_DP * fontScale) + ROW_PAD);
+            heights[i] = habitRowHeight(names.get(i), charsPerLine, fontScale);
             total += heights[i];
         }
         if (total <= budgetDp) return heights.length;
@@ -203,6 +315,12 @@ final class WidgetRenderer {
             count++;
         }
         return count;
+    }
+
+    /** Height in dp of one habit row whose name wraps over as many lines as it needs. */
+    static int habitRowHeight(String name, int charsPerLine, float fontScale) {
+        int lines = estimateLines(name, charsPerLine);
+        return Math.max(ROW_MIN, Math.round(lines * LINE_DP * fontScale) + ROW_PAD);
     }
 
     /** Greedy word wrap into lines of at most charsPerLine characters; over-long words are broken. */
@@ -229,7 +347,7 @@ final class WidgetRenderer {
         return lines;
     }
 
-    private static CharSequence struck(String text) {
+    static CharSequence struck(String text) {
         SpannableString s = new SpannableString(text);
         s.setSpan(new StrikethroughSpan(), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return s;
@@ -239,17 +357,18 @@ final class WidgetRenderer {
 
     private static final int FLAGS = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
-    /** Opens the app on Today. Same route as the "open/today" shortcut URL (unknown actions mean Today). */
-    private static PendingIntent openApp(Context context) {
+    /** Opens the app on the route of `url` (see src/app/shortcuts.ts; unknown routes mean Today). */
+    static PendingIntent openApp(Context context, String url) {
         Intent intent =
-            new Intent(Intent.ACTION_VIEW, Uri.parse(OPEN_URL))
+            new Intent(Intent.ACTION_VIEW, Uri.parse(url))
                 .setClass(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // Each url is its own PendingIntent because the data differs (extras do not count).
         return PendingIntent.getActivity(context, 0, intent, FLAGS);
     }
 
     /** Sets the habit to `done` (an absolute target, so a double tap cannot flip it back). */
-    private static PendingIntent toggleIntent(Context context, String habitId, boolean done) {
+    static PendingIntent toggleIntent(Context context, String habitId, boolean done) {
         Intent intent =
             new Intent(context, WidgetActionReceiver.class)
                 .setAction(ACTION_TOGGLE)
@@ -260,7 +379,7 @@ final class WidgetRenderer {
         return PendingIntent.getBroadcast(context, 0, intent, FLAGS);
     }
 
-    private static PendingIntent waterIntent(Context context) {
+    static PendingIntent waterIntent(Context context) {
         Intent intent =
             new Intent(context, WidgetActionReceiver.class)
                 .setAction(ACTION_WATER)

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A section heading in the Daily widget. Opens the app. Height 22dp (HEADING in DailyRenderer). -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_row_heading"
+    android:layout_width="match_parent"
+    android:layout_height="22dp"
+    android:gravity="center_vertical"
+    android:textColor="@color/widget_ink_muted"
+    android:textSize="12sp"
+    android:textStyle="bold" />
