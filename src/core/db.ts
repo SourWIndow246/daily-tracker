@@ -29,6 +29,7 @@ export class TrackerDB extends Dexie implements Tables {
   medLogs!: Table<RowMap['medLogs'], string>
   focusSessions!: Table<RowMap['focusSessions'], string>
   recurringExpenses!: Table<RowMap['recurringExpenses'], string>
+  incomes!: Table<RowMap['incomes'], string>
   meta!: Table<MetaRow, string>
 
   constructor() {
@@ -70,6 +71,8 @@ export class TrackerDB extends Dexie implements Tables {
       focusSessions: `${base}, date, taskId`,
       recurringExpenses: base,
     })
+    // v6 adds incomes: money credited, kept apart from expenses so no spending total can ever count it.
+    this.version(6).stores({ incomes: `${base}, date` })
   }
 }
 

@@ -49,6 +49,7 @@ async function seed() {
     note: '=SUM(A1)',
   })
   await create('budgets', { category: 'Food', monthlyLimit: 500000 })
+  await create('incomes', { date: '2026-02-03', amount: 7500000, source: 'Salary', note: 'Feb' })
   await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
   await upsertForDate('journal', '2026-02-03', { date: '2026-02-03', body: '# Today\nFine.' })
   const gone = await create('tasks', {
@@ -82,6 +83,7 @@ describe('export', () => {
         'medications',
         'pauses',
         'recurringExpenses',
+        'incomes',
         'stepLogs',
         'habitLogs',
         'habits',
@@ -101,6 +103,19 @@ describe('export', () => {
     expect(row).not.toHaveProperty('userId')
     // Soft-deleted rows travel too, so a deletion survives a restore.
     expect(file.tables.tasks.some((t) => t.deletedAt !== null)).toBe(true)
+  })
+
+  it('exports incomes and restores them on import', async () => {
+    await seed()
+    const file = await buildExport()
+    expect(file.tables.incomes).toHaveLength(1)
+    expect(file.tables.incomes[0]).toMatchObject({ amount: 7500000, source: 'Salary', note: 'Feb' })
+    await wipeLocalData()
+    expect(await db.incomes.count()).toBe(0)
+    const parsed = parseImport(JSON.stringify(file))
+    if (!parsed.ok) throw new Error(parsed.message)
+    await applyImport(parsed.file)
+    expect(await db.incomes.toArray()).toMatchObject([{ amount: 7500000, source: 'Salary' }])
   })
 
   it('round-trips: export, wipe everything, import gives back identical data', async () => {

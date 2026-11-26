@@ -171,7 +171,7 @@ describe('database upgrade', () => {
 
     const upgraded = new TrackerDB()
     await upgraded.open()
-    expect(upgraded.verno).toBe(5)
+    expect(upgraded.verno).toBe(6)
     expect(upgraded.tables.map((t) => t.name)).toContain('weightLogs')
     expect(upgraded.tables.map((t) => t.name)).toContain('periodLogs')
     expect(upgraded.tables.map((t) => t.name)).toContain('badHabits')

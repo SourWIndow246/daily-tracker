@@ -22,6 +22,7 @@ export const PG_TABLE: Record<TableName, string> = {
   medLogs: 'med_logs',
   focusSessions: 'focus_sessions',
   recurringExpenses: 'recurring_expenses',
+  incomes: 'incomes',
 }
 
 // `order` and `from` are reserved words in SQL, so their columns are `sort_order` and `from_date`.
@@ -64,6 +65,7 @@ const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   medications: ['dose', 'note'],
   focusSessions: ['label'],
   recurringExpenses: ['note'],
+  incomes: ['note'],
 }
 /** Bookkeeping that never travels: `dirty` is local, `synced_at` is the server's own cursor. */
 const LOCAL_ONLY = new Set(['dirty'])

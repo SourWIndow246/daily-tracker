@@ -89,6 +89,14 @@ export interface Expense extends BaseRow {
   /** The recurring expense that created this row. At most one live expense per recurringId per calendar month (kept by the posting code). */
   recurringId?: ID
 }
+/** Money credited to the user. Tracked apart from expenses: it never reduces any spending total or budget. */
+export interface Income extends BaseRow {
+  date: DateKey
+  amount: number /* minor units, integer > 0 */
+  /** Where it came from, like an expense category (Salary, Refund...). */
+  source: string
+  note?: string
+}
 export interface Budget extends BaseRow {
   category: string
   monthlyLimit: number /* minor units */
@@ -217,6 +225,7 @@ export type TableName =
   | 'medLogs'
   | 'focusSessions'
   | 'recurringExpenses'
+  | 'incomes'
 
 /** A daily local notification. Device-local: never synced or exported. */
 export interface Reminder {
@@ -343,6 +352,7 @@ export interface RowMap {
   medLogs: MedLog
   focusSessions: FocusSession
   recurringExpenses: RecurringExpense
+  incomes: Income
 }
 
 /** The stored row type for a table. */
@@ -365,6 +375,7 @@ export type DatedTable =
   | 'stepLogs'
   | 'medLogs'
   | 'focusSessions'
+  | 'incomes'
 /** Tables with exactly one live row per day. */
 export type DailyTable =
   'moodLogs' | 'sleepLogs' | 'waterLogs' | 'journal' | 'periodLogs' | 'stepLogs'
@@ -390,4 +401,5 @@ export const TABLE_NAMES = [
   'medLogs',
   'focusSessions',
   'recurringExpenses',
+  'incomes',
 ] as const satisfies readonly TableName[]

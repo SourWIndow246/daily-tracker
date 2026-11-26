@@ -64,15 +64,21 @@ export function sumBudgets(budgets: readonly Pick<Budget, 'monthlyLimit'>[]): nu
   return budgets.reduce((sum, b) => sum + b.monthlyLimit, 0)
 }
 
-export interface DayGroup {
+export interface DayGroup<T extends DatedAmount = Expense> {
   date: DateKey
   total: number
-  items: Expense[]
+  items: T[]
 }
 
-/** Expenses grouped by date, newest day first, each day newest-created first. */
-export function groupByDay(expenses: readonly Expense[]): DayGroup[] {
-  const map = new Map<DateKey, DayGroup>()
+interface DatedAmount {
+  date: DateKey
+  amount: number
+  createdAt: number
+}
+
+/** Rows grouped by date (expenses or incomes), newest day first, each day newest-created first. */
+export function groupByDay<T extends DatedAmount>(expenses: readonly T[]): DayGroup<T>[] {
+  const map = new Map<DateKey, DayGroup<T>>()
   for (const e of expenses) {
     const g = map.get(e.date) ?? { date: e.date, total: 0, items: [] }
     g.total += e.amount

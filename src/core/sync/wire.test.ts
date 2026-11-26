@@ -76,7 +76,7 @@ describe('wire mapping', () => {
     expect(PG_TABLE.periodLogs).toBe('period_logs')
     expect(PG_TABLE.badHabits).toBe('bad_habits')
     expect(PG_TABLE.badHabitLogs).toBe('bad_habit_logs')
-    expect(Object.keys(PG_TABLE)).toHaveLength(20)
+    expect(Object.keys(PG_TABLE)).toHaveLength(21)
   })
 
   it('sends explicit null for a cleared optional column so the server forgets the old text', () => {
