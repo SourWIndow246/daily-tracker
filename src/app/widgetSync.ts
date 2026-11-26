@@ -288,13 +288,19 @@ function idOf(raw: unknown): string | null {
 
 // ---- Native wiring ----------------------------------------------------------------------------------
 
-let bridgePromise: Promise<WidgetBridge> | undefined
+let bridgePromise: Promise<{ bridge: WidgetBridge }> | undefined
 
-/** The registered plugin; loaded on first use so the web bundle never pulls it in. */
-function loadBridge(): Promise<WidgetBridge> {
-  bridgePromise ??= import('@capacitor/core').then(({ registerPlugin }) =>
-    registerPlugin<WidgetBridge>('WidgetBridge'),
-  )
+/**
+ * The registered plugin; loaded on first use so the web bundle never pulls it in.
+ *
+ * It is wrapped in an object on purpose. A Capacitor plugin is a Proxy that answers every property,
+ * `then` included, so resolving a promise with the bare plugin makes JavaScript call the native
+ * method "WidgetBridge.then()", which throws "not implemented" and silently stops the widget sync.
+ */
+function loadBridge(): Promise<{ bridge: WidgetBridge }> {
+  bridgePromise ??= import('@capacitor/core').then(({ registerPlugin }) => ({
+    bridge: registerPlugin<WidgetBridge>('WidgetBridge'),
+  }))
   return bridgePromise
 }
 
@@ -302,7 +308,7 @@ function loadBridge(): Promise<WidgetBridge> {
 export async function startNativeWidgetSync(): Promise<() => void> {
   if (!isNative()) return () => {}
   try {
-    const [bridge, { App }] = await Promise.all([loadBridge(), import('@capacitor/app')])
+    const [{ bridge }, { App }] = await Promise.all([loadBridge(), import('@capacitor/app')])
     return startWidgetSync({
       bridge,
       onResume: async (cb) => {

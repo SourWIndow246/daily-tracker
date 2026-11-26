@@ -335,3 +335,29 @@ describe('on the web', () => {
     expect(stop()).toBeUndefined()
   })
 })
+
+describe('in the Android app', () => {
+  afterEach(() => {
+    delete (window as { Capacitor?: unknown }).Capacitor
+  })
+
+  it('pushes a snapshot even though the plugin answers every property, then included', async () => {
+    ;(window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true }
+    const fake = fakeBridge()
+    // Like Capacitor's registerPlugin: a Proxy where any unknown name (such as `then`) is a native
+    // method that throws "not implemented". Resolving a promise with it must not call `then`.
+    const proxy = new Proxy(fake, {
+      get(target, prop) {
+        if (prop in target) return target[prop as keyof typeof target]
+        return () => {
+          throw new Error(`"WidgetBridge.${String(prop)}()" is not implemented on android`)
+        }
+      },
+    })
+    capacitor.registerPlugin.mockReturnValue(proxy)
+
+    const stop = await startNativeWidgetSync()
+    await vi.waitFor(() => expect(fake.setSnapshot).toHaveBeenCalled())
+    stop()
+  })
+})
