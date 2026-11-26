@@ -61,6 +61,7 @@ export const QUICK_ADD_ORDER: readonly string[] = [
   'weight-log',
   'cycle-log',
   'money-expense',
+  'money-income',
   'tasks-add',
   'journal-note',
   'journal',

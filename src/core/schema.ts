@@ -191,6 +191,12 @@ export const newRowSchemas = {
     startMonth: monthKeySchema,
     active: z.boolean(),
   }),
+  incomes: z.object({
+    date: dateKeySchema,
+    amount: minor.min(1),
+    source: nonEmpty.max(80),
+    note: note.optional(),
+  }),
 } satisfies { [T in TableName]: z.ZodType<NewRow<T>> }
 
 // ---- Full row schemas (use on imports and rows pulled from the server) ----
@@ -224,6 +230,7 @@ export const rowSchemas = {
   medLogs: baseRowSchema.extend(newRowSchemas.medLogs.shape),
   focusSessions: baseRowSchema.extend(newRowSchemas.focusSessions.shape),
   recurringExpenses: baseRowSchema.extend(newRowSchemas.recurringExpenses.shape),
+  incomes: baseRowSchema.extend(newRowSchemas.incomes.shape),
 } satisfies { [T in TableName]: z.ZodType<RowOf<T>> }
 
 // ---- Reminders (device-local, part of settings) ----

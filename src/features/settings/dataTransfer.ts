@@ -75,6 +75,7 @@ export const TABLE_LABELS: Record<TableName, string> = {
   medLogs: 'Medication doses',
   focusSessions: 'Focus sessions',
   recurringExpenses: 'Recurring expenses',
+  incomes: 'Income',
 }
 
 /** Copy of an object without the named keys. */

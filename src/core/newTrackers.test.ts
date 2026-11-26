@@ -164,6 +164,22 @@ describe('focusSessions', () => {
   })
 })
 
+describe('incomes', () => {
+  const s = newRowSchemas.incomes
+  const base = { date: '2026-03-05', amount: 5000000, source: 'Salary' }
+  it('validates date, amount and source like the SQL checks', () => {
+    expect(ok(s, base)).toBe(true)
+    expect(ok(s, { ...base, note: 'March' })).toBe(true)
+    expect(ok(s, { ...base, amount: 0 })).toBe(false)
+    expect(ok(s, { ...base, amount: -5 })).toBe(false)
+    expect(ok(s, { ...base, amount: 1.5 })).toBe(false)
+    expect(ok(s, { ...base, source: '' })).toBe(false)
+    expect(ok(s, { ...base, source: 'x'.repeat(81) })).toBe(false)
+    expect(ok(s, { ...base, note: 'x'.repeat(5001) })).toBe(false)
+    expect(ok(s, { ...base, date: '2026-3-5' })).toBe(false)
+  })
+})
+
 describe('recurringExpenses', () => {
   const s = newRowSchemas.recurringExpenses
   const base = {
@@ -317,6 +333,14 @@ describe('wire round-trips for the new tables and columns', () => {
     expect(roundTrip('focusSessions', { ...f, taskId: UUID, label: 'Essay' }).parsed).toMatchObject(
       { taskId: UUID, label: 'Essay' },
     )
+  })
+  it('incomes: note NULL -> absent, source and amount survive', () => {
+    const r = roundTrip('incomes', { ...b, date: D, amount: 4250050, source: 'Freelance' })
+    expect(r.wire).toMatchObject({ date: D, amount: 4250050, source: 'Freelance', note: null })
+    expect(r.parsed).not.toHaveProperty('note')
+    expect(r.parsed).toMatchObject({ amount: 4250050, source: 'Freelance' })
+    expect(roundTrip('incomes', { ...b, date: D, amount: 1, source: 'Gift', note: 'Diwali' }).parsed)
+      .toHaveProperty('note', 'Diwali')
   })
   it('recurringExpenses', () => {
     const r = roundTrip('recurringExpenses', {
