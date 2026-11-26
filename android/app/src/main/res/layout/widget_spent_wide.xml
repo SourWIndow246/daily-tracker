@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Spent today widget, small: the label above the amount. SmallWidgetRenderer sets the amount size so it
+  fits the width on one line; if it still cannot, it wraps and is never cut. Also the initial layout
+  and the Android 12 picker preview, hence the placeholder text.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingLeft="10dp"
+    android:paddingTop="4dp"
+    android:paddingRight="10dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_spent_label"
+        android:textColor="@color/widget_ink_muted"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/widget_spent_value"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="&#8377;480"
+        android:textColor="@color/widget_ink"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+</LinearLayout>

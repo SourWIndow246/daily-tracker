@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The water row of the Daily widget: droplet, count, +1 button. Min height 36dp. The count wraps rather than being cut. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_row_water"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="36dp"
+    android:orientation="horizontal">
+
+    <ImageView
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_widget_water" />
+
+    <TextView
+        android:id="@+id/widget_water_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingLeft="8dp"
+        android:textColor="@color/widget_ink"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/widget_water_add"
+        android:layout_width="44dp"
+        android:layout_height="28dp"
+        android:background="@drawable/widget_button_bg"
+        android:contentDescription="@string/widget_add_glass"
+        android:gravity="center"
+        android:text="+1"
+        android:textColor="@color/widget_button_ink"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+</LinearLayout>

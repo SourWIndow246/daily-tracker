@@ -15,6 +15,14 @@ export function AboutSection() {
       <CardHeader title="Install and about" />
       <div className="flex flex-col gap-3">
         {native && <p className="text-ink-muted">You are using the Daily Tracker Android app.</p>}
+        {native && (
+          <p className="text-ink-muted">
+            Home-screen widgets: touch and hold your home screen, tap Widgets and pick Daily. The
+            Daily widget lets you choose what it shows and in what order, and you can resize every
+            widget. On Android 12 and newer, touch and hold a placed Daily widget to change its
+            sections later.
+          </p>
+        )}
         {!native && installed && (
           <p className="text-ink-muted">Daily Tracker is installed on this device.</p>
         )}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Daily Water widget. Default 2x1 cells (110 x 40 dp on Android 11 and older), resizable from one
+  cell up. SmallWidgetRenderer picks a compact, wide or large layout by size.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="3600000"
+    android:initialLayout="@layout/widget_water_wide"
+    android:previewLayout="@layout/widget_water_wide"
+    android:description="@string/widget_water_description"
+    android:widgetCategory="home_screen" />
