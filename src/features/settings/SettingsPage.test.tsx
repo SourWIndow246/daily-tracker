@@ -162,6 +162,31 @@ describe('account', () => {
     expect(await screen.findByLabelText('Email')).toBeInTheDocument()
   })
 
+  it('signs in with Google from the account card', async () => {
+    stopSync?.()
+    stopSync = startSync(backend.device())
+    const user = userEvent.setup()
+    renderPage('sync')
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    expect(await screen.findByText('Signed in as alex@example.com')).toBeInTheDocument()
+  })
+
+  it('says why when Google sign-in cannot start, and stays signed out', async () => {
+    stopSync?.()
+    stopSync = startSync({
+      ...backend.device(),
+      startGoogleSignIn: () => Promise.reject(new Error('provider is not enabled')),
+    })
+    const user = userEvent.setup()
+    renderPage('sync')
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not open Google sign-in: provider is not enabled',
+    )
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled()
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument()
+  })
+
   describe('sign in with an emailed code', () => {
     /** A device whose signIn only "sends the email": the user is signed in by the code instead. */
     function emailOnlyDevice() {

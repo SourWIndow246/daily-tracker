@@ -33,6 +33,8 @@ export interface MemoryBackend {
 
 /** The only code the in-memory backend accepts. */
 export const MEMORY_VALID_CODE = '123456'
+/** The account a stand-in Google sign-in signs into. */
+export const MEMORY_GOOGLE_EMAIL = 'alex@example.com'
 
 export interface MemoryAdapter extends SyncAdapter {
   /** Test helper: the user this device is signed in as. */
@@ -90,6 +92,25 @@ export function createMemoryBackend(): MemoryBackend {
             return Promise.reject(new Error('Token has expired or is invalid'))
           }
           user = { id: `user:${email}`, email }
+          emit()
+          return Promise.resolve()
+        },
+        // Google: in-page sign-in is instant; external returns a stand-in URL that finishOAuth accepts.
+        startGoogleSignIn(redirectTo, external) {
+          if (external) {
+            return Promise.resolve(
+              `https://accounts.google.test/auth?redirect_to=${encodeURIComponent(redirectTo)}`,
+            )
+          }
+          user = { id: 'user:google', email: MEMORY_GOOGLE_EMAIL }
+          emit()
+          return Promise.resolve(null)
+        },
+        finishOAuth(callbackUrl) {
+          if (!new URL(callbackUrl).searchParams.get('code')) {
+            return Promise.reject(new Error('No sign-in code in the callback'))
+          }
+          user = { id: 'user:google', email: MEMORY_GOOGLE_EMAIL }
           emit()
           return Promise.resolve()
         },

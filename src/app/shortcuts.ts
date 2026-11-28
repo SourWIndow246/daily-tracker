@@ -22,7 +22,8 @@ export type ShortcutPlan =
 /** The mood card on Today (the check-in starts there). */
 export const CHECKIN_ELEMENT_ID = 'card-health-mood'
 
-const OWN = /^dailytracker:\/\//i
+// auth-callback belongs to Google sign-in (AuthCallbackEvents), not to the shortcuts.
+const OWN = /^dailytracker:\/\/(?!auth-callback)/i
 const OPEN = /^dailytracker:\/\/open\/([A-Za-z]+)\/?(?:[?#].*)?$/i
 
 /** null: not our scheme, ignore. Otherwise the whitelisted action, or 'today' when unknown. */

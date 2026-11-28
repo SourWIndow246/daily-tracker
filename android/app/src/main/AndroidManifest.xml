@@ -23,6 +23,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Google sign-in comes back here from the browser tab (src/app/AuthCallbackEvents.tsx).
+                 Only the auth-callback host: other dailytracker:// links stay app-internal. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dailytracker" android:host="auth-callback" />
+            </intent-filter>
+
             <!-- Long-press shortcuts: Check in, Log water, Add task, Log weight. -->
             <meta-data
                 android:name="android.app.shortcuts"

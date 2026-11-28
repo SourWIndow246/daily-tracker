@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { isNative } from '../platform'
 import { TABLE_NAMES, type RowOf, type TableName } from '../types'
 import type { PullResult, SyncAdapter, SyncUser } from './types'
 import { isPlausibleCursor, keysetAfter } from './paging'
@@ -51,7 +52,15 @@ export function createSupabaseAdapter(
   const site = env.VITE_PUBLIC_SITE_URL?.trim()
   return supabaseAdapterFromClient(
     createClient(url, key, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        // In the Android app Google sends the user back through a dailytracker:// link, which any app
+        // could claim. PKCE makes that link carry only a one-time code, useless without the secret this
+        // app kept. The web keeps the default flow so emailed links still open in any browser.
+        flowType: isNative() ? 'pkce' : 'implicit',
+      },
     }),
     { siteUrl: site && isSafeUrl(site) ? new URL(site).origin : undefined },
   )
@@ -86,6 +95,25 @@ export function supabaseAdapterFromClient(
     async verifyCode(email, code) {
       // type 'email' is what signInWithOtp({ email }) sends, whether the email shows a link or a code.
       const { error } = await auth.verifyOtp({ email, token: code, type: 'email' })
+      if (error) throw error
+    },
+
+    async startGoogleSignIn(redirectTo, external) {
+      const { data, error } = await auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo, skipBrowserRedirect: external },
+      })
+      if (error) throw error
+      return external ? data.url : null
+    },
+
+    async finishOAuth(callbackUrl) {
+      const params = new URL(callbackUrl).searchParams
+      const failure = params.get('error_description') ?? params.get('error')
+      if (failure) throw new Error(failure)
+      const code = params.get('code')
+      if (!code) throw new Error('Google did not send a sign-in code back.')
+      const { error } = await auth.exchangeCodeForSession(code)
       if (error) throw error
     },
 

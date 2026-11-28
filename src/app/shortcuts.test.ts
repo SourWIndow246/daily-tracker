@@ -38,6 +38,11 @@ describe('parseShortcutUrl', () => {
     expect(parseShortcutUrl(undefined)).toBeNull()
     expect(parseShortcutUrl(42)).toBeNull()
   })
+
+  it('leaves the Google sign-in callback alone (it is not a shortcut)', () => {
+    expect(parseShortcutUrl('dailytracker://auth-callback?code=abc')).toBeNull()
+    expect(parseShortcutUrl('DAILYTRACKER://Auth-Callback?code=abc')).toBeNull()
+  })
 })
 
 describe('planShortcut', () => {

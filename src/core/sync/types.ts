@@ -20,6 +20,14 @@ export interface SyncAdapter {
   signIn(email: string): Promise<void>
   /** Finish a sign-in with the code from the email (6 to 10 digits). Rejects if wrong or expired. */
   verifyCode(email: string, code: string): Promise<void>
+  /**
+   * Begin "Continue with Google". With `external` false the page itself navigates to Google and
+   * comes back to `redirectTo` (the web app); with `external` true it returns the Google URL for the
+   * caller to open in a browser tab, and the sign-in is finished later with `finishOAuth`.
+   */
+  startGoogleSignIn(redirectTo: string, external: boolean): Promise<string | null>
+  /** Finish an external sign-in from the URL it came back to (`...?code=...`). */
+  finishOAuth(callbackUrl: string): Promise<void>
   signOut(): Promise<void>
   getUser(): Promise<SyncUser | null>
   /** Fires on sign-in and sign-out (also when a magic link is opened). Returns an unsubscribe. */

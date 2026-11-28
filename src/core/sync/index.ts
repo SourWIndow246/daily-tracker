@@ -159,6 +159,34 @@ export async function verifyCode(email: string, rawCode: string): Promise<void> 
     throw new Error(codeErrorMessage(err), { cause: err })
   }
 }
+/** Where Google sends the Android app back to. Must be listed in Supabase's Redirect URLs. */
+export const AUTH_CALLBACK = 'dailytracker://auth-callback'
+/** True for the URL the Android app is reopened with after Google sign-in. */
+export const isAuthCallback = (url: unknown): url is string =>
+  typeof url === 'string' && url.toLowerCase().startsWith(AUTH_CALLBACK)
+
+/**
+ * "Continue with Google". On the web the page goes to Google and comes back signed in. In the Android
+ * app Google opens in a browser tab; `finishOAuth` completes it when the app is reopened with
+ * AUTH_CALLBACK (see AuthCallbackEvents).
+ */
+export async function signInWithGoogle(): Promise<void> {
+  const { adapter } = need()
+  const { isNative } = await import('../platform')
+  if (!isNative()) {
+    await adapter.startGoogleSignIn(window.location.origin, false)
+    return
+  }
+  const url = await adapter.startGoogleSignIn(AUTH_CALLBACK, true)
+  if (!url) throw new Error('Could not start Google sign-in.')
+  const { Browser } = await import('@capacitor/browser')
+  await Browser.open({ url })
+}
+
+/** Complete a Google sign-in from the callback URL. */
+export const finishOAuth = (callbackUrl: string): Promise<void> =>
+  Promise.resolve().then(() => need().adapter.finishOAuth(callbackUrl))
+
 export const signOut = (): Promise<void> => Promise.resolve().then(() => need().adapter.signOut())
 /** Run a sync pass now. Resolves quietly when sync is not configured. */
 export const syncNow = (): Promise<void> =>

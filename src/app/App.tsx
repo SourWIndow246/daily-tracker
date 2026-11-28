@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react'
 import { isNative } from '@/core/platform'
 import { ToastProvider } from '@/ui/Toast'
 import { AppLockGate } from './AppLockGate'
+import { AuthCallbackEvents } from './AuthCallbackEvents'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Layout } from './Layout'
 import { NativeEvents } from './NativeEvents'
@@ -27,6 +28,7 @@ export function App() {
               <RecurringPoster />
               {native && <NativeEvents />}
               {native && <ShortcutEvents />}
+              {native && <AuthCallbackEvents />}
               {native && <WidgetEvents />}
               {native && <HealthConnectEvents />}
               <AppLockGate>
