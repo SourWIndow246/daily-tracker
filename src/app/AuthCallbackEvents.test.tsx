@@ -60,7 +60,9 @@ describe('AuthCallbackEvents', () => {
   it('finishes it when the app was restarted and opened with the callback', async () => {
     cap.state.launch = 'dailytracker://auth-callback?code=xyz'
     const { finish } = setup()
-    await waitFor(() => expect(finish).toHaveBeenCalledWith('dailytracker://auth-callback?code=xyz'))
+    await waitFor(() =>
+      expect(finish).toHaveBeenCalledWith('dailytracker://auth-callback?code=xyz'),
+    )
   })
 
   it('ignores other links, such as shortcuts', async () => {

@@ -90,12 +90,14 @@ function fakeClient(pages: Record<string, unknown>[][] = [[]]) {
     signInWithOtp: vi.fn(() => Promise.resolve({ error: null })),
     verifyOtp: vi.fn((): Promise<{ error: Error | null }> => Promise.resolve({ error: null })),
     signOut: vi.fn(() => Promise.resolve({ error: null })),
-    signInWithOAuth: vi.fn(
-      (): Promise<{ data: { url: string | null }; error: Error | null }> =>
-        Promise.resolve({ data: { url: 'https://accounts.google.com/o/oauth2/auth?x=1' }, error: null }),
+    signInWithOAuth: vi.fn((): Promise<{ data: { url: string | null }; error: Error | null }> =>
+      Promise.resolve({
+        data: { url: 'https://accounts.google.com/o/oauth2/auth?x=1' },
+        error: null,
+      }),
     ),
-    exchangeCodeForSession: vi.fn(
-      (): Promise<{ error: Error | null }> => Promise.resolve({ error: null }),
+    exchangeCodeForSession: vi.fn((): Promise<{ error: Error | null }> =>
+      Promise.resolve({ error: null }),
     ),
     onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: () => {} } } })),
   }
@@ -211,7 +213,10 @@ describe('supabase adapter transport', () => {
 
   it('starts Google sign-in in the page on the web (no URL handed back)', async () => {
     const { client, auth } = fakeClient()
-    const url = await supabaseAdapterFromClient(client).startGoogleSignIn('https://daily.example', false)
+    const url = await supabaseAdapterFromClient(client).startGoogleSignIn(
+      'https://daily.example',
+      false,
+    )
     expect(url).toBeNull()
     expect(auth.signInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
