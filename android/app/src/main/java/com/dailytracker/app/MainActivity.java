@@ -31,6 +31,7 @@ public class MainActivity extends BridgeActivity {
         // Home-screen widget and the shortcut replay guard: both must run before super.onCreate.
         dropReplayedLaunchData();
         registerPlugin(WidgetBridgePlugin.class);
+        registerPlugin(com.dailytracker.app.steps.PhoneStepsPlugin.class);
         // End of widget block.
 
         // Health Connect plugin (steps, sleep, weight; Kotlin, in ./healthconnect). App-local, so it

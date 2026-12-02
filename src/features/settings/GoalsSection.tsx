@@ -3,6 +3,8 @@ import { Card } from '@/ui/Card'
 import { NumberStepper } from '@/ui/NumberStepper'
 import { Segmented } from './Segmented'
 import { WeightPreferences } from './WeightPreferences'
+import { isNative } from '@/core/platform'
+import { PhoneStepControl } from '@/features/steps/PhoneStepControl'
 
 const WEEK_START = [
   { value: '1', label: 'Monday' },
@@ -63,6 +65,7 @@ export function GoalsSection() {
           />
         </div>
 
+        {isNative() && <PhoneStepControl />}
         <WeightPreferences />
       </div>
     </Card>

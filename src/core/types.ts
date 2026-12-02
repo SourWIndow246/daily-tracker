@@ -149,7 +149,7 @@ export interface Pause extends BaseRow {
   until: DateKey | null
   note?: string
 }
-export type StepSource = 'manual' | 'health-connect'
+export type StepSource = 'manual' | 'health-connect' | 'phone-sensor'
 /** Steps for one day (at most one live row per day). */
 export interface StepLog extends BaseRow {
   date: DateKey

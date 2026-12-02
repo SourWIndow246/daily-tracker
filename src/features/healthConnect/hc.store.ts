@@ -1,4 +1,5 @@
 import { tableOf } from '@/core/db'
+import { saveMeasuredSteps } from '@/features/steps/saveMeasuredSteps'
 import { create, upsertForDate } from '@/core/repo'
 import type { DateKey } from '@/core/types'
 import type { HcStore } from './hc.sync'
@@ -34,7 +35,7 @@ export function createRepoStore(): HcStore {
       return rows.map((r) => ({ date: r.date, time: r.time, weightKg: r.weightKg }))
     },
     async writeSteps(rows) {
-      for (const r of rows) await upsertForDate('stepLogs', r.date, r)
+      for (const r of rows) await saveMeasuredSteps(r)
     },
     async writeSleep(rows) {
       for (const r of rows) await upsertForDate('sleepLogs', r.date, r)

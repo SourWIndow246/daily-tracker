@@ -1,7 +1,6 @@
 import type { FeatureModule } from '@/app/feature'
-import { isNative } from '@/core/platform'
+
 import { StepsWidget } from './StepsWidget'
-import { stepsCardOffered } from './steps.logic'
 
 export const module: FeatureModule = {
   id: 'steps',
@@ -11,7 +10,7 @@ export const module: FeatureModule = {
       id: 'steps-today',
       order: 32,
       size: 'sm',
-      when: (s) => stepsCardOffered(s, isNative()),
+      // StepsWidget checks the day's stored row, including rows synced from a phone.
       Component: StepsWidget,
     },
   ],

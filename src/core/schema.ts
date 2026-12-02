@@ -156,7 +156,7 @@ export const newRowSchemas = {
   stepLogs: z.object({
     date: dateKeySchema,
     steps: z.number().int().min(0).max(200_000),
-    source: z.enum(['manual', 'health-connect']),
+    source: z.enum(['manual', 'health-connect', 'phone-sensor']),
   }),
   medications: z.object({
     name: nonEmpty.max(80),

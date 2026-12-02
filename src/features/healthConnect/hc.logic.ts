@@ -138,6 +138,7 @@ export function planSteps(
   return drafts.filter((d) => {
     const row = existing.get(d.date)
     if (!row) return true
+    if (row.source === 'phone-sensor') return d.steps > row.steps
     return isImported(row.source) && row.steps !== d.steps
   })
 }

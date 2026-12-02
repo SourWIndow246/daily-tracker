@@ -13,6 +13,7 @@ import { ShortcutEvents } from './ShortcutEvents'
 import { ThemeProvider } from './ThemeProvider'
 import { UpdatePrompt } from './UpdatePrompt'
 import { HealthConnectEvents } from './HealthConnectEvents'
+import { PhoneStepEvents } from '@/features/steps/PhoneStepEvents'
 import { WidgetEvents } from './WidgetEvents'
 import { registry } from './registry'
 
@@ -31,6 +32,7 @@ export function App() {
               {native && <AuthCallbackEvents />}
               {native && <WidgetEvents />}
               {native && <HealthConnectEvents />}
+              {native && <PhoneStepEvents />}
               <AppLockGate>
                 <Routes>
                   <Route element={<Layout />}>

@@ -6,6 +6,7 @@
  * engine. Imported rows are marked `dirty` and `syncBus.notify()` is called so they upload.
  */
 import { z } from 'zod'
+import { isNative } from '@/core/platform'
 import { db, tableOf } from '@/core/db'
 import { rowSchemas, settingsSchema } from '@/core/schema'
 import { getSettings, setSettings } from '@/core/settings'
@@ -282,6 +283,10 @@ export async function applyImport(file: ImportFile): Promise<ImportResult> {
 
 /** Remove every row and every stored setting from this device. Settings fall back to defaults. */
 export async function wipeLocalData(): Promise<void> {
+  if (isNative()) {
+    const { clearPhoneSteps } = await import('@/features/steps/phoneSteps')
+    await clearPhoneSteps()
+  }
   await db.transaction('rw', db.tables, async () => {
     for (const t of db.tables) await t.clear()
   })
