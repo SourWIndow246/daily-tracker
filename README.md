@@ -50,6 +50,12 @@ docs/         plan, master prompt, per-agent briefs
 
 A native Android shell (Capacitor 8) around the same web app: it ships its own copy of the files, works offline, syncs through the same Supabase project, and adds daily reminders. The APK is built in the cloud by GitHub Actions; you do not need Java or the Android SDK on your PC.
 
+### Phone step tracking
+
+On a phone with a step counter or step detector, open **Me → Goals and units → Phone step tracking** and choose **Start counting steps**. Allow physical activity when Android asks. Carry the phone to record steps, including while the screen is off. The daily total appears on **Today**. Stop tracking from the same settings screen. After restarting the phone, reopen Daily Tracker to resume counting.
+
+The tracker works offline. Before releasing a build with cloud sync, apply [the phone step migration](supabase/migrations/0008_phone_sensor_steps.sql) to the target Supabase project.
+
 ### Cut a release
 
 ```bash
