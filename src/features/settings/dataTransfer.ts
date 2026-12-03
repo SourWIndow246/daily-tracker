@@ -23,7 +23,14 @@ import {
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024
 const APP_ID = 'daily-tracker'
 const FORMAT_VERSION = 1
-const DAILY: readonly DailyTable[] = ['moodLogs', 'sleepLogs', 'waterLogs', 'journal', 'periodLogs']
+const DAILY: readonly DailyTable[] = [
+  'moodLogs',
+  'sleepLogs',
+  'waterLogs',
+  'journal',
+  'periodLogs',
+  'stepLogs',
+]
 
 /** A row as it appears in a file: no local bookkeeping (`dirty`) and no account (`userId`). */
 export type ExportRow<T extends TableName> = Omit<RowOf<T>, 'dirty' | 'userId'>
@@ -283,11 +290,14 @@ export async function applyImport(file: ImportFile): Promise<ImportResult> {
 
 /** Remove every row and every stored setting from this device. Settings fall back to defaults. */
 export async function wipeLocalData(): Promise<void> {
+  const wipe = () =>
+    db.transaction('rw', db.tables, async () => {
+      for (const t of db.tables) await t.clear()
+    })
   if (isNative()) {
-    const { clearPhoneSteps } = await import('@/features/steps/phoneSteps')
-    await clearPhoneSteps()
+    const { withPhoneStepsCleared } = await import('@/features/steps/phoneSteps')
+    await withPhoneStepsCleared(wipe)
+  } else {
+    await wipe()
   }
-  await db.transaction('rw', db.tables, async () => {
-    for (const t of db.tables) await t.clear()
-  })
 }

@@ -157,6 +157,7 @@ export const newRowSchemas = {
     date: dateKeySchema,
     steps: z.number().int().min(0).max(200_000),
     source: z.enum(['manual', 'health-connect', 'phone-sensor']),
+    phoneSensorSteps: z.number().int().min(0).max(200_000).optional(),
   }),
   medications: z.object({
     name: nonEmpty.max(80),

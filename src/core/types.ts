@@ -155,6 +155,8 @@ export interface StepLog extends BaseRow {
   date: DateKey
   steps: number
   source: StepSource
+  /** Phone measurement retained when Health Connect supplied the displayed total. */
+  phoneSensorSteps?: number | undefined
 }
 export interface Medication extends BaseRow {
   name: string

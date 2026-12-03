@@ -1,5 +1,3 @@
-import type { Settings } from '@/core/types'
-
 const nf = new Intl.NumberFormat('en-IN')
 
 /** "6,420", "1,02,345". */
@@ -24,17 +22,4 @@ export function stepsSub(steps: number | null, goal: number): string {
   const { reached, percent } = stepsProgress(steps, goal)
   if (reached) return 'Goal reached'
   return `${percent}% of ${formatSteps(goal)} · ${formatSteps(goal - steps)} to go`
-}
-
-/**
- * Whether the Steps card is offered (and listed in Edit Today): in the Android app with steps
- * switched on, or on any device that has synced steps before (so a disconnected phone keeps its
- * history visible). The card itself hides on a day with nothing to show when sync is off.
- */
-export function stepsCardOffered(
-  s: Pick<Settings, 'healthConnect'>,
-  native: boolean,
-): boolean {
-  const hc = s.healthConnect
-  return (native && hc.enabled && hc.steps) || hc.lastSyncAt !== null
 }
