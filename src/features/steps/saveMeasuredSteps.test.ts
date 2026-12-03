@@ -20,9 +20,31 @@ describe('phone step totals', () => {
     await phone(140)
     expect((await db.stepLogs.toArray())[0]).toMatchObject({ steps: 160, source: 'health-connect' })
   })
+  it('keeps the phone floor when a Health Connect total is corrected', async () => {
+    await phone(100)
+    await health(160)
+    await phone(120)
+    await phone(110)
+    await health(135)
+    expect((await db.stepLogs.toArray())[0]).toMatchObject({
+      steps: 135,
+      source: 'health-connect',
+      phoneSensorSteps: 120,
+    })
+    await health(95)
+    expect((await db.stepLogs.toArray())[0]).toMatchObject({ steps: 120, source: 'phone-sensor' })
+    await health(95)
+    expect(await db.stepLogs.count()).toBe(1)
+  })
+  it('reduces a Health Connect-only total after a correction', async () => {
+    await health(160)
+    await health(95)
+    expect((await db.stepLogs.toArray())[0]).toMatchObject({ steps: 95, source: 'health-connect' })
+  })
   it('preserves manual totals', async () => {
     await upsertForDate('stepLogs', date, { date, steps: 40, source: 'manual' })
     await phone(100)
+    await health(120)
     expect((await db.stepLogs.toArray())[0]?.steps).toBe(40)
   })
 })

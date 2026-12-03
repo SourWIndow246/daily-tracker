@@ -25,6 +25,7 @@ test('on the web there is no Health Connect or Steps card, but the steps goal ca
 
   await page.goto('/settings/goals')
   await expect(page.getByText('Daily steps goal')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Phone step tracking' })).toHaveCount(0)
   await expect(page.getByText('10,000 steps')).toBeVisible()
 
   await page.goto('/')

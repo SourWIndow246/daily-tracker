@@ -71,7 +71,7 @@ export type { SleepSource, StepSource, WeightSource } from '@/core/types'
 export interface StepLogDraft {
   date: DateKey
   steps: number
-  source: StepSource
+  source: 'health-connect'
 }
 
 export interface SleepLogDraft {

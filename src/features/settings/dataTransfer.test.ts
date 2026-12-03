@@ -223,6 +223,26 @@ describe('applyImport', () => {
     expect((await tableOf('tasks').get(row.id))?.title).toBe('Newer')
   })
 
+  it('keeps one live steps row when restoring another backup for the same day', async () => {
+    const date = '2026-02-03'
+    const row = await create('stepLogs', { date, steps: 120, source: 'phone-sensor' })
+    const file = await buildExport()
+    file.tables.stepLogs[0] = {
+      ...row,
+      id: '0190a1a0-0000-7000-8000-0000000000aa',
+      updatedAt: row.updatedAt + 1,
+      source: 'health-connect',
+      steps: 160,
+      phoneSensorSteps: 120,
+    }
+    const parsed = parseImport(JSON.stringify(file))
+    if (!parsed.ok) throw new Error(parsed.message)
+    await applyImport(parsed.file)
+    expect((await db.stepLogs.toArray()).filter((r) => r.deletedAt === null)).toMatchObject([
+      { steps: 160, source: 'health-connect', phoneSensorSteps: 120 },
+    ])
+  })
+
   it('does not import the other device sync cursor', async () => {
     const file = await buildExport()
     const parsed = parseImport(

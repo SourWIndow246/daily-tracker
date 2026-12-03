@@ -1,52 +1,43 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/ui/Button'
-import { phoneSteps } from './phoneSteps'
+import { phoneSteps, refreshPhoneSteps, supportsPhoneSteps, usePhoneStepStatus } from './phoneSteps'
 
 export function PhoneStepControl() {
-  const [status, setStatus] = useState<{ available: boolean; enabled: boolean }>()
+  const status = usePhoneStepStatus()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    let mounted = true
-    const refresh = () => {
-      if (!document.hidden)
-        void phoneSteps
-          .status()
-          .then((value) => {
-            if (mounted) setStatus(value)
-          })
-          .catch(() => {
-            if (mounted) setError('Could not read the phone step sensor.')
-          })
-    }
-    refresh()
-    document.addEventListener('visibilitychange', refresh)
-    const timer = window.setInterval(refresh, 5000)
-    return () => {
-      mounted = false
-      document.removeEventListener('visibilitychange', refresh)
-      window.clearInterval(timer)
-    }
-  }, [])
+
+  if (!supportsPhoneSteps()) return null
 
   async function toggle() {
-    if (!status) return
+    if (!status || status === 'error') return
     setBusy(true)
     setError('')
     try {
       if (status.enabled) await phoneSteps.stop()
       else await phoneSteps.start()
-      setStatus(await phoneSteps.status())
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not change step tracking.')
     } finally {
+      await refreshPhoneSteps().catch(() => undefined)
       setBusy(false)
     }
   }
+
   return (
     <section aria-label="Phone step tracking" className="flex flex-col items-start gap-2">
       <h3 className="text-sm font-medium">Phone step tracking</h3>
-      {status &&
+      {status === undefined && (
+        <p className="text-sm text-ink-muted" role="status">
+          Checking the phone step sensor…
+        </p>
+      )}
+      {status === 'error' && (
+        <p className="text-sm text-ink-muted" role="alert">
+          Could not read the phone step sensor.
+        </p>
+      )}
+      {typeof status === 'object' &&
         (status.available ? (
           <>
             <p className="text-sm text-ink-muted">
@@ -58,9 +49,13 @@ export function PhoneStepControl() {
             </Button>
           </>
         ) : (
-          <p>This phone has no supported step sensor.</p>
+          <p className="text-sm text-ink-muted">This phone has no supported step sensor.</p>
         ))}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   )
 }

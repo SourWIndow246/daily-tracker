@@ -6,6 +6,7 @@ import { isNative } from '@/core/platform'
 import { useSettings } from '@/core/settings'
 import { useSyncSession } from '@/core/sync'
 import { PageHeader } from '@/ui/PageHeader'
+import { usePhoneStepStatus } from '@/features/steps/phoneSteps'
 import { COLOR_NAMES, sectionPath, sectionsFor, type SectionId } from './sections'
 
 const rowClass =
@@ -55,6 +56,7 @@ export function SettingsPage() {
   const registry = useRegistry()
   const settings = useSettings()
   const { configured, user } = useSyncSession()
+  const phone = usePhoneStepStatus()
 
   // The island's "Show weather" chip used to link to a section of this page.
   if (hash === '#weather') return <Navigate to={sectionPath('weather')} replace />
@@ -66,7 +68,10 @@ export function SettingsPage() {
   const values: Partial<Record<SectionId, string>> = {
     profile: settings.gender ? undefined : 'Not set',
     appearance: `${settings.theme[0]?.toUpperCase()}${settings.theme.slice(1)}, ${COLOR_NAMES[settings.accent]}`,
-    goals: `${settings.waterGoal} glasses`,
+    goals:
+      typeof phone === 'object' && phone.available
+        ? 'Phone steps'
+        : `${settings.waterGoal} glasses`,
     reminders: isNative()
       ? enabledReminders > 0
         ? `${enabledReminders} on`
