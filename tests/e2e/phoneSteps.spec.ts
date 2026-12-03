@@ -48,7 +48,7 @@ async function openMe(page: Page) {
     }
     await expect(welcome).toBeHidden()
   }
-  await page.getByRole('link', { name: 'Me', exact: true }).click()
+  await page.getByRole('link', { name: /^(Me|Settings)$/ }).click()
   await expect(page.getByRole('heading', { name: 'Me' })).toBeVisible()
 }
 
