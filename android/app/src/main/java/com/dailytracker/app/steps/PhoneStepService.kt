@@ -20,9 +20,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.IntentCompat
 import com.dailytracker.app.MainActivity
 import com.dailytracker.app.R
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 internal fun Context.stepPrefs() = getSharedPreferences("phone_pedometer", Context.MODE_PRIVATE)
 private fun Context.sensorManager() = getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -54,9 +51,8 @@ class PhoneStepService : Service(), SensorEventListener {
                     registeredSensor = register(Sensor.TYPE_STEP_COUNTER) ?: register(Sensor.TYPE_STEP_DETECTOR)
                     if (registeredSensor?.type == Sensor.TYPE_STEP_COUNTER) {
                         val raw = prefs.getInt("last", -1)
-                        val day = prefs.getString("sampleDay", null)
-                        if (boot >= 0 && raw >= 0 && day != null && prefs.getInt("boot", -1) == boot) {
-                            previousCounter = StepCounterSample(raw, boot, day)
+                        if (boot >= 0 && raw >= 0 && prefs.getInt("boot", -1) == boot) {
+                            previousCounter = StepCounterSample(raw, boot)
                         }
                     } else {
                         // A later return to the counter must exclude steps recorded by the detector.
@@ -106,20 +102,21 @@ class PhoneStepService : Service(), SensorEventListener {
         val elapsed = SystemClock.elapsedRealtimeNanos()
         if (event.timestamp <= lastTimestamp || event.timestamp > elapsed) return
         val time = System.currentTimeMillis() - (elapsed - event.timestamp) / 1_000_000
-        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(time))
+        val day = stepSampleDay(time)
         val edit = prefs.edit()
         val delta = if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
             1
         } else {
             val reading = event.values.firstOrNull() ?: return
             if (!reading.isFinite() || reading < 0) return
-            val sample = StepCounterSample(reading.toInt(), boot, day)
+            val sample = StepCounterSample(reading.toInt(), boot)
             val steps = sample.deltaFrom(previousCounter)
             previousCounter = sample
-            edit.putInt("boot", boot).putInt("last", sample.raw).putString("sampleDay", day)
+            edit.putInt("boot", boot).putInt("last", sample.raw)
             steps
         }
         lastTimestamp = event.timestamp
+        // A counter sample timestamps its last step. Attribute the full batch to that local day.
         if (delta > 0) {
             val previousTotal = prefs.getInt("day:" + day, 0)
             val total = (previousTotal.toLong() + delta).coerceAtMost(MAX_DAILY_PHONE_STEPS.toLong()).toInt()
