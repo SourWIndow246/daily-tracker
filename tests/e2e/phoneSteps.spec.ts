@@ -39,17 +39,17 @@ async function mockPhone(page: Page, mode: 'available' | 'unavailable' | 'denied
 }
 
 async function openMe(page: Page) {
-  await page.goto('/settings')
+  await page.goto('/')
   const welcome = page.getByRole('dialog', { name: 'Welcome to Daily Tracker' })
-  const heading = page.getByRole('heading', { name: 'Me' })
-  await expect(welcome.or(heading).first()).toBeVisible()
+  await expect(welcome.or(page.getByRole('button', { name: 'Add a glass' }))).toBeVisible()
   if (await welcome.isVisible()) {
     for (const name of ['Skip', 'Skip', 'Skip', 'Not now']) {
       await welcome.getByRole('button', { name, exact: true }).click()
     }
     await expect(welcome).toBeHidden()
   }
-  await expect(heading).toBeVisible()
+  await page.getByRole('link', { name: 'Me', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Me' })).toBeVisible()
 }
 
 test('Android can discover phone tracking and see a zero-step day after opting in', async ({
