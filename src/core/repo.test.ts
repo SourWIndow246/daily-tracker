@@ -137,6 +137,24 @@ describe('upsertForDate', () => {
     expect(b.deletedAt).toBeNull()
     expect(await db.waterLogs.count()).toBe(1)
   })
+  it('clears a field passed as undefined and keeps one left out', async () => {
+    const mood = { date: '2026-06-01', mood: 2, energy: 3, tags: [] } as const
+    await upsertForDate('moodLogs', '2026-06-01', { ...mood, note: 'sad' })
+    const cleared = await upsertForDate('moodLogs', '2026-06-01', { ...mood, note: undefined })
+    expect(cleared.note).toBeUndefined()
+    expect((await db.moodLogs.get(cleared.id))?.note).toBeUndefined()
+    await upsertForDate('moodLogs', '2026-06-01', { ...mood, note: 'ok' })
+    const kept = await upsertForDate('moodLogs', '2026-06-01', { ...mood, mood: 4 })
+    expect(kept.note).toBe('ok')
+  })
+  it('does not bring back a deleted entry\'s values when the day is logged again', async () => {
+    const mood = { date: '2026-06-01', mood: 2, energy: 3, tags: [] } as const
+    const a = await upsertForDate('moodLogs', '2026-06-01', { ...mood, note: 'old note' })
+    await remove('moodLogs', a.id)
+    const b = await upsertForDate('moodLogs', '2026-06-01', mood)
+    expect(b.id).toBe(a.id)
+    expect(b.note).toBeUndefined()
+  })
   it('stays at one row under concurrent calls', async () => {
     await Promise.all([
       upsertForDate('waterLogs', '2026-06-01', water('2026-06-01', 1)),

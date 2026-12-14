@@ -80,7 +80,12 @@ export async function restore(table: TableName, id: ID): Promise<void> {
   syncBus.notify()
 }
 
-/** Create or update the single live row for `date`; revives a soft-deleted one rather than duplicating. */
+/**
+ * Create or update the single live row for `date`; revives a soft-deleted one rather than duplicating.
+ * A live row keeps fields the caller leaves out (so a Health Connect sleep import keeps a typed quality);
+ * pass a key as `undefined` to clear it. A revived row starts fresh: none of the deleted entry's
+ * values come back.
+ */
 export async function upsertForDate<T extends DailyTable>(
   table: T,
   date: DateKey,
@@ -96,15 +101,27 @@ export async function upsertForDate<T extends DailyTable>(
       await t.add(fresh)
       return fresh
     }
-    const next = {
-      ...target,
+    const kept =
+      target.deletedAt === null
+        ? target
+        : {
+            id: target.id,
+            userId: target.userId,
+            createdAt: target.createdAt,
+            updatedAt: target.updatedAt,
+            deletedAt: target.deletedAt,
+            dirty: target.dirty,
+          }
+    const next: Record<string, unknown> = {
+      ...kept,
       ...payload,
       deletedAt: null,
       updatedAt: Date.now(),
       dirty: 1 as const,
     }
-    await t.put(next)
-    return next
+    for (const [key, value] of Object.entries(data)) if (value === undefined) delete next[key]
+    await t.put(next as RowOf<T>)
+    return next as RowOf<T>
   })
   syncBus.notify()
   return row

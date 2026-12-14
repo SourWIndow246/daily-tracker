@@ -11,7 +11,8 @@ export function toMoodInput(
     mood: d.mood as MoodLog['mood'],
     energy: d.energy as MoodLog['energy'],
     tags: d.tags,
-    ...(d.note.trim() ? { note: d.note.trim() } : {}),
+    // undefined (not left out) so clearing the note on an existing entry removes it.
+    note: d.note.trim() || undefined,
   }
 }
 

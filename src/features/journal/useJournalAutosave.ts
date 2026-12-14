@@ -17,7 +17,7 @@ export function useJournalAutosave(date: DateKey, initialBody: string, prompt?: 
   const latest = useRef({ body, prompt })
 
   const write = (b: string, p: string | undefined) =>
-    upsertForDate('journal', date, { date, body: b, ...(p ? { prompt: p } : {}) })
+    upsertForDate('journal', date, { date, body: b, prompt: p || undefined })
 
   useEffect(() => {
     latest.current = { body, prompt }
