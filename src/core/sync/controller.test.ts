@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db'
 import { create } from '../repo'
-import { getSyncStatus, setSyncStatus } from '../syncStatus'
-import { createSyncController, type SyncController } from './controller'
+import { getSyncStatus, setSyncStatus, subscribeSyncStatus } from '../syncStatus'
+import { createSyncController, isNetworkError, type SyncController } from './controller'
 import { createMemoryBackend, type MemoryAdapter, type MemoryBackend } from './memoryAdapter'
 import type { SyncAdapter } from './types'
 
@@ -89,13 +89,19 @@ describe('createSyncController', () => {
     expect(overlapped).toBe(false)
   })
 
-  it('shows an error, backs off, then recovers on its own', async () => {
+  it('reads a dropped connection as offline first, then as an error, then recovers', async () => {
     await adapter.signIn('me@example.com')
     await create('habits', habit)
     backend.online = false
+    const seen: string[] = []
+    const unsub = subscribeSyncStatus((s) => seen.push(s.status))
     start()
     await vi.waitFor(() => expect(getSyncStatus().status).toBe('error'), { timeout: 5000 })
-    expect(getSyncStatus().error).toMatch(/network/i)
+    unsub()
+    // The first failures stay quiet: a weak mobile signal is not worth a red error.
+    expect(seen.indexOf('offline')).toBeGreaterThan(-1)
+    expect(seen.indexOf('offline')).toBeLessThan(seen.indexOf('error'))
+    expect(getSyncStatus().error).toMatch(/could not reach the sync server/i)
     backend.online = true
     // The retry runs on the real backoff timer, so allow slow CI runners plenty of time.
     await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'), { timeout: 12_000 })
@@ -175,5 +181,33 @@ describe('createSyncController', () => {
 
     c.resume()
     await vi.waitFor(() => expect(backend.rows('user:me@example.com', 'habits')).toHaveLength(1))
+  })
+
+  it('shows a server-side failure as an error straight away', async () => {
+    await adapter.signIn('me@example.com')
+    await create('habits', habit)
+    vi.spyOn(adapter, 'push').mockRejectedValue(new Error('permission denied for table habits'))
+    start()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('error'), { timeout: 5000 })
+    expect(getSyncStatus().error).toMatch(/permission denied/)
+  })
+})
+
+describe('isNetworkError', () => {
+  it('spots failed requests from each browser engine', () => {
+    for (const m of [
+      'Failed to fetch',
+      'TypeError: Failed to fetch',
+      'Load failed',
+      'NetworkError when attempting to fetch resource.',
+      'Network request failed',
+      'fetch failed',
+    ])
+      expect(isNetworkError(new Error(m))).toBe(true)
+    expect(isNetworkError({ message: 'TypeError: Failed to fetch' })).toBe(true)
+  })
+  it('leaves server and auth errors alone', () => {
+    for (const m of ['JWT expired', 'new row violates check constraint', 'Not signed in'])
+      expect(isNetworkError(new Error(m))).toBe(false)
   })
 })

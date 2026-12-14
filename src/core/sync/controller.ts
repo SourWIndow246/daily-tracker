@@ -40,6 +40,19 @@ function messageOf(e: unknown): string {
 }
 
 /**
+ * True when the request never reached the server (no signal, captive Wi-Fi, a flaky mobile link).
+ * Android often keeps `navigator.onLine` true on a weak 4G connection, so fetch failing is the only sign.
+ */
+export function isNetworkError(e: unknown): boolean {
+  return /failed to fetch|fetch failed|network ?(request failed|error)|load failed|err_internet|err_network/i.test(
+    messageOf(e),
+  )
+}
+
+/** Network failures read as "Offline" until this many in a row; after that the server may really be down. */
+export const QUIET_NETWORK_FAILURES = 3
+
+/**
  * Decides WHEN to run `syncOnce`: at start, when the connection returns, when the tab becomes
  * visible, every minute while visible, and shortly after local writes. One pass at a time; failures
  * retry with exponential backoff. Drives `syncStatus` for the indicator.
@@ -95,9 +108,15 @@ export function createSyncController(opts: ControllerOptions): SyncController {
       retryAt = Date.now() + delay
       clearTimeout(retryTimer)
       if (!stopped) retryTimer = setTimeout(() => void run(false), delay)
+      const quietNetworkFailure = isNetworkError(e) && failures < QUIET_NETWORK_FAILURES
       setSyncStatus(
-        browserOnline()
-          ? { status: 'error', error: messageOf(e) }
+        browserOnline() && !quietNetworkFailure
+          ? {
+              status: 'error',
+              error: isNetworkError(e)
+                ? 'Could not reach the sync server. Your changes are saved on this device.'
+                : messageOf(e),
+            }
           : { status: 'offline', error: null },
       )
     }
