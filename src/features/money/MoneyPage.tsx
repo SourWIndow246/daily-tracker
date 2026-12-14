@@ -208,7 +208,10 @@ export default function MoneyPage() {
               <Stat
                 label="Received this month"
                 value={
-                  <CountUp value={incomeTotal} format={(n) => signedMoney(Math.round(n), 'credit')} />
+                  <CountUp
+                    value={incomeTotal}
+                    format={(n) => signedMoney(Math.round(n), 'credit')}
+                  />
                 }
               />
             </Card>

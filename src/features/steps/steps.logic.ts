@@ -23,3 +23,13 @@ export function stepsSub(steps: number | null, goal: number): string {
   if (reached) return 'Goal reached'
   return `${percent}% of ${formatSteps(goal)} · ${formatSteps(goal - steps)} to go`
 }
+
+/**
+ * True when a live count crosses the goal from below. A first reading, an empty start (0 or null,
+ * which is how a still-loading day looks) or a count that was already past the goal never counts,
+ * so opening the card on a finished day stays quiet.
+ */
+export function crossedGoal(prev: number | null, next: number | null, goal: number): boolean {
+  if (goal <= 0 || prev === null || prev <= 0 || next === null) return false
+  return prev < goal && next >= goal
+}

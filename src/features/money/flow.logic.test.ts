@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense, Income } from '@/core/types'
 import { allCategories, monthTotal, totalsByCategory } from './logic'
-import {
-  allSources,
-  flowLedger,
-  flowTotals,
-  monthFlow,
-  signedMoney,
-  signedNet,
-} from './flow.logic'
+import { allSources, flowLedger, flowTotals, monthFlow, signedMoney, signedNet } from './flow.logic'
 
 const base = { userId: null, updatedAt: 1, deletedAt: null, dirty: 0 as const }
 let n = 0

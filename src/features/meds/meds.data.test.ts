@@ -60,7 +60,7 @@ describe('addMed and saveMed', () => {
     expect(logs[0]).toMatchObject({ slot: 1, taken: true }) // 08:00 became 21:00, now slot 1
   })
 
-  it('keeps a removed time\'s log but never lets it count for another dose', async () => {
+  it("keeps a removed time's log but never lets it count for another dose", async () => {
     const m = await addMed(input({ times: ['08:00', '14:00', '20:00'] }), [])
     await create('medLogs', { medicationId: m.id, date: '2026-03-10', slot: 1, taken: true })
     await saveMed(m, input({ times: ['08:00', '20:00'] }), await live())
