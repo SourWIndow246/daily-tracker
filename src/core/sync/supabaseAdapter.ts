@@ -11,6 +11,8 @@ const PAGE = 1000
 interface SupabaseEnv {
   VITE_SUPABASE_URL?: string
   VITE_SUPABASE_ANON_KEY?: string
+  /** Where emailed links point. Needed in the Android app, whose own origin is not a real site. */
+  VITE_PUBLIC_SITE_URL?: string
 }
 
 function isSafeUrl(raw: string): boolean {
@@ -47,6 +49,7 @@ export function createSupabaseAdapter(
   const url = env.VITE_SUPABASE_URL?.trim()
   const key = env.VITE_SUPABASE_ANON_KEY?.trim()
   if (!url || !key || !isSafeUrl(url) || !isPublicKey(key)) return null
+  const site = env.VITE_PUBLIC_SITE_URL?.trim()
   return supabaseAdapterFromClient(
     createClient(url, key, {
       auth: {
@@ -55,10 +58,11 @@ export function createSupabaseAdapter(
         detectSessionInUrl: true,
         // In the Android app Google sends the user back through a dailytracker:// link, which any app
         // could claim. PKCE makes that link carry only a one-time code, useless without the secret this
-        // app kept. The web keeps the default flow.
+        // app kept. The web keeps the default flow so emailed links still open in any browser.
         flowType: isNative() ? 'pkce' : 'implicit',
       },
     }),
+    { siteUrl: site && isSafeUrl(site) ? new URL(site).origin : undefined },
   )
 }
 
@@ -67,7 +71,10 @@ function toUser(u: { id: string; email?: string | undefined } | null | undefined
 }
 
 /** Exposed so tests can supply a stand-in client; the app uses `createSupabaseAdapter`. */
-export function supabaseAdapterFromClient(client: SupabaseClient): SyncAdapter {
+export function supabaseAdapterFromClient(
+  client: SupabaseClient,
+  opts: { siteUrl?: string | undefined } = {},
+): SyncAdapter {
   const { auth } = client
 
   async function userId(): Promise<string> {
@@ -77,6 +84,20 @@ export function supabaseAdapterFromClient(client: SupabaseClient): SyncAdapter {
   }
 
   return {
+    async signIn(email) {
+      const { error } = await auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: opts.siteUrl ?? window.location.origin },
+      })
+      if (error) throw error
+    },
+
+    async verifyCode(email, code) {
+      // type 'email' is what signInWithOtp({ email }) sends, whether the email shows a link or a code.
+      const { error } = await auth.verifyOtp({ email, token: code, type: 'email' })
+      if (error) throw error
+    },
+
     async startGoogleSignIn(redirectTo, external) {
       const { data, error } = await auth.signInWithOAuth({
         provider: 'google',

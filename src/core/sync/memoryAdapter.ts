@@ -31,13 +31,15 @@ export interface MemoryBackend {
   device(): MemoryAdapter
 }
 
+/** The only code the in-memory backend accepts. */
+export const MEMORY_VALID_CODE = '123456'
 /** The account a stand-in Google sign-in signs into. */
 export const MEMORY_GOOGLE_EMAIL = 'alex@example.com'
 
 export interface MemoryAdapter extends SyncAdapter {
   /** Test helper: the user this device is signed in as. */
   currentUser(): SyncUser | null
-  /** Test helper: sign in as any email instantly (the app itself only offers Google). */
+  /** Test helper: sign in as any email instantly, skipping the emailed link or code. */
   signInAs(email: string): Promise<void>
 }
 
@@ -81,6 +83,20 @@ export function createMemoryBackend(): MemoryBackend {
       }
       return {
         currentUser: () => user,
+        // The real flow emails a magic link; here "clicking it" is instant.
+        signIn(email) {
+          user = { id: `user:${email}`, email }
+          emit()
+          return Promise.resolve()
+        },
+        verifyCode(email, code) {
+          if (code !== MEMORY_VALID_CODE) {
+            return Promise.reject(new Error('Token has expired or is invalid'))
+          }
+          user = { id: `user:${email}`, email }
+          emit()
+          return Promise.resolve()
+        },
         signInAs(email) {
           user = { id: `user:${email}`, email }
           emit()

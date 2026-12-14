@@ -31,6 +31,15 @@ describe('createSupabaseAdapter (environment gate)', () => {
     ).toBeNull()
   })
 
+  it('still builds an adapter when the public site URL is unusable', () => {
+    const adapter = createSupabaseAdapter({
+      VITE_SUPABASE_URL: 'https://abc.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'sb_publishable_abc',
+      VITE_PUBLIC_SITE_URL: 'javascript:alert(1)',
+    })
+    expect(adapter).not.toBeNull()
+  })
+
   it('builds an adapter for a valid https URL and publishable key', () => {
     const adapter = createSupabaseAdapter({
       VITE_SUPABASE_URL: 'https://abc.supabase.co',
@@ -78,6 +87,8 @@ function fakeClient(pages: Record<string, unknown>[][] = [[]]) {
   const auth = {
     getSession: () =>
       Promise.resolve({ data: { session: { user: { id: 'u1', email: 'me@example.com' } } } }),
+    signInWithOtp: vi.fn(() => Promise.resolve({ error: null })),
+    verifyOtp: vi.fn((): Promise<{ error: Error | null }> => Promise.resolve({ error: null })),
     signOut: vi.fn(() => Promise.resolve({ error: null })),
     signInWithOAuth: vi.fn((): Promise<{ data: { url: string | null }; error: Error | null }> =>
       Promise.resolve({
@@ -170,10 +181,34 @@ describe('supabase adapter transport', () => {
     expect(calls.deleted.every((d) => d.endsWith('user_id=u1'))).toBe(true)
   })
 
-  it('reads the user from the local session', async () => {
-    const { client } = fakeClient()
+  it('reads the user from the local session and sends the magic link back to this origin', async () => {
+    const { client, auth } = fakeClient()
     const adapter = supabaseAdapterFromClient(client)
     expect(await adapter.getUser()).toEqual({ id: 'u1', email: 'me@example.com' })
+    await adapter.signIn('me@example.com')
+    expect(auth.signInWithOtp).toHaveBeenCalledWith({
+      email: 'me@example.com',
+      options: { emailRedirectTo: window.location.origin },
+    })
+  })
+
+  it('sends the magic link to the configured public site URL when there is one', async () => {
+    const { client, auth } = fakeClient()
+    await supabaseAdapterFromClient(client, { siteUrl: 'https://daily.example' }).signIn('a@b.co')
+    expect(auth.signInWithOtp).toHaveBeenCalledWith({
+      email: 'a@b.co',
+      options: { emailRedirectTo: 'https://daily.example' },
+    })
+  })
+
+  it('verifies an emailed code as an email OTP', async () => {
+    const { client, auth } = fakeClient()
+    await supabaseAdapterFromClient(client).verifyCode('me@example.com', '123456')
+    expect(auth.verifyOtp).toHaveBeenCalledWith({
+      email: 'me@example.com',
+      token: '123456',
+      type: 'email',
+    })
   })
 
   it('starts Google sign-in in the page on the web (no URL handed back)', async () => {
@@ -230,6 +265,14 @@ describe('supabase adapter transport', () => {
       supabaseAdapterFromClient(client).finishOAuth('dailytracker://auth-callback'),
     ).rejects.toThrow(/did not send a sign-in code/)
     expect(auth.exchangeCodeForSession).not.toHaveBeenCalled()
+  })
+
+  it('throws when the code is refused', async () => {
+    const { client, auth } = fakeClient()
+    auth.verifyOtp.mockResolvedValueOnce({ error: new Error('Token has expired or is invalid') })
+    await expect(
+      supabaseAdapterFromClient(client).verifyCode('me@example.com', '000000'),
+    ).rejects.toThrow(/expired or is invalid/)
   })
 
   it('throws the server error so the controller can show it', async () => {

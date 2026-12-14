@@ -15,10 +15,10 @@ With the Supabase CLI instead: `supabase link --project-ref <ref>` then `supabas
 
 ## 3. Allow email sign-in, then lock sign-up
 
-1. **Authentication > Providers > Google**: enable it (the app offers only "Continue with Google"). The Email provider is no longer used by the app; turn it off once nothing else needs it.
+1. **Authentication > Providers > Email**: keep it enabled. The app uses a magic link (one-time email link), so no password is stored.
 2. **Authentication > URL configuration**:
    - **Site URL**: your production address, for example `https://daily.example.com`.
-   - **Redirect URLs**: exactly your production origin plus `http://localhost:4173` and `http://localhost:5173` (preview and dev). No wildcards. The app sends Google sign-in back to the page you are on (and the Android app to `dailytracker://auth-callback`), so every address you use must be listed, and nothing else should be.
+   - **Redirect URLs**: exactly your production origin plus `http://localhost:4173` and `http://localhost:5173` (preview and dev). No wildcards. The app sends the sign-in link back to the page you are on, so every address you use must be listed, and nothing else should be.
 3. The built-in mail sender is rate limited (a few emails per hour). Fine for one person; configure your own SMTP if you hit the limit.
 
 > **IMPORTANT, do this right after you have signed in once.** This is a personal app, and the public anon key in the bundle lets anyone who finds your project URL ask for a sign-up link.

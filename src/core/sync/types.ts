@@ -17,6 +17,9 @@ export interface PullResult {
  * the adapter alone knows about column names and the network.
  */
 export interface SyncAdapter {
+  signIn(email: string): Promise<void>
+  /** Finish a sign-in with the code from the email (6 to 10 digits). Rejects if wrong or expired. */
+  verifyCode(email: string, code: string): Promise<void>
   /**
    * Begin "Continue with Google". With `external` false the page itself navigates to Google and
    * comes back to `redirectTo` (the web app); with `external` true it returns the Google URL for the
@@ -27,7 +30,7 @@ export interface SyncAdapter {
   finishOAuth(callbackUrl: string): Promise<void>
   signOut(): Promise<void>
   getUser(): Promise<SyncUser | null>
-  /** Fires on sign-in and sign-out (also when a Google sign-in comes back). Returns an unsubscribe. */
+  /** Fires on sign-in and sign-out (also when a magic link is opened). Returns an unsubscribe. */
   onAuthChange(cb: (user: SyncUser | null) => void): () => void
   /** Upsert rows. Must be idempotent; the server keeps the row with the newer `updatedAt`. */
   push<T extends TableName>(table: T, rows: RowOf<T>[]): Promise<void>

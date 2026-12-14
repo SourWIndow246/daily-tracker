@@ -139,13 +139,30 @@ describe('account', () => {
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
   })
 
-  it('offers only Google sign-in: no email field', async () => {
+  it('leads with Google and keeps email sign-in behind a small button', async () => {
     stopSync?.()
     stopSync = startSync(backend.device())
+    const user = userEvent.setup()
     renderPage('sync')
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
-    expect(screen.queryByText(/email/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Sign in using email' }))
+    expect(screen.queryByRole('button', { name: 'Sign in using email' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Email'), 'me@example.com')
+    await user.click(screen.getByRole('button', { name: /^Email me a sign-in/ }))
+    expect(await screen.findByText('Signed in as me@example.com')).toBeInTheDocument()
+  })
+
+  it('checks the email before sending', async () => {
+    stopSync?.()
+    stopSync = startSync(backend.device())
+    const user = userEvent.setup()
+    renderPage('sync')
+    await user.click(await screen.findByRole('button', { name: 'Sign in using email' }))
+    await user.type(screen.getByLabelText('Email'), 'not-an-email')
+    await user.click(screen.getByRole('button', { name: /^Email me a sign-in/ }))
+    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument()
   })
 
   it('signs in with Google, then offers sync now and sign out', async () => {

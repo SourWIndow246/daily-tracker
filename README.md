@@ -80,13 +80,21 @@ The **Android APK** workflow (`.github/workflows/android.yml`) runs the unit tes
 | Variable | `VITE_SUPABASE_URL`         | same public values as the web deploy                   |
 | Variable | `VITE_SUPABASE_ANON_KEY`    | the publishable (anon) key, never a secret/service key |
 
-The build also sets `VITE_PUBLIC_SITE_URL=https://daily-tracker-527.pages.dev`..
+The build also sets `VITE_PUBLIC_SITE_URL=https://daily-tracker-527.pages.dev`, which is where emailed sign-in links point (the app itself runs on `https://localhost` inside the phone).
 
 **The signing key lives outside the repo, at `C:\Users\surya\daily-tracker-signing`. Back it up** (password manager plus a second copy). It is a PKCS12 keystore (`.p12`). If it is lost you can never update the installed app; you would have to uninstall and reinstall, and the local data on the phone would be lost unless it had synced. The repo's ignore rules keep `*.jks`, `*.keystore` and `*.p12` out of git. To make the base64 secret on Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Users\surya\daily-tracker-signing\<file>.p12")) | Set-Clipboard`.
 
-### Sign in (Google only)
+### Sign in with the code from the email (web and app)
 
-The app offers only **Continue with Google**. On the web the page goes to Google and comes back signed in. In the Android app Google opens in a browser tab and returns through `dailytracker://auth-callback`, which must be in Authentication, URL Configuration, Redirect URLs (as must `https://daily-tracker-527.pages.dev`). There is no email or code sign-in.
+Signing in sends an email. On the web you can still click the link. In the Android app the link would open the browser, not the app, so after sending it you type the code from the same email into **Or enter the code from the email** (6 to 10 digits are accepted). In the Supabase dashboard go to Authentication, Email Templates, **Magic Link** and make sure the template includes `{{ .Token }}`, for example:
+
+```html
+<h2>Your Daily Tracker sign-in</h2>
+<p>Your code: <strong>{{ .Token }}</strong></p>
+<p>Or <a href="{{ .ConfirmationURL }}">click here to sign in</a> in your browser.</p>
+```
+
+Also check Authentication, URL Configuration: `https://daily-tracker-527.pages.dev` must be in the Redirect URLs list.
 
 ### Reminders
 
