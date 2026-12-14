@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/core/db'
+import { buildRow } from '@/core/repo'
 import { ToastProvider } from '@/ui/Toast'
 import { MoodWidget } from './MoodWidget'
 import { SleepWidget } from './SleepWidget'
@@ -87,6 +88,46 @@ describe('SleepWidget', () => {
       expect(row?.bedTime).toBe('23:00')
       expect(row?.quality).toBe(4)
     })
+  })
+})
+
+describe('late-arriving rows', () => {
+  it('sleep: a night that arrives after mount seeds the edit sheet and is not overwritten', async () => {
+    const user = userEvent.setup()
+    wrap(<SleepWidget date={DATE} />)
+    expect(await screen.findByText('Not logged yet')).toBeInTheDocument()
+    await db.sleepLogs.add(
+      buildRow('sleepLogs', {
+        date: DATE,
+        bedTime: '22:00',
+        wakeTime: '05:30',
+        hours: 7.5,
+        quality: 3,
+        source: 'health-connect',
+      }),
+    )
+    await user.click(await screen.findByRole('button', { name: 'Edit sleep' }))
+    expect(await screen.findByText('7.5 h')).toBeInTheDocument()
+    await user.click(await screen.findByRole('radio', { name: /^4, Good/ }))
+    await waitFor(async () => expect((await db.sleepLogs.toArray())[0]?.quality).toBe(4))
+    const [row] = await db.sleepLogs.toArray()
+    expect(row?.bedTime).toBe('22:00')
+    expect(row?.wakeTime).toBe('05:30')
+  })
+
+  it('mood: tags and note from a late row are not replaced by empty ones', async () => {
+    const user = userEvent.setup()
+    wrap(<MoodWidget date={DATE} />)
+    await screen.findByRole('radiogroup', { name: 'Mood' })
+    await db.moodLogs.add(
+      buildRow('moodLogs', { date: DATE, mood: 4, energy: 3, tags: ['outdoors'], note: 'hike' }),
+    )
+    const energy = await screen.findByRole('radiogroup', { name: 'Energy' })
+    await user.click(within(energy).getByRole('radio', { name: /^5, / }))
+    await waitFor(async () => expect((await db.moodLogs.toArray())[0]?.energy).toBe(5))
+    const [row] = await db.moodLogs.toArray()
+    expect(row?.tags).toEqual(['outdoors'])
+    expect(row?.note).toBe('hike')
   })
 })
 

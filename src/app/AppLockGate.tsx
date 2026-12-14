@@ -5,6 +5,7 @@ import { lockDueOnReturn, lockOnHide } from '@/core/appLockPolicy'
 import { isLockSuspended, setLocked } from '@/core/lockState'
 import { isNative } from '@/core/platform'
 import { useSettingsStatus } from '@/core/settings'
+import { LOCK_HINT_KEY } from '@/features/lock/lockHint'
 
 // The lock screen (and the fingerprint and privacy plugins) load only when a lock exists.
 const LockScreen = lazy(() =>
@@ -16,7 +17,6 @@ const LockScreen = lazy(() =>
  * frame instead of waiting for IndexedDB. The stored settings stay the source of truth: if they
  * hold a lock the hint missed, the app is unmounted the moment they load.
  */
-const LOCK_HINT_KEY = 'dt.applock.v1'
 function readLockHint(): boolean {
   try {
     return localStorage.getItem(LOCK_HINT_KEY) === '1'

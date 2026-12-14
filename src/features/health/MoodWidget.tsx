@@ -10,16 +10,17 @@ import { MoodFields, type MoodDraft } from './MoodFields'
 import { SaveStatus } from './SaveStatus'
 import { moodSummary } from './summaries'
 import { useAutosave } from './useAutosave'
+import { useRowDraft } from './useRowDraft'
 
 function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
   // Unlogged starts open with nothing selected; logged starts as a one-line summary.
   const [open, setOpen] = useState(row === null)
-  const [draft, setDraft] = useState<MoodDraft>({
-    mood: row?.mood ?? null,
-    energy: row?.energy ?? null,
-    tags: row?.tags ?? [],
-    note: row?.note ?? '',
-  })
+  const { draft, edit, finishEditing } = useRowDraft<MoodLog | null, MoodDraft>(row, (r) => ({
+    mood: r?.mood ?? null,
+    energy: r?.energy ?? null,
+    tags: r?.tags ?? [],
+    note: r?.note ?? '',
+  }))
   const logs = useRows('moodLogs')
   const knownTags = useMemo(() => [...new Set((logs ?? []).flatMap((l) => l.tags))], [logs])
   const { schedule, status } = useAutosave(async (d: MoodDraft) => {
@@ -38,7 +39,10 @@ function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
       summary={row ? moodSummary(row) : null}
       logLabel="Log mood"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(o) => {
+        setOpen(o)
+        if (!o) finishEditing()
+      }}
       heading="How are you today?"
     >
       <MoodFields
@@ -46,7 +50,7 @@ function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
         value={draft}
         knownTags={knownTags}
         onChange={(next) => {
-          setDraft(next)
+          edit(next)
           schedule(next)
         }}
       />
@@ -60,7 +64,13 @@ function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
           {needsEnergy && <p className="text-sm text-ink-muted">Pick your energy to save.</p>}
         </div>
         {(row !== null || status === 'saved') && (
-          <Button variant="secondary" onClick={() => setOpen(false)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setOpen(false)
+              finishEditing()
+            }}
+          >
             Done
           </Button>
         )}

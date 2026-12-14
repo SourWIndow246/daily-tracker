@@ -77,7 +77,9 @@ export function WeightForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const kg = parseWeightInput(text, unit)
+    // Untouched text keeps the stored kg: lb round-trips (72.4 -> "159.6" -> 72.394) would drift it.
+    const unchanged = initial !== undefined && text.trim() === formatNumber(initial.weightKg, unit)
+    const kg = unchanged ? initial.weightKg : parseWeightInput(text, unit)
     if (kg === null) {
       setError(weightRangeMessage(unit))
       return

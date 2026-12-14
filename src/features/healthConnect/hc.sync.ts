@@ -88,16 +88,40 @@ const outcome = (state: SyncState, extra: Partial<SyncOutcome> = {}): SyncOutcom
   ...extra,
 })
 
-/** Only one sync runs at a time; a second request while one runs gets the same answer. */
+/**
+ * Only one sync runs at a time; a second request while one runs gets the same answer. The
+ * exception is a request with `full` types (Connect, or switching a type back on): the running
+ * sync may not cover them, so one follow-up run is queued with the union of every requested full
+ * type, and that request gets the follow-up's answer.
+ */
 let inflight: Promise<SyncOutcome> | null = null
+let queued: { full: Set<HcType>; promise: Promise<SyncOutcome> } | null = null
 
-export function runSync(deps: SyncDeps, opts: SyncOptions = {}): Promise<SyncOutcome> {
-  if (inflight) return inflight
+function start(deps: SyncDeps, opts: SyncOptions): Promise<SyncOutcome> {
   const run = doSync(deps, opts).finally(() => {
-    inflight = null
+    if (inflight === run) inflight = null
   })
   inflight = run
   return run
+}
+
+export function runSync(deps: SyncDeps, opts: SyncOptions = {}): Promise<SyncOutcome> {
+  if (queued) {
+    for (const t of opts.full ?? []) queued.full.add(t)
+    return queued.promise
+  }
+  if (!inflight) return start(deps, opts)
+  if (!opts.full?.length) return inflight
+  const full = new Set<HcType>(opts.full)
+  const promise = inflight
+    .catch(() => undefined)
+    .then(() => {
+      queued = null
+      // Forced: the run before it just moved lastSyncAt, which would make this one a no-op.
+      return start(deps, { force: true, full: [...full] })
+    })
+  queued = { full, promise }
+  return promise
 }
 
 async function doSync(deps: SyncDeps, opts: SyncOptions): Promise<SyncOutcome> {

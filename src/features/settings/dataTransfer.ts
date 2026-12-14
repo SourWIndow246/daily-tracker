@@ -10,6 +10,9 @@ import { isNative } from '@/core/platform'
 import { db, tableOf } from '@/core/db'
 import { rowSchemas, settingsSchema } from '@/core/schema'
 import { getSettings, setSettings } from '@/core/settings'
+import { FOCUS_STORAGE_KEY } from '@/features/focus/focus.timer'
+import { LOCK_HINT_KEY } from '@/features/lock/lockHint'
+import { clearWeatherCache } from '@/features/today/weather/weather.cache'
 import { dedupeDailyRows } from '@/core/sync'
 import { syncBus } from '@/core/syncBus'
 import {
@@ -288,8 +291,20 @@ export async function applyImport(file: ImportFile): Promise<ImportResult> {
 // Wipe
 // ---------------------------------------------------------------------------------------------
 
+/** Device-side keys outside IndexedDB that would otherwise outlive "delete all local data". */
+function clearLocalStorageLeftovers(): void {
+  clearWeatherCache()
+  try {
+    localStorage.removeItem(FOCUS_STORAGE_KEY)
+    localStorage.removeItem(LOCK_HINT_KEY)
+  } catch {
+    // Storage blocked: nothing was written there either.
+  }
+}
+
 /** Remove every row and every stored setting from this device. Settings fall back to defaults. */
 export async function wipeLocalData(): Promise<void> {
+  clearLocalStorageLeftovers()
   const wipe = () =>
     db.transaction('rw', db.tables, async () => {
       for (const t of db.tables) await t.clear()

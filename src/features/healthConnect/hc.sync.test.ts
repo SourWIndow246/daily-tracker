@@ -104,4 +104,32 @@ describe('runSync', () => {
     await Promise.all([runSync(deps, { force: true }), runSync(deps, { force: true })])
     expect(read).toHaveBeenCalledTimes(1)
   })
+  it('queues a follow-up with the union of full types when asked mid-sync', async () => {
+    const lastSyncAt = Date.UTC(2025, 2, 9, 12)
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => {
+      release = r
+    })
+    const { deps } = setup(hc({ lastSyncAt }))
+    const starts: string[] = []
+    deps.plugin.readSteps = async (range) => {
+      starts.push(range.startDate)
+      if (starts.length === 1) await gate
+      return { days: [] }
+    }
+    const weightStarts: string[] = []
+    deps.plugin.readWeight = (range) => {
+      weightStarts.push(range.startDate)
+      return Promise.resolve({ records: [] })
+    }
+    const auto = runSync(deps, { force: true })
+    const a = runSync(deps, { full: ['steps'] })
+    const b = runSync(deps, { full: ['weight'] })
+    release()
+    await Promise.all([auto, a, b])
+    // The automatic run was incremental; the follow-up re-read the whole window, once.
+    expect(starts).toEqual(['2025-03-07', '2025-02-09'])
+    expect(weightStarts).toEqual(['2025-03-07', '2025-02-09'])
+    expect(await a).toBe(await b)
+  })
 })
