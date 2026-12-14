@@ -59,8 +59,8 @@ export function TodayHeader({ name, isToday, dateLabel, progress }: TodayHeaderP
           .to('[data-day-ring]', { scale: 1, duration: 0.25 })
           .fromTo(
             '[data-day-shine]',
-            { xPercent: -120, opacity: 0 },
-            { xPercent: 120, duration: 0.5, keyframes: { opacity: [0, 0.7, 0] } },
+            { xPercent: -120, skewX: -12, opacity: 0 },
+            { xPercent: 120, skewX: -12, duration: 0.5, keyframes: { opacity: [0, 0.7, 0] } },
             0.2,
           )
           .fromTo(
@@ -128,7 +128,7 @@ export function TodayHeader({ name, isToday, dateLabel, progress }: TodayHeaderP
               >
                 <span
                   data-day-shine
-                  className="absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/60 to-transparent opacity-0"
+                  className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/60 to-transparent opacity-0"
                 />
               </span>
               {celebrate && <Burst colors={BURST_COLORS} radius={[40, 52]} delay={0.12} />}
