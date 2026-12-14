@@ -194,8 +194,8 @@ describe('WeightPage', () => {
     await addWeight({ date: addDays(TODAY, -1), weightKg: 72.0 })
     wrap(<WeightPage />)
     const list = await screen.findByRole('list', { name: 'Recent weight entries' })
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2))
     const items = within(list).getAllByRole('listitem')
-    expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('72.0 kg')
     expect(items[1]).toHaveTextContent('73.0 kg')
     // The 3-day-old entry has no edit or delete.
