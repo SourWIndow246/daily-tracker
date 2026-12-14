@@ -86,7 +86,11 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         // Only the Latin font subsets are precached; other scripts are cached on first use (fonts rule below).
-        globIgnores: ['**/*-{latin-ext,cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
+        // three.js (streak medal) is a lazy chunk for 30+ streaks: keep it out of the install precache.
+        globIgnores: [
+          '**/StreakMedal-*.js',
+          '**/*-{latin-ext,cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2',
+        ],
         navigateFallback: '/index.html',
         runtimeCaching: [
           {
