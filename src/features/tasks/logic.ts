@@ -64,3 +64,16 @@ const DAY_MS = 86_400_000
 export function isClearable(task: Pick<Task, 'doneAt'>, now: number): boolean {
   return task.doneAt !== null && now - task.doneAt > 30 * DAY_MS
 }
+
+/** Rightward drag distance (px) that completes a task on its own. */
+export const SWIPE_DISTANCE = 96
+const SWIPE_FLICK_MIN_DISTANCE = 24
+const SWIPE_FLICK_VELOCITY = 500
+
+/** Swipe-to-complete: dragged far enough, or flicked fast after a short drag. */
+export function shouldCompleteSwipe(offsetX: number, velocityX: number): boolean {
+  return (
+    offsetX > SWIPE_DISTANCE ||
+    (offsetX > SWIPE_FLICK_MIN_DISTANCE && velocityX > SWIPE_FLICK_VELOCITY)
+  )
+}

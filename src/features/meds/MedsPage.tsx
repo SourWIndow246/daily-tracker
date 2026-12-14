@@ -5,6 +5,7 @@ import * as haptics from '@/core/haptics'
 import { update } from '@/core/repo'
 import type { Medication } from '@/core/types'
 import { useMinuteClock } from '@/features/today/useMinuteClock'
+import { AnimatedList } from '@/ui/AnimatedList'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { EmptyState } from '@/ui/EmptyState'
@@ -108,17 +109,18 @@ export function MedsPage() {
               ))}
             </ul>
           ) : (
-            <ul className="flex flex-col gap-3">
-              {active.map((m) => (
-                <li key={m.id}>
-                  <MedCard
-                    med={m}
-                    strip={adherenceStrip(m, logs, today, nowMinutes, dayOf(m.createdAt))}
-                    onEdit={() => setTarget(m)}
-                  />
-                </li>
-              ))}
-            </ul>
+            <AnimatedList
+              className="flex flex-col gap-3"
+              items={active}
+              getKey={(m) => m.id}
+              renderItem={(m) => (
+                <MedCard
+                  med={m}
+                  strip={adherenceStrip(m, logs, today, nowMinutes, dayOf(m.createdAt))}
+                  onEdit={() => setTarget(m)}
+                />
+              )}
+            />
           )}
         </>
       )}
@@ -128,12 +130,13 @@ export function MedsPage() {
           <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-ink-muted">
             {`Archived (${archived.length})`}
           </summary>
-          <ul className="mt-2 flex flex-col gap-2">
-            {archived.map((m) => (
-              <li
-                key={m.id}
-                className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2 pl-3"
-              >
+          <AnimatedList
+            className="mt-2 flex flex-col gap-2"
+            itemClassName="flex items-center gap-2 rounded-lg border border-line bg-surface p-2 pl-3"
+            items={archived}
+            getKey={(m) => m.id}
+            renderItem={(m) => (
+              <>
                 <span className="min-w-0 flex-1 font-medium break-words">{m.name}</span>
                 <Button
                   variant="secondary"
@@ -143,9 +146,9 @@ export function MedsPage() {
                   <Undo2 aria-hidden="true" className="size-4" />
                   Restore
                 </Button>
-              </li>
-            ))}
-          </ul>
+              </>
+            )}
+          />
         </details>
       )}
 

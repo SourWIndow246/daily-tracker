@@ -80,7 +80,12 @@ export function BestDayOfWeekCard() {
                     color: 'var(--ink)',
                   }}
                 />
-                <Bar dataKey="score" radius={[4, 4, 0, 0]} isAnimationActive={!reducedMotion()}>
+                <Bar
+                  dataKey="score"
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={!reducedMotion()}
+                  animationDuration={250}
+                >
                   {rows.map((r) => (
                     <Cell
                       key={r.weekday}

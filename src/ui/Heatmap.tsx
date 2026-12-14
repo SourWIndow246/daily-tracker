@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { addDays, rangeKeys, todayKey, weekRange } from '@/core/dates'
 import type { CategoryColor, DateKey } from '@/core/types'
 import { catVar } from './colors'
@@ -61,6 +61,12 @@ export function Heatmap({
   const selectable = useMemo(() => days.filter((d) => d <= end), [days, end])
   const [active, setActive] = useState<DateKey | null>(null)
   const current = active && selectable.includes(active) ? active : (selectable.at(-1) ?? null)
+  // The wave plays on first mount only; later range switches swap cells in without replaying it.
+  const [intro, setIntro] = useState(true)
+  useEffect(() => {
+    const t = setTimeout(() => setIntro(false), 700)
+    return () => clearTimeout(t)
+  }, [])
   const cells = useRef(new Map<DateKey, HTMLButtonElement>())
 
   function moveTo(next: DateKey | undefined) {
@@ -90,7 +96,7 @@ export function Heatmap({
         const v = values[d] ?? 0
         const pct = levelPct(v, max)
         // Diagonal wave: delay grows with column + row (CSS only, runs once on mount).
-        const wave = `${((i / 7) | 0) * 9 + (i % 7) * 7}ms`
+        const wave = `${Math.min(((i / 7) | 0) * 9 + (i % 7) * 7, 180)}ms`
         const style = {
           '--d': wave,
           background:
@@ -100,7 +106,7 @@ export function Heatmap({
                 ? 'var(--surface-2)'
                 : `color-mix(in srgb, ${catVar(color)} ${Math.max(pct, 30)}%, var(--surface-2))`,
         } as CSSProperties
-        const base = 'heat-cell aspect-square min-w-0 rounded-sm'
+        const base = cn(intro && 'heat-in', 'aspect-square min-w-0 rounded-sm')
         if (future)
           return (
             <span

@@ -7,6 +7,7 @@ import * as haptics from '@/core/haptics'
 import { update } from '@/core/repo'
 import type { BadHabit, DateKey } from '@/core/types'
 import { HabitsTabs } from '@/features/habits/HabitsTabs'
+import { AnimatedList } from '@/ui/AnimatedList'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { cn } from '@/ui/cn'
@@ -171,26 +172,27 @@ export function BadHabitsPage() {
           ) : (
             <>
               <DayRow date={date} today={today} onPick={setDate} />
-              <ul className="flex flex-col gap-3">
-                {active.map((h) => {
+              <AnimatedList
+                className="flex flex-col gap-3"
+                items={active}
+                getKey={(h) => h.id}
+                renderItem={(h) => {
                   const stats = statsFor(h, logs, date, today)
                   return (
-                    <li key={h.id}>
-                      <BadHabitCard
-                        stats={stats}
-                        date={date}
-                        today={today}
-                        onToggle={() => {
-                          if (stats.clean) haptics.tap()
-                          else haptics.success()
-                          void setClean(h.id, date, !stats.clean)
-                        }}
-                        onEdit={() => setTarget(h)}
-                      />
-                    </li>
+                    <BadHabitCard
+                      stats={stats}
+                      date={date}
+                      today={today}
+                      onToggle={() => {
+                        if (stats.clean) haptics.tap()
+                        else haptics.success()
+                        void setClean(h.id, date, !stats.clean)
+                      }}
+                      onEdit={() => setTarget(h)}
+                    />
                   )
-                })}
-              </ul>
+                }}
+              />
             </>
           )}
         </>
@@ -201,12 +203,13 @@ export function BadHabitsPage() {
           <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-ink-muted">
             {`Archived (${archived.length})`}
           </summary>
-          <ul className="mt-2 flex flex-col gap-2">
-            {archived.map((h) => (
-              <li
-                key={h.id}
-                className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2 pl-3"
-              >
+          <AnimatedList
+            className="mt-2 flex flex-col gap-2"
+            itemClassName="flex items-center gap-2 rounded-lg border border-line bg-surface p-2 pl-3"
+            items={archived}
+            getKey={(h) => h.id}
+            renderItem={(h) => (
+              <>
                 <span className="min-w-0 flex-1 font-medium break-words">{h.name}</span>
                 <Button
                   variant="secondary"
@@ -216,9 +219,9 @@ export function BadHabitsPage() {
                   <Undo2 aria-hidden="true" className="size-4" />
                   Restore
                 </Button>
-              </li>
-            ))}
-          </ul>
+              </>
+            )}
+          />
         </details>
       )}
 

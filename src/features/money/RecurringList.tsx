@@ -2,6 +2,7 @@ import { Pause, Pencil, Play, Plus, Repeat, Trash2 } from 'lucide-react'
 import { fromKey } from '@/core/dates'
 import { formatMoney } from '@/core/settings'
 import type { DateKey } from '@/core/types'
+import { AnimatedList } from '@/ui/AnimatedList'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { cn } from '@/ui/cn'
@@ -63,15 +64,18 @@ export function RecurringList<T extends RecurringLike>({
           hint="Active ones only"
         />
       </Card>
-      <ul className="shadow-1 overflow-hidden rounded-lg border border-line bg-surface">
-        {items.map((r) => {
+      <AnimatedList
+        className="shadow-1 overflow-hidden rounded-lg border border-line bg-surface"
+        itemClassName="border-b border-line last:border-b-0"
+        items={items}
+        getKey={(r) => r.id}
+        renderItem={(r) => {
           const next = nextPostingDate(r, today, expenses)
           const cappedBefore = catchUpCappedBefore(r, expenses ?? [], today)
           return (
-            <li
-              key={r.id}
+            <div
               className={cn(
-                'flex min-h-14 items-center gap-3 border-b border-line py-2 pl-4 pr-1 last:border-b-0',
+                'flex min-h-14 items-center gap-3 py-2 pr-1 pl-4',
                 !r.active && 'opacity-70',
               )}
             >
@@ -102,10 +106,10 @@ export function RecurringList<T extends RecurringLike>({
               />
               <IconButton icon={Pencil} label={`Edit ${nameOf(r)}`} onClick={() => onEdit(r)} />
               <IconButton icon={Trash2} label={`Delete ${nameOf(r)}`} onClick={() => onDelete(r)} />
-            </li>
+            </div>
           )
-        })}
-      </ul>
+        }}
+      />
       <Button variant="secondary" onClick={onAdd}>
         <Plus aria-hidden="true" className="size-4" />
         Add recurring
