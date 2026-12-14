@@ -50,7 +50,7 @@ describe('createSyncController', () => {
   })
 
   it('syncs at start when signed in and records the time', async () => {
-    await adapter.signIn('me@example.com')
+    await adapter.signInAs('me@example.com')
     await create('habits', habit)
     start()
     await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'))
@@ -59,7 +59,7 @@ describe('createSyncController', () => {
   })
 
   it('batches a burst of writes into one push after the debounce', async () => {
-    await adapter.signIn('me@example.com')
+    await adapter.signInAs('me@example.com')
     start()
     await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'))
     await create('habits', { ...habit, name: 'One' })
@@ -70,7 +70,7 @@ describe('createSyncController', () => {
   })
 
   it('never runs two passes at once', async () => {
-    await adapter.signIn('me@example.com')
+    await adapter.signInAs('me@example.com')
     let active = 0
     let overlapped = false
     const slow: SyncAdapter = {
@@ -90,7 +90,7 @@ describe('createSyncController', () => {
   })
 
   it('shows an error, backs off, then recovers on its own', async () => {
-    await adapter.signIn('me@example.com')
+    await adapter.signInAs('me@example.com')
     await create('habits', habit)
     backend.online = false
     start()
@@ -103,7 +103,7 @@ describe('createSyncController', () => {
   }, 25_000)
 
   it('reports offline and makes no calls while the browser is offline', async () => {
-    await adapter.signIn('me@example.com')
+    await adapter.signInAs('me@example.com')
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     const spy = vi.spyOn(adapter, 'getUser')
     const c = start()
@@ -113,7 +113,7 @@ describe('createSyncController', () => {
   })
 
   it('syncs again when the browser comes back online', async () => {
-    await adapter.signIn('me@example.com')
+    await adapter.signInAs('me@example.com')
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     start()
     await vi.waitFor(() => expect(getSyncStatus().status).toBe('offline'))
@@ -125,7 +125,7 @@ describe('createSyncController', () => {
   })
 
   it('goes back to signed-out when the user signs out', async () => {
-    await adapter.signIn('me@example.com')
+    await adapter.signInAs('me@example.com')
     start()
     await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'))
     await adapter.signOut()
@@ -133,7 +133,7 @@ describe('createSyncController', () => {
   })
 
   it('stops reacting to writes after stop()', async () => {
-    await adapter.signIn('me@example.com')
+    await adapter.signInAs('me@example.com')
     const c = start()
     await vi.waitFor(() => expect(getSyncStatus().status).toBe('idle'))
     c.stop()
@@ -143,7 +143,7 @@ describe('createSyncController', () => {
   })
 
   it('pause() waits for the pass in flight and blocks new ones until resume()', async () => {
-    await adapter.signIn('me@example.com')
+    await adapter.signInAs('me@example.com')
     let pulls = 0
     let release: () => void = () => {}
     const gate = new Promise<void>((r) => (release = r))

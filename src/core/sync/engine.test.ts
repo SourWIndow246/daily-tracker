@@ -53,7 +53,7 @@ const ME = 'user:me@example.com'
 
 async function signedIn(email = 'me@example.com') {
   const adapter = backend.device()
-  await adapter.signIn(email)
+  await adapter.signInAs(email)
   return adapter
 }
 
@@ -316,7 +316,7 @@ describe('syncOnce', () => {
     expect(backend.rows(ME, 'medLogs')).toHaveLength(1)
     await useDevice('B')
     const b = backend.device()
-    await b.signIn('me@example.com')
+    await b.signInAs('me@example.com')
     expect(await syncOnce(b)).toMatchObject({ pulled: 3, invalid: 0 })
     expect((await tableOf('pauses').toArray())[0]?.until).toBeNull()
     expect((await tableOf('medications').toArray())[0]?.times).toEqual(['08:00', '20:00'])

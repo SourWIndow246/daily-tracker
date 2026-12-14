@@ -3,13 +3,12 @@
  *
  *   startSync()        call once at app start (returns a cleanup function)
  *   useSyncSession()   { configured, user } for the settings page
- *   signIn / verifyCode / signOut / syncNow / deleteCloudData   actions for that page
+ *   signInWithGoogle / signOut / syncNow / deleteCloudData   actions for that page
  *   pauseSync / resumeSync   hold sync still around destructive actions
  *
  * Sync status itself lives in `core/syncStatus` (read it with `useSyncStatus`).
  */
 import { useSyncExternalStore } from 'react'
-import { CODE_FORMAT_MESSAGE, codeErrorMessage, normalizeCode } from './authCode'
 import { createSyncController, type SyncController } from './controller'
 import type { SyncAdapter, SyncUser } from './types'
 
@@ -145,20 +144,6 @@ function need(): Running {
   return running
 }
 
-/** Email a one-time sign-in link. */
-export const signIn = (email: string): Promise<void> =>
-  Promise.resolve().then(() => need().adapter.signIn(email))
-/** Finish signing in with the emailed code. Throws a friendly message when it is wrong or expired. */
-export async function verifyCode(email: string, rawCode: string): Promise<void> {
-  const code = normalizeCode(rawCode)
-  if (!code) throw new Error(CODE_FORMAT_MESSAGE)
-  const { adapter } = need()
-  try {
-    await adapter.verifyCode(email, code)
-  } catch (err) {
-    throw new Error(codeErrorMessage(err), { cause: err })
-  }
-}
 /** Where Google sends the Android app back to. Must be listed in Supabase's Redirect URLs. */
 export const AUTH_CALLBACK = 'dailytracker://auth-callback'
 /** True for the URL the Android app is reopened with after Google sign-in. */
