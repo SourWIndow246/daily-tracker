@@ -23,7 +23,9 @@ export interface ProgressRingProps {
    * accessible value; the arcs are purely visual.
    */
   segments?: readonly RingSegment[]
-  /** Fill from empty when first shown (default). False draws the ring already filled, for screens people open often. */
+  /** Fill from empty when first shown. Default false: draw the ring filled and animate only later changes. */
+  animateMount?: boolean
+  /** Alias of `animateMount`. */
   animateIn?: boolean
   /** Skip the progressbar role (use when a wrapping button already carries the name). */
   decorative?: boolean
@@ -44,11 +46,13 @@ export function ProgressRing({
   strokeWidth = 8,
   halo,
   segments,
-  animateIn = true,
+  animateMount,
+  animateIn,
   decorative,
   children,
   className,
 }: ProgressRingProps) {
+  const fromEmpty = animateMount ?? animateIn ?? false
   const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0
   const r = (size - strokeWidth) / 2
   const c = 2 * Math.PI * r
@@ -109,7 +113,7 @@ export function ProgressRing({
                   fill="none"
                   strokeWidth={strokeWidth}
                   strokeLinecap="round"
-                  initial={{ pathLength: 0, opacity: 0 }}
+                  initial={fromEmpty ? { pathLength: 0, opacity: 0 } : false}
                   animate={{ pathLength: arc * done, opacity: done > 0 ? 1 : 0 }}
                   transition={reduce ? { duration: 0 } : { ...spring.gentle, delay: i * 0.05 }}
                   className="stroke-accent"
@@ -135,7 +139,7 @@ export function ProgressRing({
               strokeWidth={strokeWidth}
               strokeLinecap="round"
               strokeDasharray={c}
-              initial={animateIn ? { strokeDashoffset: c } : false}
+              initial={fromEmpty ? { strokeDashoffset: c } : false}
               animate={{ strokeDashoffset: c * (1 - ratio) }}
               transition={transition}
               className="stroke-accent"

@@ -24,3 +24,19 @@ describe('ProgressRing', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 })
+
+describe('ProgressRing mount animation', () => {
+  const fill = (el: HTMLElement) =>
+    Number(el.querySelector('circle[stroke-dasharray]')?.getAttribute('stroke-dashoffset'))
+  const full = Math.PI * (96 - 8)
+
+  it('draws the ring already filled by default', () => {
+    const { container } = render(<ProgressRing decorative value={1} label="Day" />)
+    expect(fill(container)).toBeCloseTo(0)
+  })
+
+  it('starts empty only with animateMount', () => {
+    const { container } = render(<ProgressRing decorative animateMount value={1} label="Day" />)
+    expect(fill(container)).toBeCloseTo(full * 1, 0)
+  })
+})

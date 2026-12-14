@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import { useNavigate } from 'react-router'
 import { success } from '@/core/haptics'
 import { setSettings } from '@/core/settings'
-import { CAN_ANIMATE, EASE_OUT, spring } from '@/ui/motionTokens'
+import { CAN_ANIMATE, EASE_EXPO, EASE_OUT, RISE, spring } from '@/ui/motionTokens'
 import { createStarterHabits } from './starterHabits'
 import type { Gender } from '@/core/types'
 import { GenderStep, HabitsStep, NameStep, NudgeStep } from './Steps'
@@ -28,6 +28,7 @@ export interface FirstRunProps {
 export function FirstRun({ initialName = '', onDone }: FirstRunProps) {
   const navigate = useNavigate()
   const reduce = useReducedMotion()
+  const present = useIsPresent()
   const [step, setStep] = useState(0)
   const [dir, setDir] = useState(1)
   const [name, setName] = useState(initialName)
@@ -36,12 +37,15 @@ export function FirstRun({ initialName = '', onDone }: FirstRunProps) {
   const [customs, setCustoms] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  // The very first screen staggers in once; coming back to it later uses the normal slide.
+  const [intro, setIntro] = useState(true)
 
   useEffect(() => {
     heading.current?.focus()
   }, [step])
 
   const next = () => {
+    setIntro(false)
     setDir(1)
     setStep((s) => Math.min(STEPS.length - 1, s + 1))
   }
@@ -91,24 +95,47 @@ export function FirstRun({ initialName = '', onDone }: FirstRunProps) {
     ) : (
       <NudgeStep onFinish={(to) => void finish(to)} />
     )
+  const stagger = CAN_ANIMATE && step === 0 && intro
+  const rise = (i: number) =>
+    stagger
+      ? {
+          initial: { opacity: 0, y: reduce ? 0 : RISE },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.4, ease: EASE_EXPO, delay: 0.1 + i * 0.06 },
+        }
+      : {}
   const content = (
     <>
-      <h1 ref={heading} tabIndex={-1} className="text-3xl leading-tight outline-none">
+      <motion.h1
+        ref={heading}
+        tabIndex={-1}
+        className="text-3xl leading-tight outline-none"
+        {...rise(0)}
+      >
         {t.title}
-      </h1>
-      <p className="mt-1 mb-6 text-ink-muted">{t.lead}</p>
-      {body}
+      </motion.h1>
+      <motion.p className="mt-1 mb-6 text-ink-muted" {...rise(1)}>
+        {t.lead}
+      </motion.p>
+      <motion.div {...rise(2)}>{body}</motion.div>
     </>
   )
 
   // Rendered into <body>: as a full-screen overlay it must not live inside the animated page
   // container, where a transform/animation would trap it below the header and tab bar.
   return createPortal(
-    <div
+    <motion.div
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to Daily Tracker"
       className="fixed inset-0 z-50 overflow-y-auto bg-bg"
+      // While it fades out it covers Today and swallows taps; inert stops keys and a second finish.
+      inert={!present}
+      exit={
+        CAN_ANIMATE
+          ? { opacity: 0, scale: reduce ? 1 : 1.02, transition: { duration: 0.3, ease: EASE_OUT } }
+          : undefined
+      }
     >
       <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className="flex h-11 items-center justify-between">
@@ -166,7 +193,7 @@ export function FirstRun({ initialName = '', onDone }: FirstRunProps) {
           )}
         </div>
       </div>
-    </div>,
+    </motion.div>,
     document.body,
   )
 }

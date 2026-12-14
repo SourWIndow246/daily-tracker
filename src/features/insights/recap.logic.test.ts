@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BaseRow, Habit, JournalEntry } from '@/core/types'
+import type { BaseRow, Budget, Habit, JournalEntry } from '@/core/types'
 import type { AffectsData } from './affects.logic'
 import {
   buildRecap,
@@ -10,7 +10,9 @@ import {
   monthBounds,
   monthTitle,
   previousMonth,
+  underBudgetAmount,
 } from './recap.logic'
+import { recapSlides } from './recap.slides'
 
 const base = (): BaseRow => ({
   id: Math.random().toString(36).slice(2),
@@ -137,5 +139,36 @@ describe('buildRecap', () => {
     expect(r.money).toEqual({ total: 385000, topCategory: { name: 'Travel', amount: 250000 } })
     expect(r.journal).toEqual({ entries: 1, words: 3 })
     expect(r.clean).toEqual({ days: 1 })
+  })
+})
+
+describe('underBudgetAmount', () => {
+  const budget = (limit: number, deletedAt: number | null = null): Budget => ({
+    ...base(),
+    category: 'Food',
+    monthlyLimit: limit,
+    deletedAt,
+  })
+
+  it('is the gap between the summed limits and the spend', () => {
+    expect(underBudgetAmount([budget(300000), budget(200000)], 385000)).toBe(115000)
+  })
+  it('is null with no budgets, or only deleted or zero ones', () => {
+    expect(underBudgetAmount([], 100)).toBeNull()
+    expect(underBudgetAmount([budget(500000, 1), budget(0)], 100)).toBeNull()
+  })
+  it('is null when spending reaches or passes the limits', () => {
+    expect(underBudgetAmount([budget(1000)], 1000)).toBeNull()
+    expect(underBudgetAmount([budget(1000)], 1500)).toBeNull()
+  })
+  it('flows into the recap money block and the money slide', () => {
+    const d = empty()
+    d.expenses.push({ ...base(), date: '2026-10-02', amount: 120000, category: 'Food' })
+    const r = buildRecap('2026-10', d, [], { waterGoal: 8 }, null, [budget(500000)])
+    expect(r.money?.underBudget).toBe(380000)
+    expect(recapSlides(r).find((s) => s.id === 'money')?.underBudget).toBe(380000)
+    const over = buildRecap('2026-10', d, [], { waterGoal: 8 }, null, [budget(100000)])
+    expect(over.money).not.toHaveProperty('underBudget')
+    expect(recapSlides(over).find((s) => s.id === 'money')?.underBudget).toBeUndefined()
   })
 })
