@@ -26,18 +26,17 @@ class MedalBoundary extends Component<
 
 function place(anchor: HTMLElement | null): { left: number; top: number } | null {
   if (!anchor) return null
-  const r = anchor.getBoundingClientRect()
-  const left = Math.min(
-    Math.max(r.left + r.width / 2 - SIZE / 2, MARGIN),
-    window.innerWidth - SIZE - MARGIN,
-  )
-  const above = r.top - SIZE - 4
-  return { left, top: above >= MARGIN ? above : r.bottom + 4 }
+  // Centred on screen, a little above the middle: the badge sits near the top of its card, so
+  // anchoring to it put the medal over the next card instead of making it the moment.
+  return {
+    left: Math.max((window.innerWidth - SIZE) / 2, MARGIN),
+    top: Math.max(window.innerHeight * 0.4 - SIZE / 2, MARGIN),
+  }
 }
 
 /**
  * Floating medal over a streak badge. Portalled to the body so no card or list clips it, and
- * placed from the badge's position when it mounts. Purely decorative: aria-hidden and never
+ * centred on screen when it starts. Purely decorative: aria-hidden and never
  * takes a tap; the toast is the accessible announcement.
  */
 export function StreakCelebration({
