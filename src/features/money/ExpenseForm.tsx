@@ -25,6 +25,8 @@ export interface ExpenseFormProps {
   editableDate?: boolean
   /** Show the "Repeat monthly" switch (new expenses only). */
   allowRepeat?: boolean
+  /** Keep the date inside the month of `date` (an auto-added recurring expense covers that month). */
+  lockMonth?: boolean
   onSubmit: (values: ExpenseValues) => Promise<void> | void
 }
 
@@ -38,6 +40,7 @@ export function ExpenseForm({
   submitLabel,
   editableDate,
   allowRepeat,
+  lockMonth,
   onSubmit,
 }: ExpenseFormProps) {
   const [amount, setAmount] = useState(initial ? toAmountInput(initial.amount) : '')
@@ -50,6 +53,14 @@ export function ExpenseForm({
   const [repeat, setRepeat] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  const month = date.slice(0, 7)
+  const monthName = new Date(`${month}-01T00:00:00`).toLocaleString('en', {
+    month: 'long',
+    year: 'numeric',
+  })
+  const lastDay = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()
+  const dateOutOfMonth = Boolean(editableDate && lockMonth && day.slice(0, 7) !== month)
+
   const options =
     categories.includes(category) || category === NEW ? categories : [...categories, category]
 
@@ -59,7 +70,7 @@ export function ExpenseForm({
     const finalCategory = category === NEW ? custom.trim() : category
     setError(paise === null ? AMOUNT_ERROR : undefined)
     setCategoryError(finalCategory ? undefined : 'Name the category.')
-    if (paise === null || !finalCategory) return
+    if (paise === null || !finalCategory || dateOutOfMonth) return
     setBusy(true)
     try {
       await onSubmit({
@@ -129,9 +140,20 @@ export function ExpenseForm({
         )}
       </Field>
       {editableDate && (
-        <Field label="Date">
+        <Field
+          label="Date"
+          hint={lockMonth ? `Auto-added for ${monthName}; pick a date in that month.` : undefined}
+          error={dateOutOfMonth ? `Pick a date in ${monthName}.` : undefined}
+        >
           {(p) => (
-            <TextInput {...p} type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+            <TextInput
+              {...p}
+              type="date"
+              value={day}
+              min={lockMonth ? `${month}-01` : undefined}
+              max={lockMonth ? `${month}-${String(lastDay).padStart(2, '0')}` : undefined}
+              onChange={(e) => setDay(e.target.value)}
+            />
           )}
         </Field>
       )}

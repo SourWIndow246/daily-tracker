@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Expense } from '@/core/types'
@@ -153,5 +153,38 @@ describe('ExpenseList repeat icon', () => {
     expect(within(netflixRow).getByRole('img', { name: 'Repeats monthly' })).toBeInTheDocument()
     const chaiRow = screen.getByText('Chai').closest('div[class*="min-h-14"]') as HTMLElement
     expect(chaiRow.className).not.toContain('post-highlight')
+  })
+})
+
+describe('ExpenseForm lockMonth (auto-added expense)', () => {
+  const base = {
+    date: '2026-12-01',
+    categories: ['Rent'],
+    initial: { amount: 1000000, category: 'Rent' },
+    submitLabel: 'Save changes',
+    editableDate: true,
+    lockMonth: true,
+  }
+  it('limits the date to the posted month and explains why', () => {
+    render(<ExpenseForm {...base} onSubmit={vi.fn()} />)
+    const input = screen.getByLabelText('Date')
+    expect(input).toHaveAttribute('min', '2026-12-01')
+    expect(input).toHaveAttribute('max', '2026-12-31')
+    expect(screen.getByText('Auto-added for December 2026; pick a date in that month.')).toBeInTheDocument()
+  })
+  it('refuses a date in another month', async () => {
+    const onSubmit = vi.fn()
+    render(<ExpenseForm {...base} onSubmit={onSubmit} />)
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-30' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByText('Pick a date in December 2026.')).toBeInTheDocument()
+  })
+  it('allows a date inside the month', async () => {
+    const onSubmit = vi.fn()
+    render(<ExpenseForm {...base} onSubmit={onSubmit} />)
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-15' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-15' }))
   })
 })

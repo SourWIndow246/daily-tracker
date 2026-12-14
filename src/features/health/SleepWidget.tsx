@@ -14,16 +14,17 @@ import { SaveStatus } from './SaveStatus'
 import { sleepSummary } from './summaries'
 import { SleepFields, type SleepDraft } from './SleepFields'
 import { useAutosave } from './useAutosave'
+import { useRowDraft } from './useRowDraft'
 
 function SleepCard({ date, row }: { date: DateKey; row: SleepLog | null }) {
   const { sleepGoalHours } = useSettings()
   const [open, setOpen] = useState(false)
   // Times are only suggestions until the user opens the form; nothing is saved before they act.
-  const [draft, setDraft] = useState<SleepDraft>({
-    bedTime: row?.bedTime ?? DEFAULT_BED,
-    wakeTime: row?.wakeTime ?? DEFAULT_WAKE,
-    quality: row?.quality ?? null,
-  })
+  const { draft, edit, finishEditing } = useRowDraft<SleepLog | null, SleepDraft>(row, (r) => ({
+    bedTime: r?.bedTime ?? DEFAULT_BED,
+    wakeTime: r?.wakeTime ?? DEFAULT_WAKE,
+    quality: r?.quality ?? null,
+  }))
   const { schedule, status } = useAutosave(async (d: SleepDraft) => {
     if (d.quality === null) return
     await upsertForDate('sleepLogs', date, toSleepInput(date, { ...d, quality: d.quality }))
@@ -49,7 +50,10 @@ function SleepCard({ date, row }: { date: DateKey; row: SleepLog | null }) {
       />
       <Sheet
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(o) => {
+          setOpen(o)
+          if (!o) finishEditing()
+        }}
         title="Sleep"
         description={row ? 'Last night' : 'Last night. These times are a guess until you save.'}
       >
@@ -58,7 +62,7 @@ function SleepCard({ date, row }: { date: DateKey; row: SleepLog | null }) {
           goalHours={sleepGoalHours}
           confirmed={saved}
           onChange={(next) => {
-            setDraft(next)
+            edit(next)
             if (next.bedTime && next.wakeTime) schedule(next)
           }}
         />
@@ -69,7 +73,13 @@ function SleepCard({ date, row }: { date: DateKey; row: SleepLog | null }) {
               <p className="text-sm text-ink-muted">Pick how it felt to save.</p>
             )}
           </div>
-          <Button variant="secondary" onClick={() => setOpen(false)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setOpen(false)
+              finishEditing()
+            }}
+          >
             {saved ? 'Done' : 'Cancel'}
           </Button>
         </div>

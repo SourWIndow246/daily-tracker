@@ -293,6 +293,7 @@ export default function MoneyPage() {
             categories={categories}
             initial={editing}
             editableDate
+            lockMonth={Boolean(editing.recurringId)}
             submitLabel="Save changes"
             onSubmit={async (v) => {
               await update('expenses', editing.id, {
