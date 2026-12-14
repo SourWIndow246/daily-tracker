@@ -6,8 +6,8 @@ import {
   deleteCloudData,
   pauseSync,
   resumeSync,
-  signIn,
   signOut,
+  signInWithGoogle,
   startSync,
   syncNow,
   useSyncSession,
@@ -25,7 +25,7 @@ describe('startSync / useSyncSession', () => {
     const { result } = renderHook(() => useSyncSession())
     expect(result.current).toMatchObject({ configured: false, user: null })
     expect(getSyncStatus().status).toBe('signed-out')
-    await expect(signIn('a@b.co')).rejects.toThrow(/not set up/i)
+    await expect(signInWithGoogle()).rejects.toThrow(/not set up/i)
     await expect(syncNow()).resolves.toBeUndefined()
   })
 
@@ -36,8 +36,8 @@ describe('startSync / useSyncSession', () => {
     expect(result.current.configured).toBe(true)
     expect(result.current.user).toBeNull()
 
-    await act(() => signIn('me@example.com'))
-    expect(result.current.user).toEqual({ id: 'user:me@example.com', email: 'me@example.com' })
+    await act(() => signInWithGoogle())
+    expect(result.current.user).toEqual({ id: 'user:google', email: 'alex@example.com' })
 
     await act(() => signOut())
     expect(result.current.user).toBeNull()
@@ -47,7 +47,7 @@ describe('startSync / useSyncSession', () => {
     const backend = createMemoryBackend()
     const device = backend.device()
     stop = startSync(device)
-    await device.signIn('me@example.com') // fires before the initial getUser() has resolved
+    await device.signInAs('me@example.com') // fires before the initial getUser() has resolved
     await new Promise((r) => setTimeout(r, 0))
     const { result } = renderHook(() => useSyncSession())
     expect(result.current.user?.email).toBe('me@example.com')
@@ -57,7 +57,7 @@ describe('startSync / useSyncSession', () => {
     const backend = createMemoryBackend()
     const device = backend.device()
     stop = startSync(device)
-    await signIn('me@example.com')
+    await device.signInAs('me@example.com')
     await device.push('habits', [
       {
         id: '0190a1a0-0000-7000-8000-000000000001',
@@ -98,7 +98,7 @@ describe('startSync / useSyncSession', () => {
   it('pauseSync holds back syncNow until resumeSync', async () => {
     const backend = createMemoryBackend()
     const device = backend.device()
-    await device.signIn('me@example.com')
+    await device.signInAs('me@example.com')
     let pulls = 0
     const counting = {
       ...device,

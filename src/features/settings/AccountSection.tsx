@@ -1,9 +1,7 @@
-import { useState, type FormEvent } from 'react'
-import { z } from 'zod'
+import { useState } from 'react'
 import {
   pauseSync,
   resumeSync,
-  signIn,
   signInWithGoogle,
   signOut,
   syncNow,
@@ -12,14 +10,8 @@ import {
 import { useSyncStatus } from '@/core/syncStatus'
 import { Button } from '@/ui/Button'
 import { Card, CardHeader } from '@/ui/Card'
-import { Field } from '@/ui/Field'
-import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
-import { isNative } from '@/core/platform'
 import { wipeLocalData } from './dataTransfer'
-import { SignInCode } from './SignInCode'
-
-const emailSchema = z.email('Enter a valid email address.')
 
 const STATUS_TEXT = {
   offline: 'Offline. Changes are saved here and will sync when you are back online.',
@@ -58,38 +50,15 @@ function GoogleMark() {
   )
 }
 
-/** Sign in with Google or an emailed link, see sync state, sync now, sign out. */
+/** Sign in with Google, see sync state, sync now, sign out. */
 export function AccountSection() {
   const { configured, user, ready } = useSyncSession()
   const { status, lastSyncedAt, error: syncError } = useSyncStatus()
   const { toast } = useToast()
-  const [email, setEmail] = useState('')
-  const [formError, setFormError] = useState<string | undefined>()
-  const [sentTo, setSentTo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [googling, setGoogling] = useState(false)
   const [googleError, setGoogleError] = useState<string | undefined>()
-  const native = isNative()
-
-  async function sendLink(e: FormEvent) {
-    e.preventDefault()
-    const parsed = emailSchema.safeParse(email.trim())
-    if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message)
-      return
-    }
-    setFormError(undefined)
-    setBusy(true)
-    try {
-      await signIn(parsed.data)
-      setSentTo(parsed.data)
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Could not send the link. Try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
 
   async function google() {
     setGoogleError(undefined)
@@ -173,33 +142,6 @@ export function AccountSection() {
             {googleError}
           </p>
         )}
-        <p className="my-4 text-sm text-ink-muted">Or use your email:</p>
-        <form onSubmit={(e) => void sendLink(e)} className="flex flex-col gap-3" noValidate>
-          <Field
-            label="Email"
-            error={formError}
-            hint={
-              native
-                ? 'We email you a code. No password.'
-                : 'We email you a one-time link, or a code you can type. No password.'
-            }
-          >
-            {(p) => (
-              <TextInput
-                {...p}
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            )}
-          </Field>
-          <Button type="submit" disabled={busy} className="self-start">
-            {busy ? 'Sending' : native ? 'Email me a sign-in code' : 'Email me a sign-in link'}
-          </Button>
-        </form>
-        {sentTo && <SignInCode email={sentTo} />}
       </Card>
     )
   }

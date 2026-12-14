@@ -48,7 +48,7 @@ A personal daily-life dashboard that you open on your laptop and phone, log your
 | Styling | Tailwind CSS v4 + CSS-variable design tokens, light/dark |
 | UI primitives | Radix UI primitives (accessible dialogs, sliders, tabs) + `lucide-react` icons |
 | Local DB | Dexie.js (IndexedDB) + `dexie-react-hooks` (`useLiveQuery`) |
-| Remote DB / auth | Supabase (Postgres + RLS, email magic-link auth) |
+| Remote DB / auth | Supabase (Postgres + RLS, Google sign-in) |
 | Charts | Recharts (+ custom SVG calendar heatmap) |
 | Dates | `date-fns` |
 | Validation | `zod` (all input + sync payloads) |

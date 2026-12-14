@@ -7,11 +7,7 @@ import { db } from '@/core/db'
 import { create } from '@/core/repo'
 import { getSettings, setSettings } from '@/core/settings'
 import { startSync, syncNow } from '@/core/sync'
-import {
-  createMemoryBackend,
-  MEMORY_VALID_CODE,
-  type MemoryBackend,
-} from '@/core/sync/memoryAdapter'
+import { createMemoryBackend, type MemoryBackend } from '@/core/sync/memoryAdapter'
 import { setSyncStatus } from '@/core/syncStatus'
 import { ToastProvider } from '@/ui/Toast'
 import { buildExport } from './dataTransfer'
@@ -141,25 +137,26 @@ describe('account', () => {
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
   })
 
-  it('rejects a bad email, then signs in and offers sync now and sign out', async () => {
+  it('offers only Google sign-in: no email field', async () => {
+    stopSync?.()
+    stopSync = startSync(backend.device())
+    renderPage('sync')
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+    expect(screen.queryByText(/email/i)).not.toBeInTheDocument()
+  })
+
+  it('signs in with Google, then offers sync now and sign out', async () => {
     stopSync?.()
     stopSync = startSync(backend.device())
     const user = userEvent.setup()
     renderPage('sync')
-
-    await user.type(await screen.findByLabelText('Email'), 'not-an-email')
-    await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/valid email/i)
-
-    await user.clear(screen.getByLabelText('Email'))
-    await user.type(await screen.findByLabelText('Email'), 'me@example.com')
-    await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
-
-    expect(await screen.findByText('Signed in as me@example.com')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    expect(await screen.findByText('Signed in as alex@example.com')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sync now' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
-    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
   })
 
   it('signs in with Google from the account card', async () => {
@@ -187,52 +184,11 @@ describe('account', () => {
     expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument()
   })
 
-  describe('sign in with an emailed code', () => {
-    /** A device whose signIn only "sends the email": the user is signed in by the code instead. */
-    function emailOnlyDevice() {
-      const device = backend.device()
-      return { ...device, signIn: () => Promise.resolve() }
-    }
-    async function sendCode() {
-      stopSync?.()
-      stopSync = startSync(emailOnlyDevice())
-      const user = userEvent.setup()
-      renderPage('sync')
-      await user.type(await screen.findByLabelText('Email'), 'me@example.com')
-      await user.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
-      const codeField = await screen.findByLabelText(/enter the code from the email/i)
-      return { user, codeField }
-    }
-
-    it('shows the code field after the link is sent, and signs in with a good code', async () => {
-      const { user, codeField } = await sendCode()
-      expect(screen.getByText(/Link sent to me@example.com/)).toBeInTheDocument()
-      await user.type(codeField, MEMORY_VALID_CODE)
-      await user.click(screen.getByRole('button', { name: 'Sign in with code' }))
-      expect(await screen.findByText('Signed in as me@example.com')).toBeInTheDocument()
-    })
-
-    it('says so when the code is malformed, without calling the server', async () => {
-      const { user, codeField } = await sendCode()
-      await user.type(codeField, '123')
-      await user.click(screen.getByRole('button', { name: 'Sign in with code' }))
-      expect(await screen.findByRole('alert')).toHaveTextContent(/6 to 10 digit/i)
-    })
-
-    it('explains a wrong or expired code and stays signed out', async () => {
-      const { user, codeField } = await sendCode()
-      await user.type(codeField, '999999')
-      await user.click(screen.getByRole('button', { name: 'Sign in with code' }))
-      expect(await screen.findByRole('alert')).toHaveTextContent(/wrong or has expired/i)
-      expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument()
-    })
-  })
-
   async function signedInPage() {
     const device = backend.device()
     stopSync?.()
     stopSync = startSync(device)
-    await device.signIn('me@example.com')
+    await device.signInAs('me@example.com')
     await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
     renderPage('sync')
     await screen.findByText('Signed in as me@example.com')
@@ -242,7 +198,7 @@ describe('account', () => {
   it('plain sign out keeps the data on this device', async () => {
     const user = await signedInPage()
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
-    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
     expect(await db.tasks.count()).toBe(1)
   })
 
@@ -255,7 +211,7 @@ describe('account', () => {
     expect(await db.tasks.count()).toBe(1)
     expect(screen.getByText(/not synced yet will be lost/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Yes, remove it' }))
-    expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
     await waitFor(async () => expect(await db.tasks.count()).toBe(0))
   })
 
@@ -324,7 +280,7 @@ describe('data', () => {
     const device = backend.device()
     stopSync?.()
     stopSync = startSync(device)
-    await device.signIn('me@example.com')
+    await device.signInAs('me@example.com')
     await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
     const row = (await db.tasks.toArray())[0]
     if (!row) throw new Error('seed failed')
@@ -369,7 +325,7 @@ describe('delete while signed in', () => {
     }
     stopSync?.()
     stopSync = startSync(wrapped)
-    await device.signIn('me@example.com')
+    await device.signInAs('me@example.com')
     await create('tasks', { title: 'Call mum', dueDate: null, priority: 2, doneAt: null })
 
     const user = userEvent.setup()
@@ -421,7 +377,7 @@ describe('inside the Android app', () => {
     delete (window as Window & { Capacitor?: unknown }).Capacitor
   })
 
-  it('hides install help and asks for the emailed code instead of a link', async () => {
+  it('hides install help and still offers only Google sign-in', async () => {
     ;(window as Window & { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true }
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone)')
     stopSync?.()
@@ -432,8 +388,7 @@ describe('inside the Android app', () => {
     expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument()
     cleanup()
     renderPage('sync')
-    expect(
-      await screen.findByRole('button', { name: 'Email me a sign-in code' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
   })
 })
