@@ -102,6 +102,7 @@ export function TodayPage() {
       ref={page}
       tabIndex={-1}
       inert={firstRun}
+      aria-hidden={firstRun || undefined}
       className="touch-pan-y outline-none"
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}

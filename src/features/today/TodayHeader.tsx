@@ -135,7 +135,7 @@ export function TodayHeader({ name, isToday, dateLabel, progress }: TodayHeaderP
             </span>
           </button>
         </div>
-        <div className="lg:w-[26rem]">
+        <div className="min-w-0 lg:w-[26rem]">
           <DateStrip />
         </div>
       </div>

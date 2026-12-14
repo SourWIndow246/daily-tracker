@@ -175,7 +175,10 @@ export const DateStrip = memo(function DateStrip() {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         className={cn(
-          'relative flex min-w-0 flex-1 snap-x snap-proximity gap-1 overflow-x-auto overscroll-x-contain px-[calc(50%-1.5rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          'relative flex min-w-0 flex-1 snap-x snap-proximity gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          // Spacers (not padding) let the first and last day scroll to the middle; padding would
+          // set a minimum width and push the arrows past the edge on desktop.
+          "before:w-[calc(50%-1.75rem)] before:shrink-0 before:content-[''] after:w-[calc(50%-1.75rem)] after:shrink-0 after:content-['']",
           'touch-pan-x [mask-image:linear-gradient(to_right,transparent,#000_1.25rem,#000_calc(100%-1.25rem),transparent)]',
           'lg:cursor-grab',
         )}
