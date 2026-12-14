@@ -39,6 +39,8 @@ const reduced = (): boolean =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+const COMPACT = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 0 })
+
 export interface TrendChartProps {
   kind: 'line' | 'bar'
   data: Point[]
@@ -48,6 +50,8 @@ export interface TrendChartProps {
   domain?: [number, number]
   goal?: number
   goalLabel?: string
+  /** Shortens big y-axis numbers (for example 12,000 to 12K) so they are not cut off. */
+  compactY?: boolean
 }
 
 export function TrendChart({
@@ -58,6 +62,7 @@ export function TrendChart({
   domain,
   goal,
   goalLabel,
+  compactY,
 }: TrendChartProps) {
   const stroke = catVar(color)
   // Callers rebuild the array on every render; keep one identity per content so Recharts does
@@ -85,6 +90,7 @@ export function TrendChart({
         domain={domain ?? [0, 'auto']}
         allowDecimals={false}
         width={44}
+        tickFormatter={compactY ? (v: number) => COMPACT.format(v) : undefined}
       />
       <Tooltip
         contentStyle={tooltipStyle}
