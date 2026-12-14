@@ -21,6 +21,11 @@ export function setSyncStatus(patch: Partial<SyncStatus>): void {
   for (const fn of [...listeners]) fn()
 }
 
+/** Listen for status changes; returns an unsubscribe function. */
+export function subscribeSyncStatus(fn: (s: SyncStatus) => void): () => void {
+  return subscribe(() => fn(state))
+}
+
 function subscribe(fn: () => void): () => void {
   listeners.add(fn)
   return () => {
