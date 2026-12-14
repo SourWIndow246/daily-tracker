@@ -8,9 +8,7 @@ import { useEffect } from 'react'
 export function HealthConnectEvents() {
   useEffect(() => {
     const run = () => {
-      void import('@/features/healthConnect/hc.run')
-        .then((m) => m.syncIfConnected())
-        .catch(() => {})
+      void import('@/features/healthConnect/hc.run').then((m) => m.syncIfConnected()).catch(() => {})
     }
     const onVisible = () => {
       if (document.visibilityState === 'visible') run()
