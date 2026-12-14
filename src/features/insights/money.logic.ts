@@ -181,7 +181,7 @@ export function categoryBreakdown(
   let biggestFaller: CategoryRow | null = null
   for (const r of rows) {
     // A change that rounds to 0% would read as "up 0%", so it is not a riser or faller.
-    if (r.change.direction !== 'up' && r.change.direction !== 'down') continue
+    if (r.change.direction === 'same') continue
     const d = r.change.delta
     if (d > 0 && (!biggestRiser || d > biggestRiser.change.delta)) biggestRiser = r
     if (d < 0 && (!biggestFaller || d < biggestFaller.change.delta)) biggestFaller = r

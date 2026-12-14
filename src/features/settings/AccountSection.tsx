@@ -5,6 +5,7 @@ import {
   signInWithGoogle,
   signOut,
   syncNow,
+  unsyncedCount,
   useSyncSession,
 } from '@/core/sync'
 import { useSyncStatus } from '@/core/syncStatus'
@@ -82,15 +83,24 @@ export function AccountSection() {
   /** Sign out; with `removeData` also clear this device so the next account starts clean. */
   async function leave(removeData: boolean) {
     setBusy(true)
+    // Upload what is waiting first: changes still unsynced when a different account signs in
+    // here are removed with the rest of this account's data.
+    if (!removeData) await syncNow().catch(() => undefined)
     await pauseSync()
     try {
+      const waiting = removeData ? 0 : await unsyncedCount()
       await signOut()
       if (removeData) await wipeLocalData()
       setConfirmRemove(false)
       toast(
         removeData
           ? 'Signed out. Data removed from this device.'
-          : 'Signed out. Your data stays on this device.',
+          : waiting > 0
+            ? {
+                message: `Signed out. ${waiting} ${waiting === 1 ? 'change has' : 'changes have'} not synced yet. Sign in with the same Google account to upload ${waiting === 1 ? 'it' : 'them'}.`,
+                tone: 'error',
+              }
+            : 'Signed out. Your data stays on this device.',
       )
     } catch {
       toast({ message: 'Could not sign out. Try again.', tone: 'error' })

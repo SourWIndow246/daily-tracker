@@ -11,6 +11,8 @@
 import { useSyncExternalStore } from 'react'
 import { createSyncController, type SyncController } from './controller'
 import type { SyncAdapter, SyncUser } from './types'
+import { tableOf } from '../db'
+import { TABLE_NAMES } from '../types'
 
 export type { SyncAdapter, SyncUser } from './types'
 export { dedupeDailyRows } from './engine'
@@ -176,6 +178,12 @@ export const signOut = (): Promise<void> => Promise.resolve().then(() => need().
 /** Run a sync pass now. Resolves quietly when sync is not configured. */
 export const syncNow = (): Promise<void> =>
   running ? running.controller.syncNow() : Promise.resolve()
+/** How many local changes have not reached the server yet. */
+export async function unsyncedCount(): Promise<number> {
+  let n = 0
+  for (const table of TABLE_NAMES) n += await tableOf(table).where('dirty').equals(1).count()
+  return n
+}
 /** Remove every row the signed-in user has on the server. Local data is untouched. */
 export const deleteCloudData = (): Promise<void> =>
   Promise.resolve().then(() => need().adapter.deleteAll())

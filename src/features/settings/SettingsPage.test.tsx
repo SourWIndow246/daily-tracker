@@ -6,7 +6,7 @@ import { ThemeProvider } from '@/app/ThemeProvider'
 import { db } from '@/core/db'
 import { create } from '@/core/repo'
 import { getSettings, setSettings } from '@/core/settings'
-import { startSync, syncNow } from '@/core/sync'
+import { pauseSync, startSync, syncNow } from '@/core/sync'
 import { createMemoryBackend, type MemoryBackend } from '@/core/sync/memoryAdapter'
 import { setSyncStatus } from '@/core/syncStatus'
 import { ToastProvider } from '@/ui/Toast'
@@ -39,7 +39,9 @@ beforeEach(async () => {
   backend = createMemoryBackend()
   stopSync = startSync(null)
 })
-afterEach(() => {
+afterEach(async () => {
+  // Let a pass still in flight finish first: it would otherwise run into the next test's data.
+  await pauseSync()
   stopSync?.()
   stopSync = null
   vi.restoreAllMocks()
@@ -198,7 +200,9 @@ describe('account', () => {
   it('plain sign out keeps the data on this device', async () => {
     const user = await signedInPage()
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
-    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Continue with Google' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     expect(await db.tasks.count()).toBe(1)
   })
 

@@ -31,6 +31,12 @@ const DAILY_TABLES: readonly DailyTable[] = [
 ]
 const USER_KEY = 'sync.userId'
 /**
+ * Pull cursor per table. Tables are pulled one after another, so one shared cursor could jump past a
+ * row another device wrote to an earlier table while later tables were still being pulled. Ignored
+ * (and rebuilt) whenever `lastPulledAt` is 0, which is how sign-in, wipe and import reset sync.
+ */
+const CURSORS_KEY = 'sync.cursors'
+/**
  * Pull this far behind the cursor. Server cursors are wall-clock stamps taken inside a transaction, so
  * two transactions can commit out of order; re-reading a short window makes that harmless (merging is
  * idempotent).
@@ -62,13 +68,24 @@ export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
   for (const table of TABLE_NAMES) await claimRows(table, user.id)
 
   const since = (await getSettings()).lastPulledAt
-  let cursor = since
+  const stored =
+    since === 0
+      ? {}
+      : (((await db.meta.get(CURSORS_KEY))?.value as Record<string, number> | undefined) ?? {})
+  const cursors: Record<string, number> = { ...stored }
+  let moved = false
   let pulled = 0
   let invalid = 0
 
   for (const table of TABLE_NAMES) {
-    const res = await adapter.pull(table, Math.max(0, since - CURSOR_OVERLAP_MS))
-    if (isPlausibleCursor(res.cursor)) cursor = Math.max(cursor, res.cursor)
+    const from = stored[table] ?? since
+    const res = await adapter.pull(table, Math.max(0, from - CURSOR_OVERLAP_MS))
+    // Every table gets its own entry, so none falls back to the shared cursor once it has moved.
+    const next = isPlausibleCursor(res.cursor) ? Math.max(from, res.cursor) : from
+    if (cursors[table] !== next) {
+      cursors[table] = next
+      moved = true
+    }
     const valid: RowOf<TableName>[] = []
     for (const raw of res.rows) {
       const row = parseRemote(table, raw)
@@ -89,7 +106,11 @@ export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
   }
 
   // Only now, with every table pulled, is it safe to move the cursor.
-  if (cursor !== since) await setSettings({ lastPulledAt: cursor })
+  if (moved) {
+    await db.meta.put({ key: CURSORS_KEY, value: cursors })
+    const latest = Math.max(since, ...Object.values(cursors))
+    if (latest !== since) await setSettings({ lastPulledAt: latest })
+  }
   return { signedIn: true, pushed, pulled, invalid, rejected }
 }
 

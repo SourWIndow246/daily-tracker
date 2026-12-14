@@ -220,6 +220,14 @@ describe('categoryBreakdown', () => {
     expect(travel).toMatchObject({ total: 0, share: 0, previousTotal: 900 })
     expect(b.biggestFaller?.category).toBe('Travel')
   })
+  it('does not name a riser or faller whose change rounds to 0%', () => {
+    const b = categoryBreakdown(
+      [exp('2026-03-02', 997, 'Food'), exp('2026-02-20', 1000, 'Food')],
+      range,
+    )
+    expect(b.rows[0]?.change.direction).toBe('same')
+    expect(b.biggestFaller).toBeNull()
+  })
   it('breaks ties alphabetically and skips deleted rows', () => {
     const b = categoryBreakdown(
       [
@@ -258,6 +266,16 @@ describe('budgetMonth', () => {
     const m = budgetMonth([budget('Food', 5000)], [exp('2026-03-04', 1000, 'Food')], today)
     // 1000 over 10 days = 100 a day, 31 days
     expect(m.rows[0]?.projected).toBe(3100)
+    expect(m.rows[0]?.projectedOver).toBe(false)
+  })
+  it('counts recurring payments once instead of extending them to month end', () => {
+    const m = budgetMonth(
+      [budget('Home', 25000)],
+      [exp('2026-03-01', 20000, 'Home', { recurringId: 'rent' }), exp('2026-03-05', 100, 'Home')],
+      today,
+    )
+    // Rent stays 20000; only the 100 of everyday spending is paced: 100 / 10 * 31 = 310.
+    expect(m.rows[0]?.projected).toBe(20310)
     expect(m.rows[0]?.projectedOver).toBe(false)
   })
   it('flags near, over, and a projected overrun', () => {

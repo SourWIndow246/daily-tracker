@@ -178,6 +178,34 @@ describe('syncOnce', () => {
     expect(console.warn).toHaveBeenCalled()
   })
 
+  it("keeps a cursor per table so a later table cannot skip an earlier table's new rows", async () => {
+    const real = await signedIn()
+    const { TABLE_NAMES } = await import('../types')
+    const first = TABLE_NAMES[0]
+    const last = TABLE_NAMES[TABLE_NAMES.length - 1]
+    const late = Date.now()
+    const calls: [string, number][] = []
+    let pass = 1
+    const adapter = {
+      ...real,
+      pull(table: (typeof TABLE_NAMES)[number], since: number) {
+        calls.push([table, since])
+        // Pass 1: the last table has a row stamped well after the first table was pulled.
+        const cursor = pass === 1 && table === last ? late : since
+        return Promise.resolve({ rows: [], cursor })
+      },
+    }
+    await syncOnce(adapter)
+    pass = 2
+    calls.length = 0
+    await syncOnce(adapter)
+    const sinceFor = (t: string) => calls.find(([name]) => name === t)?.[1]
+    // The first table resumes from where IT was, not from the last table's newer cursor.
+    expect(sinceFor(first)).toBe(0)
+    expect(sinceFor(last)).toBeGreaterThan(0)
+    expect((await getSettings()).lastPulledAt).toBe(late)
+  })
+
   it('advances the cursor and picks up later changes from another device', async () => {
     const a = await signedIn()
     await create('habits', habit())

@@ -147,7 +147,7 @@ describe('upsertForDate', () => {
     const kept = await upsertForDate('moodLogs', '2026-06-01', { ...mood, mood: 4 })
     expect(kept.note).toBe('ok')
   })
-  it('does not bring back a deleted entry\'s values when the day is logged again', async () => {
+  it("does not bring back a deleted entry's values when the day is logged again", async () => {
     const mood = { date: '2026-06-01', mood: 2, energy: 3, tags: [] } as const
     const a = await upsertForDate('moodLogs', '2026-06-01', { ...mood, note: 'old note' })
     await remove('moodLogs', a.id)

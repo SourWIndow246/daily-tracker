@@ -339,8 +339,9 @@ describe('wire round-trips for the new tables and columns', () => {
     expect(r.wire).toMatchObject({ date: D, amount: 4250050, source: 'Freelance', note: null })
     expect(r.parsed).not.toHaveProperty('note')
     expect(r.parsed).toMatchObject({ amount: 4250050, source: 'Freelance' })
-    expect(roundTrip('incomes', { ...b, date: D, amount: 1, source: 'Gift', note: 'Diwali' }).parsed)
-      .toHaveProperty('note', 'Diwali')
+    expect(
+      roundTrip('incomes', { ...b, date: D, amount: 1, source: 'Gift', note: 'Diwali' }).parsed,
+    ).toHaveProperty('note', 'Diwali')
   })
   it('recurringExpenses', () => {
     const r = roundTrip('recurringExpenses', {
