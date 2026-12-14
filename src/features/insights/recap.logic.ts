@@ -1,5 +1,5 @@
 import { addDays, fromKey, monthRange, rangeKeys } from '@/core/dates'
-import type { DateKey, JournalEntry } from '@/core/types'
+import type { Budget, DateKey, JournalEntry } from '@/core/types'
 import { buildDays, type AffectsData, type AffectsSettings, type Finding } from './affects.logic'
 
 /** 'YYYY-MM'. */
@@ -42,7 +42,12 @@ export interface Recap {
   water: { goalDays: number; loggedDays: number; goal: number } | null
   workouts: { count: number; minutes: number } | null
   /** Minor units. */
-  money: { total: number; topCategory: { name: string; amount: number } } | null
+  money: {
+    total: number
+    topCategory: { name: string; amount: number }
+    /** Minor units left under the sum of monthly budget limits. Absent when no budgets or not under. */
+    underBudget?: number
+  } | null
   journal: { entries: number; words: number } | null
   clean: { days: number } | null
   finding: Finding | null
@@ -51,6 +56,17 @@ export interface Recap {
 const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
 const live = <T extends { deletedAt: number | null }>(rows: T[]): T[] =>
   rows.filter((r) => r.deletedAt === null)
+
+/**
+ * How far total spending stayed under the sum of the live monthly budget limits, in minor units.
+ * `null` when there are no budgets, or spending reached or passed the limits.
+ */
+export function underBudgetAmount(budgets: readonly Budget[], total: number): number | null {
+  const limits = budgets
+    .filter((b) => b.deletedAt === null && b.monthlyLimit > 0)
+    .reduce((a, b) => a + b.monthlyLimit, 0)
+  return limits > 0 && total < limits ? limits - total : null
+}
 
 export function countWords(text: string): number {
   const t = text.trim()
@@ -81,6 +97,7 @@ export function buildRecap(
   journal: JournalEntry[],
   settings: AffectsSettings,
   finding: Finding | null = null,
+  budgets: readonly Budget[] = [],
 ): Recap {
   const { from, to } = monthBounds(month)
   const inMonth = (d: DateKey) => d >= from && d <= to
@@ -134,6 +151,8 @@ export function buildRecap(
       .map((l) => l.date),
   )
 
+  const spent = expenses.reduce((a, e) => a + e.amount, 0)
+  const under = underBudgetAmount(budgets, spent)
   return {
     month,
     name: monthName(month),
@@ -156,7 +175,7 @@ export function buildRecap(
         : null,
     money:
       top && expenses.length > 0
-        ? { total: expenses.reduce((a, e) => a + e.amount, 0), topCategory: top }
+        ? { total: spent, topCategory: top, ...(under !== null ? { underBudget: under } : {}) }
         : null,
     journal:
       entries.length > 0

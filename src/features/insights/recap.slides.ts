@@ -17,6 +17,8 @@ export interface RecapSlide {
   caption: string
   /** One supporting line. */
   detail?: string
+  /** Minor units under the month's budgets (money slide only). Shown as a stamp once the count ends. */
+  underBudget?: number
   /** CSS colour variable for the accent of the slide. */
   tone: string
 }
@@ -107,6 +109,7 @@ export function recapSlides(r: Recap): RecapSlide[] {
       format: (n) => formatMoney(Math.round(n / 100) * 100),
       caption: 'spent',
       detail: `Most of it went to ${r.money.topCategory.name}: ${formatMoney(r.money.topCategory.amount)}.`,
+      ...(r.money.underBudget !== undefined ? { underBudget: r.money.underBudget } : {}),
       tone: '--cat-rose',
     })
   }

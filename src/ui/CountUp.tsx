@@ -7,14 +7,17 @@ export interface CountUpProps {
   /** Formats each frame, e.g. (n) => `${Math.round(n)}%`. Default rounds to an integer. */
   format?: (n: number) => string
   className?: string
+  /** Count up from 0 when first shown. Default false: show the final value, animate only later changes. */
+  animateMount?: boolean
 }
 
 const round = (n: number): string => String(Math.round(n))
 
-/** Number that counts from its previous value (0 on first mount) to the new one. */
-export function CountUp({ value, format = round, className }: CountUpProps) {
+/** Number that shows its value at once, then counts from the old value to the new one on change. */
+export function CountUp({ value, format = round, className, animateMount = false }: CountUpProps) {
   const ref = useRef<HTMLSpanElement>(null)
-  const prev = useRef(0)
+  const prev = useRef(animateMount ? 0 : value)
+  const mounted = useRef(false)
   const reduce = useReducedMotion()
   const fmt = useRef(format)
   useLayoutEffect(() => {
@@ -25,6 +28,8 @@ export function CountUp({ value, format = round, className }: CountUpProps) {
     const el = ref.current
     if (!el) return
     const from = prev.current
+    const mounting = !mounted.current
+    mounted.current = true
     prev.current = value
     if (!CAN_ANIMATE || reduce || from === value) {
       el.textContent = fmt.current(value)
@@ -32,7 +37,7 @@ export function CountUp({ value, format = round, className }: CountUpProps) {
     }
     el.textContent = fmt.current(from)
     const controls = animate(from, value, {
-      duration: 0.7,
+      duration: mounting ? 0.7 : 0.4,
       ease: EASE_OUT,
       onUpdate: (n) => {
         el.textContent = fmt.current(n)

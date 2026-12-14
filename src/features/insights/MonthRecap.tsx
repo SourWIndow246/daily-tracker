@@ -10,11 +10,11 @@ import {
 } from 'motion/react'
 import { ChevronLeft, ChevronRight, Download, Share2, X } from 'lucide-react'
 import { addDays, todayKey } from '@/core/dates'
-import { useRowsInRange } from '@/core/repo'
-import { useSettings } from '@/core/settings'
+import { useRows, useRowsInRange } from '@/core/repo'
+import { formatMoney, useSettings } from '@/core/settings'
 import { Button } from '@/ui/Button'
 import { CountUp } from '@/ui/CountUp'
-import { CAN_ANIMATE, EASE_EXPO } from '@/ui/motionTokens'
+import { CAN_ANIMATE, EASE_EXPO, spring } from '@/ui/motionTokens'
 import { useToast } from '@/ui/Toast'
 import { insightsFor } from './affects.logic'
 import { buildRecap, isMonthKey, monthBounds, monthOf, type Recap } from './recap.logic'
@@ -38,6 +38,30 @@ const rise: Variants = {
 const fade: Variants = {
   hidden: { opacity: 0 },
   show: { opacity: 1, transition: { duration: 0.15 } },
+}
+
+/** Lands once the money count (0.7s) has finished, like a rubber stamp. Reduced motion: a plain fade. */
+function UnderBudgetStamp({
+  amount,
+  tone,
+  reduce,
+}: {
+  amount: number
+  tone: string
+  reduce: boolean
+}) {
+  const still = reduce || !CAN_ANIMATE
+  return (
+    <motion.p
+      className="inline-block max-w-full -rotate-[4deg] rounded-md border-2 px-3 py-1 text-base font-semibold"
+      style={{ borderColor: `var(${tone})`, color: `var(${tone})` }}
+      initial={CAN_ANIMATE ? { opacity: 0, scale: still ? 1 : 0.9 } : false}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={still ? { duration: 0.15, delay: 0.75 } : { ...spring.bouncy, delay: 0.75 }}
+    >
+      Under budget by {formatMoney(amount)}
+    </motion.p>
+  )
 }
 
 function NumberSlide({ slide, reduce }: { slide: RecapSlide; reduce: boolean }) {
@@ -66,7 +90,7 @@ function NumberSlide({ slide, reduce }: { slide: RecapSlide; reduce: boolean }) 
             className="font-display text-7xl font-semibold leading-none tabular-nums sm:text-8xl"
             style={{ color: `var(${slide.tone})` }}
           >
-            <CountUp value={slide.value} format={slide.format} />
+            <CountUp animateMount value={slide.value} format={slide.format} />
           </span>
           {/* The underline fills in alongside the count. */}
           <motion.span
@@ -82,6 +106,9 @@ function NumberSlide({ slide, reduce }: { slide: RecapSlide; reduce: boolean }) 
       <motion.p variants={item} className="text-xl">
         {slide.caption}
       </motion.p>
+      {slide.underBudget !== undefined && (
+        <UnderBudgetStamp amount={slide.underBudget} tone={slide.tone} reduce={reduce} />
+      )}
       {slide.detail && (
         <motion.p variants={item} className="text-base text-ink-muted">
           {slide.detail}
@@ -182,12 +209,13 @@ export default function MonthRecap() {
   const from = addDays(bounds.from, -89)
   const data = useAffectsData(from, bounds.to)
   const journal = useRowsInRange('journal', bounds.from, bounds.to)
+  const budgets = useRows('budgets')
 
   const recap = useMemo(() => {
-    if (!data || !journal) return undefined
+    if (!data || !journal || !budgets) return undefined
     const { findings } = insightsFor(from, bounds.to, data, settings)
-    return buildRecap(month, data, journal, settings, findings[0] ?? null)
-  }, [data, journal, from, bounds.to, month, settings])
+    return buildRecap(month, data, journal, settings, findings[0] ?? null, budgets)
+  }, [data, journal, budgets, from, bounds.to, month, settings])
   const slides = useMemo(() => (recap ? recapSlides(recap) : []), [recap])
   const count = slides.length + 1 // the summary is the last slide
 

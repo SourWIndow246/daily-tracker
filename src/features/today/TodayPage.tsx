@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { animate, useReducedMotion } from 'motion/react'
+import { AnimatePresence, animate, useReducedMotion } from 'motion/react'
 import { registry } from '@/app/registry'
 import { useSelectedDate } from '@/app/selectedDate'
 import { addDays, fromKey, todayKey } from '@/core/dates'
@@ -39,6 +39,7 @@ export function TodayPage() {
   const prevDate = useRef(date)
   const reduce = useReducedMotion()
   const [editing, setEditing] = useState(false)
+  const page = useRef<HTMLDivElement>(null)
 
   // Slide the day's content in the direction of travel.
   useEffect(() => {
@@ -89,11 +90,19 @@ export function TodayPage() {
     if (dir === 'left' && date < todayKey()) setDate(addDays(date, 1))
   }
 
-  if (firstRun) return <FirstRun initialName={settings.name} onDone={() => undefined} />
+  // When onboarding ends, move focus to Today; the welcome overlay (and its focused heading) is on its way out.
+  const wasFirstRun = useRef(false)
+  useEffect(() => {
+    if (wasFirstRun.current && !firstRun) page.current?.focus({ preventScroll: true })
+    wasFirstRun.current = firstRun
+  }, [firstRun])
 
   return (
     <div
-      className="touch-pan-y"
+      ref={page}
+      tabIndex={-1}
+      inert={firstRun}
+      className="touch-pan-y outline-none"
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onPointerCancel={() => {
@@ -141,6 +150,10 @@ export function TodayPage() {
         widgets={eligible}
         cards={settings.todayCards}
       />
+      {/* Portalled to <body>; Today is already rendered underneath so the overlay can fade away over it. */}
+      <AnimatePresence>
+        {firstRun && <FirstRun key="first-run" initialName={settings.name} onDone={() => undefined} />}
+      </AnimatePresence>
     </div>
   )
 }
