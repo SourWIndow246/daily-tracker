@@ -20,7 +20,9 @@ export function ChartFigure({ summary, tableLabel, columns, rows, children }: Fi
   return (
     <figure className="m-0">
       <div aria-hidden="true">
-        <Suspense fallback={<Skeleton className="h-[220px] w-full" />}>{children}</Suspense>
+        <Suspense fallback={<Skeleton className="h-[220px] w-full" />}>
+          <div className="chart-in">{children}</div>
+        </Suspense>
       </div>
       <figcaption className="mt-2 text-sm text-ink-muted">{summary}</figcaption>
       <table className="sr-only">

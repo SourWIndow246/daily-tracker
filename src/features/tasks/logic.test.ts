@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '@/core/types'
-import { bucket, groupTasks, isClearable, resolveDue } from './logic'
+import { bucket, groupTasks, isClearable, resolveDue, shouldCompleteSwipe } from './logic'
 
 const task = (over: Partial<Task>): Task =>
   ({
@@ -71,5 +71,20 @@ describe('isClearable', () => {
   it('is false for recent, undone tasks', () => {
     expect(isClearable(task({ doneAt: now - 29 * day }), now)).toBe(false)
     expect(isClearable(task({ doneAt: null }), now)).toBe(false)
+  })
+})
+
+describe('shouldCompleteSwipe', () => {
+  it('completes on distance alone', () => {
+    expect(shouldCompleteSwipe(97, 0)).toBe(true)
+    expect(shouldCompleteSwipe(96, 0)).toBe(false)
+  })
+  it('completes on a fast flick after a short drag', () => {
+    expect(shouldCompleteSwipe(30, 501)).toBe(true)
+    expect(shouldCompleteSwipe(30, 500)).toBe(false)
+  })
+  it('ignores a flick that barely moved or went left', () => {
+    expect(shouldCompleteSwipe(24, 900)).toBe(false)
+    expect(shouldCompleteSwipe(-80, 900)).toBe(false)
   })
 })

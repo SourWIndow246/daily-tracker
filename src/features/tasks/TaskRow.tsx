@@ -7,11 +7,10 @@ import { cn } from '@/ui/cn'
 import { IconButton } from '@/ui/IconButton'
 import { CAN_ANIMATE, spring } from '@/ui/motionTokens'
 import { formatMinutes } from '@/features/focus/focus.stats'
-import type { TaskBucket } from './logic'
+import { shouldCompleteSwipe, SWIPE_DISTANCE, type TaskBucket } from './logic'
 
 const dueFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' })
 const PRIORITY: Record<number, string | undefined> = { 1: 'Low priority', 3: 'High priority' }
-const SWIPE_DISTANCE = 96
 
 /** Content of one task row (the caller supplies the <li>, e.g. via AnimatedList). */
 export function TaskRow({
@@ -99,13 +98,14 @@ export function TaskRow({
           drag="x"
           dragDirectionLock
           dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={{ left: 0, right: 0.5 }}
+          dragElastic={{ left: 0, right: 1 }}
+          dragMomentum={false}
           style={{ x }}
           onDragEnd={(_, info) => {
-            if (info.offset.x > SWIPE_DISTANCE) onToggle(task)
+            if (shouldCompleteSwipe(info.offset.x, info.velocity.x)) onToggle(task)
             void animate(x, 0, spring.snappy)
           }}
-          className="flex min-w-0 flex-1"
+          className="flex min-w-0 flex-1 touch-pan-y"
         >
           {body}
         </motion.div>

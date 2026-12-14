@@ -33,7 +33,7 @@ const tooltipStyle = {
 }
 const HEIGHT = 220
 /** Draw-in on first render; off under reduced motion. */
-const ANIM = { duration: 600, easing: 'ease-out' } as const
+const ANIM = { duration: 250, easing: 'ease-out' } as const
 const reduced = (): boolean =>
   typeof window !== 'undefined' &&
   typeof window.matchMedia === 'function' &&
