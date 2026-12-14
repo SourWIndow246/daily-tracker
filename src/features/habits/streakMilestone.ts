@@ -13,3 +13,11 @@ export function milestoneReached(prev: number, next: number): StreakMilestone | 
   if (next !== prev + 1) return null
   return STREAK_MILESTONES.find((m) => m === next) ?? null
 }
+
+/** Milestones already celebrated this session, as `habit:milestone:date`; untick/re-tick stays quiet. */
+export const celebrated = new Set<string>()
+
+/** Test hook: forget what was celebrated. */
+export function resetStreakCelebrations() {
+  celebrated.clear()
+}

@@ -93,6 +93,8 @@ export function HabitsToday({ date }: { date: DateKey }) {
         habit={habit}
         done={done}
         streak={streak}
+        date={date}
+        isToday={date === todayKey()}
         rest={rest}
         count={count}
         onToggle={() => (isCountHabit(habit) ? counts.tap(habit, count) : toggle(habit.id, done))}

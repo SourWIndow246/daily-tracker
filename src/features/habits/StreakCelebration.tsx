@@ -1,8 +1,6 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
+import { Component, Suspense, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-
-// Separate chunk: three.js must never land in the main bundle.
-const StreakMedal = lazy(() => import('./StreakMedal'))
+import { getStreakMedal, resetStreakMedal } from './medalLoader'
 
 const SIZE = 160
 const MARGIN = 8
@@ -50,6 +48,7 @@ export function StreakCelebration({
 }) {
   // Placed once from the badge's position at the moment the celebration starts.
   const [pos] = useState(() => place(anchor))
+  const [StreakMedal] = useState(getStreakMedal)
   if (!pos) return null
   return createPortal(
     <div
@@ -57,7 +56,12 @@ export function StreakCelebration({
       className="pointer-events-none fixed z-[70]"
       style={{ left: pos.left, top: pos.top, width: SIZE, height: SIZE }}
     >
-      <MedalBoundary onFail={onDone}>
+      <MedalBoundary
+        onFail={() => {
+          resetStreakMedal()
+          onDone()
+        }}
+      >
         <Suspense fallback={null}>
           <StreakMedal label={label} onDone={onDone} onUnavailable={onDone} />
         </Suspense>

@@ -10,7 +10,9 @@ import {
 } from 'motion/react'
 import { ChevronLeft, ChevronRight, Download, Share2, X } from 'lucide-react'
 import { addDays, todayKey } from '@/core/dates'
-import { useRows, useRowsInRange } from '@/core/repo'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '@/core/db'
+import { useRowsInRange } from '@/core/repo'
 import { formatMoney, useSettings } from '@/core/settings'
 import { Button } from '@/ui/Button'
 import { CountUp } from '@/ui/CountUp'
@@ -209,7 +211,8 @@ export default function MonthRecap() {
   const from = addDays(bounds.from, -89)
   const data = useAffectsData(from, bounds.to)
   const journal = useRowsInRange('journal', bounds.from, bounds.to)
-  const budgets = useRows('budgets')
+  // Deleted budgets included: one removed after the month ended still counted during it.
+  const budgets = useLiveQuery(() => db.budgets.toArray(), [])
 
   const recap = useMemo(() => {
     if (!data || !journal || !budgets) return undefined

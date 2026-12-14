@@ -1,4 +1,4 @@
-import { addDays, fromKey, monthRange, rangeKeys } from '@/core/dates'
+import { addDays, fromKey, monthRange, rangeKeys, todayKey } from '@/core/dates'
 import type { Budget, DateKey, JournalEntry } from '@/core/types'
 import { buildDays, type AffectsData, type AffectsSettings, type Finding } from './affects.logic'
 
@@ -58,12 +58,25 @@ const live = <T extends { deletedAt: number | null }>(rows: T[]): T[] =>
   rows.filter((r) => r.deletedAt === null)
 
 /**
- * How far total spending stayed under the sum of the live monthly budget limits, in minor units.
- * `null` when there are no budgets, or spending reached or passed the limits.
+ * How far total spending stayed under the sum of the monthly budget limits, in minor units.
+ * `null` when there are no budgets, or spending reached or passed the limits. With `month`, only
+ * budgets that existed during it count (created by its last day, not deleted before its first);
+ * without, only the live ones.
  */
-export function underBudgetAmount(budgets: readonly Budget[], total: number): number | null {
+export function underBudgetAmount(
+  budgets: readonly Budget[],
+  total: number,
+  month?: MonthKey,
+): number | null {
+  let existed = (b: Budget) => b.deletedAt === null
+  if (month !== undefined) {
+    const { from, to } = monthBounds(month)
+    const start = fromKey(from).getTime()
+    const end = fromKey(addDays(to, 1)).getTime() - 1
+    existed = (b) => b.createdAt <= end && (b.deletedAt === null || b.deletedAt >= start)
+  }
   const limits = budgets
-    .filter((b) => b.deletedAt === null && b.monthlyLimit > 0)
+    .filter((b) => existed(b) && b.monthlyLimit > 0)
     .reduce((a, b) => a + b.monthlyLimit, 0)
   return limits > 0 && total < limits ? limits - total : null
 }
@@ -98,6 +111,7 @@ export function buildRecap(
   settings: AffectsSettings,
   finding: Finding | null = null,
   budgets: readonly Budget[] = [],
+  today: DateKey = todayKey(),
 ): Recap {
   const { from, to } = monthBounds(month)
   const inMonth = (d: DateKey) => d >= from && d <= to
@@ -152,7 +166,8 @@ export function buildRecap(
   )
 
   const spent = expenses.reduce((a, e) => a + e.amount, 0)
-  const under = underBudgetAmount(budgets, spent)
+  // The stamp is a verdict on a finished month; a month still in progress has none yet.
+  const under = to < today ? underBudgetAmount(budgets, spent, month) : null
   return {
     month,
     name: monthName(month),

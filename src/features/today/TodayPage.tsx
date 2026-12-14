@@ -3,7 +3,7 @@ import { AnimatePresence, animate, useReducedMotion } from 'motion/react'
 import { registry } from '@/app/registry'
 import { useSelectedDate } from '@/app/selectedDate'
 import { addDays, fromKey, todayKey } from '@/core/dates'
-import { useForDate } from '@/core/repo'
+import { useForDateStatus } from '@/core/repo'
 import { useSettingsStatus } from '@/core/settings'
 import { useDueHabits } from '@/features/habits/habits.due'
 import { CAN_ANIMATE, EASE_OUT } from '@/ui/motionTokens'
@@ -30,10 +30,12 @@ export function TodayPage() {
   const { settings, ready } = useSettingsStatus()
   const habitData = useDueHabits(date)
   const pauseRows = usePauseRows()
-  const mood = useForDate('moodLogs', date)
-  const sleep = useForDate('sleepLogs', date)
-  const water = useForDate('waterLogs', date)
-  const journal = useForDate('journal', date)
+  const { row: mood, fresh: moodFresh } = useForDateStatus('moodLogs', date)
+  const { row: sleep, fresh: sleepFresh } = useForDateStatus('sleepLogs', date)
+  const { row: water, fresh: waterFresh } = useForDateStatus('waterLogs', date)
+  const { row: journal, fresh: journalFresh } = useForDateStatus('journal', date)
+  // Until all four rows are this day's own, the progress is partly the previous day's.
+  const settled = moodFresh && sleepFresh && waterFresh && journalFresh
   const start = useRef<{ x: number; y: number } | null>(null)
   const content = useRef<HTMLDivElement>(null)
   const prevDate = useRef(date)
@@ -119,6 +121,7 @@ export function TodayPage() {
           month: 'long',
         })}
         progress={progress}
+        settled={settled}
       />
       <div ref={content}>
         <PauseBanner
@@ -153,7 +156,9 @@ export function TodayPage() {
       />
       {/* Portalled to <body>; Today is already rendered underneath so the overlay can fade away over it. */}
       <AnimatePresence>
-        {firstRun && <FirstRun key="first-run" initialName={settings.name} onDone={() => undefined} />}
+        {firstRun && (
+          <FirstRun key="first-run" initialName={settings.name} onDone={() => undefined} />
+        )}
       </AnimatePresence>
     </div>
   )

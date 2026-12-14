@@ -171,4 +171,36 @@ describe('underBudgetAmount', () => {
     expect(over.money).not.toHaveProperty('underBudget')
     expect(recapSlides(over).find((s) => s.id === 'money')?.underBudget).toBeUndefined()
   })
+
+  describe('which budgets and months count', () => {
+    const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime()
+    const spend = (date: string) => {
+      const d = empty()
+      d.expenses.push({ ...base(), date, amount: 100000, category: 'Food' })
+      return d
+    }
+    const recap = (month: string, date: string, budgets: Budget[], today: string) =>
+      buildRecap(month, spend(date), [], { waterGoal: 8 }, null, budgets, today)
+
+    it('shows no stamp for a month still in progress', () => {
+      const r = recap('2026-12', '2026-12-02', [budget(500000)], '2026-12-15')
+      expect(r.money?.underBudget).toBeUndefined()
+      expect(
+        recap('2026-12', '2026-12-02', [budget(500000)], '2027-01-01').money?.underBudget,
+      ).toBe(400000)
+    })
+    it('ignores a budget created after the month ended', () => {
+      const late = { ...budget(500000), createdAt: at(2026, 11, 3) }
+      const r = recap('2026-10', '2026-10-02', [late], '2026-12-15')
+      expect(r.money?.underBudget).toBeUndefined()
+    })
+    it('ignores a budget deleted before the month began, keeps one deleted during or after', () => {
+      const before = { ...budget(500000), deletedAt: at(2026, 9, 20) }
+      const after = { ...budget(500000), deletedAt: at(2026, 11, 5) }
+      expect(
+        recap('2026-10', '2026-10-02', [before], '2026-12-15').money?.underBudget,
+      ).toBeUndefined()
+      expect(recap('2026-10', '2026-10-02', [after], '2026-12-15').money?.underBudget).toBe(400000)
+    })
+  })
 })

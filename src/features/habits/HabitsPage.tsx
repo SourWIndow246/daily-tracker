@@ -118,7 +118,7 @@ function HabitRow({ row, editOrder, index, count, onToggle, onMenu, onMove }: Ro
             <WeekStrip days={week} color={habit.color} />
           </span>
         </span>
-        <StreakBadge streak={streak} unit={streakUnit(habit)} />
+        <StreakBadge streak={streak} unit={streakUnit(habit)} habitId={habit.id} />
       </Link>
       {editOrder ? (
         <>

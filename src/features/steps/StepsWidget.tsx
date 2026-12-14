@@ -15,10 +15,11 @@ export function StepsWidget({ date }: { date: DateKey }) {
   const row = useForDate('stepLogs', date)
   const { stepsGoal, healthConnect } = useSettings()
   const phone = usePhoneStepStatus()
-  if (row === undefined) return <Skeleton className="h-20 w-full" />
+  // useForDate keeps the previous day's row until the new query resolves: that is still loading.
+  if (row === undefined || (row && row.date !== date)) return <Skeleton className="h-20 w-full" />
   const syncing = isNative() && healthConnect.enabled && healthConnect.steps
   const counting =
     typeof phone === 'object' && phone.available && phone.enabled && date === todayKey()
   if (!row && !syncing && !counting) return null
-  return <StepsCard steps={row?.steps ?? (counting ? 0 : null)} goal={stepsGoal} />
+  return <StepsCard steps={row?.steps ?? (counting ? 0 : null)} goal={stepsGoal} date={date} />
 }

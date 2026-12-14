@@ -119,7 +119,7 @@ function WeeklyRow({ row, onToggle, onMenu, editOrder, index, count, onMove }: W
             </span>
           </span>
         </span>
-        <StreakBadge streak={streak} unit="week" />
+        <StreakBadge streak={streak} unit="week" habitId={habit.id} />
       </Link>
       {editOrder ? (
         <>

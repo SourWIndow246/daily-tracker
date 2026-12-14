@@ -1,12 +1,18 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StreakBadge } from './StreakBadge'
-import { milestoneReached } from './streakMilestone'
+import { milestoneReached, resetStreakCelebrations } from './streakMilestone'
 
 const mocks = vi.hoisted(() => ({ toast: vi.fn(), success: vi.fn() }))
 vi.mock('@/ui/Toast', () => ({ useToast: () => ({ toast: mocks.toast, dismiss: vi.fn() }) }))
 vi.mock('@/core/haptics', () => ({ success: mocks.success, tap: vi.fn() }))
 vi.mock('./StreakMedal', () => ({ default: () => null }))
+
+beforeEach(() => {
+  resetStreakCelebrations()
+  mocks.toast.mockClear()
+  mocks.success.mockClear()
+})
 
 describe('milestoneReached', () => {
   it('fires only on a +1 step onto 7, 30, 100 or 365', () => {
@@ -53,5 +59,44 @@ describe('StreakBadge celebration', () => {
     const { container } = render(<StreakBadge streak={0} unit="day" />)
     expect(container).toBeEmptyDOMElement()
     expect(screen.getAllByText('7 week streak').length).toBeGreaterThan(0)
+  })
+})
+
+describe('StreakBadge celebration guards', () => {
+  const badge = (streak: number, date: string, isToday = true) => (
+    <StreakBadge streak={streak} unit="day" habitId="h1" date={date} isToday={isToday} />
+  )
+
+  it('does not celebrate when switching to a day whose streak is a milestone', () => {
+    const { rerender } = render(badge(6, '2026-12-14'))
+    rerender(badge(7, '2026-12-15'))
+    expect(mocks.toast).not.toHaveBeenCalled()
+    rerender(badge(6, '2026-12-14'))
+    rerender(badge(7, '2026-12-15'))
+    expect(mocks.toast).not.toHaveBeenCalled()
+  })
+
+  it('does not celebrate on a day that is not today', () => {
+    const { rerender } = render(badge(6, '2026-12-10', false))
+    rerender(badge(7, '2026-12-10', false))
+    expect(mocks.toast).not.toHaveBeenCalled()
+  })
+
+  it('celebrates once per day: untick and re-tick stays quiet', () => {
+    const { rerender } = render(badge(6, '2026-12-15'))
+    rerender(badge(7, '2026-12-15'))
+    expect(mocks.toast).toHaveBeenCalledTimes(1)
+    rerender(badge(6, '2026-12-15'))
+    rerender(badge(7, '2026-12-15'))
+    expect(mocks.toast).toHaveBeenCalledTimes(1)
+    expect(mocks.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not re-toast when the streak drops to zero and comes back', () => {
+    const { rerender } = render(badge(6, '2026-12-15'))
+    rerender(badge(7, '2026-12-15'))
+    rerender(badge(0, '2026-12-15'))
+    rerender(badge(1, '2026-12-15'))
+    expect(mocks.toast).toHaveBeenCalledTimes(1)
   })
 })

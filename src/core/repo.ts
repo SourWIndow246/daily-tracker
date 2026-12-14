@@ -177,3 +177,22 @@ export function useForDate<T extends DailyTable>(
     return row ?? null
   }, [table, date])
 }
+
+/**
+ * `useForDate` plus whether the row really is the one for `date`: while `fresh` is false the row
+ * is still the previously selected day's (or undefined), so it must not feed "did this just change" logic.
+ */
+export function useForDateStatus<T extends DailyTable>(
+  table: T,
+  date: DateKey,
+): { row: RowOf<T> | undefined | null; fresh: boolean } {
+  const res = useLiveQuery(async () => {
+    const row = await tableOf(table)
+      .where('date')
+      .equals(date)
+      .filter((r) => r.deletedAt === null)
+      .first()
+    return { date, row: row ?? null }
+  }, [table, date])
+  return { row: res?.row, fresh: res !== undefined && res.date === date }
+}

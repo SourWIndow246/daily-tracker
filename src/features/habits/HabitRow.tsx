@@ -15,6 +15,9 @@ export interface HabitRowProps {
   habit: Habit
   done: boolean
   streak: number
+  /** The day shown and whether it is today; only today's streak growing celebrates. */
+  date?: string
+  isToday?: boolean
   /** Resting today and not done: shows a quiet "Rest day" instead of the check. */
   rest?: 'rest-day' | 'skipped' | null
   /** Tap. For a count habit this adds one step instead of toggling. */
@@ -33,6 +36,8 @@ export function HabitRow({
   habit,
   done,
   streak,
+  date,
+  isToday,
   rest = null,
   onToggle,
   count = 0,
@@ -78,7 +83,13 @@ export function HabitRow({
             <span className="sr-only">. You can still count today.</span>
           </span>
         )}
-        <StreakBadge streak={streak} unit={streakUnit(habit)} />
+        <StreakBadge
+          streak={streak}
+          unit={streakUnit(habit)}
+          habitId={habit.id}
+          date={date}
+          isToday={isToday}
+        />
       </span>
       {counting ? (
         <span

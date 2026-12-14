@@ -26,13 +26,21 @@ export interface TodayHeaderProps {
   isToday: boolean
   dateLabel: string
   progress: ReturnType<typeof dayProgress>
+  /** False while some of the progress still comes from the previously selected day. */
+  settled?: boolean
 }
 
 /**
  * Date island hero (the selected day over a time-of-day landscape), then the greeting with a
  * tappable segmented day ring that explains itself, and the scrollable day strip.
  */
-export function TodayHeader({ name, isToday, dateLabel, progress }: TodayHeaderProps) {
+export function TodayHeader({
+  name,
+  isToday,
+  dateLabel,
+  progress,
+  settled = true,
+}: TodayHeaderProps) {
   const [open, setOpen] = useState(false)
   const { date } = useSelectedDate()
   const { now, hidden } = useMinuteClock()
@@ -44,7 +52,7 @@ export function TodayHeader({ name, isToday, dateLabel, progress }: TodayHeaderP
   const line = progressLine(progress)
   const percent = Math.round(progress.ratio * 100)
   // Peak-end: a one-off pulse of the ring the moment today's last item is done.
-  const celebrate = useDayCompleteMoment(isToday, progress.ratio, progress.total)
+  const celebrate = useDayCompleteMoment(isToday, progress.ratio, progress.total, date, settled)
   const root = useRef<HTMLElement>(null)
 
   // Day-complete celebration: ring pop, a shine across it, then the greeting parts rise in.
