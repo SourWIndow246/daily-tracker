@@ -17,6 +17,8 @@ export function TasksToday({ date }: { date: DateKey }) {
   const tasks = useRows('tasks')
   const [title, setTitle] = useState('')
   const [adding, setAdding] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const saving = useRef(false)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (adding) input.current?.focus()
@@ -44,12 +46,19 @@ export function TasksToday({ date }: { date: DateKey }) {
   async function add(e: FormEvent) {
     e.preventDefault()
     const clean = title.trim()
-    if (!clean) return
-    await create('tasks', { title: clean, dueDate: date, priority: 2, doneAt: null })
-    setTitle('')
-    setAdding(false)
-    // Focus returns to the opener once the input has collapsed.
-    requestAnimationFrame(() => addBtn.current?.focus())
+    if (!clean || saving.current) return
+    saving.current = true
+    setBusy(true)
+    try {
+      await create('tasks', { title: clean, dueDate: date, priority: 2, doneAt: null })
+      setTitle('')
+      setAdding(false)
+      // Focus returns to the opener once the input has collapsed.
+      requestAnimationFrame(() => addBtn.current?.focus())
+    } finally {
+      saving.current = false
+      setBusy(false)
+    }
   }
 
   return (
@@ -91,7 +100,12 @@ export function TasksToday({ date }: { date: DateKey }) {
               if (!title.trim()) setAdding(false)
             }}
           />
-          <Button type="submit" variant="secondary" onMouseDown={(e) => e.preventDefault()}>
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={busy}
+            onMouseDown={(e) => e.preventDefault()}
+          >
             Add
           </Button>
         </form>

@@ -228,7 +228,7 @@ export function weekProgress(
 
 /** "1 of 2 this week" / "Done for the week" style label. */
 export const weekProgressText = (p: Pick<WeekProgress, 'count' | 'target'>): string =>
-  `${Math.min(p.count, p.target)} of ${p.target} this week`
+  p.target === 0 ? 'Paused this week' : `${Math.min(p.count, p.target)} of ${p.target} this week`
 
 export interface RecentDay {
   date: DateKey

@@ -280,6 +280,7 @@ describe('readSnapshot', () => {
       archived: false,
       order: 0,
     })
+    await db.medications.update(vit.id, { createdAt: 1 }) // added long before the day under test
     await create('medLogs', { medicationId: vit.id, date: NOV22, slot: 0, taken: true })
     await create('medLogs', { medicationId: vit.id, date: NOV23, slot: 1, taken: true })
 

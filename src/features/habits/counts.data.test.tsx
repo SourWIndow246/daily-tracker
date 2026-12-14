@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -10,7 +10,8 @@ import { HabitForm } from './HabitForm'
 import { HabitStatsPage } from './HabitStatsPage'
 import { HabitsPage } from './HabitsPage'
 import { HabitsToday } from './HabitsToday'
-import { addHabitCount, reevaluateDay, setHabitCount } from './habits.data'
+import { addHabitCount, reevaluateDay, setHabitCount, setHabitSkipped } from './habits.data'
+import { weekProgressText } from './habits.logic'
 import { currentStreak } from './habits.logic'
 
 beforeEach(async () => {
@@ -179,6 +180,22 @@ describe('HabitsPage with a count habit', () => {
   })
 })
 
+describe('rest day and paused week', () => {
+  it('a rest day clears a partial count', async () => {
+    const h = await newCountHabit()
+    const d = todayKey()
+    await addHabitCount({ id: h.id, target: 20 }, d, 5)
+    await setHabitSkipped(h.id, d, true, await logsOf(h.id))
+    expect(await logsOf(h.id)).toEqual([
+      expect.objectContaining({ skipped: true, done: false, count: 0 }),
+    ])
+  })
+  it('reads a fully paused week as paused, not 0 of 0', () => {
+    expect(weekProgressText({ count: 0, target: 0 })).toBe('Paused this week')
+    expect(weekProgressText({ count: 1, target: 3 })).toBe('1 of 3 this week')
+  })
+})
+
 describe('HabitForm track a number', () => {
   function renderForm(url: string) {
     return render(
@@ -209,6 +226,18 @@ describe('HabitForm track a number', () => {
     await user.click(screen.getByRole('button', { name: /save/i }))
     await waitFor(async () => expect(await db.habits.count()).toBe(1))
     expect(await db.habits.toCollection().first()).toMatchObject({ target: 20, unit: 'pages' })
+  })
+
+  it('creates one habit when Save is submitted twice quickly', async () => {
+    const user = userEvent.setup()
+    renderForm('/habits/new')
+    await user.type(await screen.findByLabelText(/^name/i), 'Stretch')
+    const form = screen.getByRole('button', { name: /save/i }).closest('form') as HTMLFormElement
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    await waitFor(async () => expect(await db.habits.count()).toBe(1))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(await db.habits.count()).toBe(1)
   })
 
   it('leaves a normal habit without target or unit', async () => {

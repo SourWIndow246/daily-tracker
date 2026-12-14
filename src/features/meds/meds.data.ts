@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { create, remove, update, useRows } from '@/core/repo'
+import { create, update, useRows } from '@/core/repo'
 import type { DateKey, MedLog, Medication } from '@/core/types'
 import { normalizeTimes, type MedInput } from './meds.logic'
 
@@ -69,7 +69,10 @@ export async function addMed(input: MedInput, meds: readonly Medication[]) {
 
 /**
  * Save the edits. A log's slot is an index into `times`, so when the times change the logs follow
- * their time of day (08:00 stays 08:00 after a new 07:00 is added); logs of a removed time go.
+ * their time of day (08:00 stays 08:00 after a new 07:00 is added). When the number of times is
+ * unchanged, an edited time inherits the logs of the time it replaced (09:00 -> 09:30 stays
+ * "taken"). Logs of a removed time are kept, never deleted; one that would now sit on another
+ * dose's slot is marked not taken so it cannot count for that dose.
  */
 export async function saveMed(med: Medication, input: MedInput, logs: readonly MedLog[]) {
   const dose = input.dose.trim()
@@ -82,12 +85,30 @@ export async function saveMed(med: Medication, input: MedInput, logs: readonly M
     note: note || undefined,
   })
   if (times.join() === med.times.join()) return
+  const target = new Map<number, number>()
+  med.times.forEach((t, slot) => {
+    const at = times.indexOf(t)
+    if (at !== -1) target.set(slot, at)
+  })
+  if (times.length === med.times.length) {
+    const used = new Set(target.values())
+    const free = times.map((_, i) => i).filter((i) => !used.has(i))
+    med.times.forEach((_, slot) => {
+      if (target.has(slot)) return
+      const next = free.shift()
+      if (next !== undefined) target.set(slot, next)
+    })
+  }
   await Promise.all(
     logs
       .filter((l) => l.medicationId === med.id)
       .map((l) => {
-        const at = times.indexOf(med.times[l.slot] ?? '')
-        if (at === -1) return remove('medLogs', l.id)
+        const at = target.get(l.slot)
+        if (at === undefined) {
+          return l.taken && l.slot < times.length
+            ? update('medLogs', l.id, { taken: false })
+            : undefined
+        }
         return at === l.slot ? undefined : update('medLogs', l.id, { slot: at })
       }),
   )

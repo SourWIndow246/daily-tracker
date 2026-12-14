@@ -210,6 +210,7 @@ export function HabitsToday({ date }: { date: DateKey }) {
                 unit: menuHabit.unit,
                 color: menuHabit.color,
                 onChange: (n: number) => counts.set(menuHabit, menuRow?.count ?? 0, n),
+                onAdd: (d: number) => counts.add(menuHabit, menuRow?.count ?? 0, d),
               },
             }
           : {})}

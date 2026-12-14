@@ -89,6 +89,15 @@ describe('dosesFor', () => {
   })
 })
 
+describe('dosesFor before the medicine existed', () => {
+  const created = new Date(2026, 2, 10, 15, 0).getTime()
+  it('has no doses on days before the creation date, and has them from that day', () => {
+    const m = med({ createdAt: created })
+    expect(dosesFor([m], [], '2026-03-09', TODAY, 0)).toEqual([])
+    expect(dosesFor([m], [], '2026-03-10', TODAY, 0)).toHaveLength(2)
+  })
+})
+
 describe('allTaken / nextDose / progressLine', () => {
   it('is false for no doses, true when all taken', () => {
     expect(allTaken([])).toBe(false)
