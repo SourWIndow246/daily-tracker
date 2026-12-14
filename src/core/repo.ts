@@ -120,8 +120,8 @@ export async function upsertForDate<T extends DailyTable>(
       dirty: 1 as const,
     }
     for (const [key, value] of Object.entries(data)) if (value === undefined) delete next[key]
-    await t.put(next as RowOf<T>)
-    return next as RowOf<T>
+    await t.put(next as unknown as RowOf<T>)
+    return next as unknown as RowOf<T>
   })
   syncBus.notify()
   return row

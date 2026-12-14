@@ -199,7 +199,7 @@ describe('syncOnce', () => {
     pass = 2
     calls.length = 0
     await syncOnce(adapter)
-    const sinceFor = (t: string) => calls.find(([name]) => name === t)?.[1]
+    const sinceFor = (t: string | undefined) => calls.find(([name]) => name === t)?.[1]
     // The first table resumes from where IT was, not from the last table's newer cursor.
     expect(sinceFor(first)).toBe(0)
     expect(sinceFor(last)).toBeGreaterThan(0)
