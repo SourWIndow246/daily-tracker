@@ -281,4 +281,14 @@ describe('wipeLocalData', () => {
     for (const t of db.tables) expect(await t.count()).toBe(0)
     expect((await getSettings()).name).toBe('')
   })
+
+  it('also clears the focus timer, weather cache and app-lock hint from localStorage', async () => {
+    for (const k of ['daily.focus.timer.v1', 'dt.weather.v1', 'dt.applock.v1']) {
+      localStorage.setItem(k, 'x')
+    }
+    await wipeLocalData()
+    for (const k of ['daily.focus.timer.v1', 'dt.weather.v1', 'dt.applock.v1']) {
+      expect(localStorage.getItem(k)).toBeNull()
+    }
+  })
 })

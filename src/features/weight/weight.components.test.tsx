@@ -242,6 +242,20 @@ describe('WeightPage', () => {
     expect((await db.weightLogs.get(a.id))?.note).toBe('morning')
   })
 
+  it('saving an unchanged lb edit keeps the stored kg', async () => {
+    const user = userEvent.setup()
+    await setSettings({ weightUnit: 'lb' })
+    const a = await addWeight({ date: addDays(TODAY, -1), weightKg: 72.4 })
+    wrap(<WeightPage />)
+    await user.click(await screen.findByRole('button', { name: /^Edit 159\.6 lb on/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit weight' })
+    expect(within(dialog).getByLabelText('Weight (lb)')).toHaveValue('159.6')
+    await user.type(within(dialog).getByLabelText('Note (optional)'), 'same')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await waitFor(async () => expect((await db.weightLogs.get(a.id))?.note).toBe('same'))
+    expect((await db.weightLogs.get(a.id))?.weightKg).toBe(72.4)
+  })
+
   it('offers the four ranges and shows the data as a text summary and table too', async () => {
     const user = userEvent.setup()
     await addWeight({ date: addDays(TODAY, -3), weightKg: 73.0 })
