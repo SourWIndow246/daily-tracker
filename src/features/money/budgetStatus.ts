@@ -9,3 +9,10 @@ export const BUDGET_STATUS: Record<
   near: { text: 'Near limit', Icon: CircleAlert, cls: 'text-warning-ink' },
   over: { text: 'Over budget', Icon: AlertTriangle, cls: 'text-danger' },
 }
+
+/** Under the limit so far, but the month-end pace goes over it. */
+export const HEADING_OVER: (typeof BUDGET_STATUS)[BudgetStatus] = {
+  text: 'Heading over budget',
+  Icon: CircleAlert,
+  cls: 'text-warning-ink',
+}

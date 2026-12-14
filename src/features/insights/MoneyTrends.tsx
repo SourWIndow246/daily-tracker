@@ -6,7 +6,7 @@ import { MIN_TREND_DAYS } from '@/features/health/constants'
 import { dayLabel } from '@/features/health/range'
 import { StatNumber } from '@/features/health/StatNumber'
 import { UnlockProgress } from '@/features/health/UnlockProgress'
-import { BUDGET_STATUS } from '@/features/money/budgetStatus'
+import { BUDGET_STATUS, HEADING_OVER } from '@/features/money/budgetStatus'
 import { categoryColor } from '@/features/money/logic'
 import { Card, CardHeader } from '@/ui/Card'
 import { ColorDot } from '@/ui/ColorDot'
@@ -29,6 +29,9 @@ import {
   type Change,
 } from './money.logic'
 import { useMoneyTrendsData } from './useMoneyTrendsData'
+
+/** Averages read better without paise: round minor units to a whole rupee. */
+const wholeUnits = (minor: number) => Math.round(minor / 100) * 100
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -261,7 +264,9 @@ export function MoneyTrends({ range }: { range: DateRange }) {
           />
           <ul className="flex flex-col gap-4">
             {budgets.rows.map((b) => {
-              const status = BUDGET_STATUS[b.status]
+              // Spent so far can be under the limit while the pace heads over it: say so, not 'On track'.
+              const status =
+                b.status !== 'over' && b.projectedOver ? HEADING_OVER : BUDGET_STATUS[b.status]
               return (
                 <li key={b.id} className="flex flex-col gap-1.5">
                   <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -368,12 +373,15 @@ export function MoneyTrends({ range }: { range: DateRange }) {
               <ChartFigure
                 summary={
                   weekdays.top
-                    ? `You spend the most on ${WEEKDAYS[weekdays.top.weekday]}s, ${formatMoney(weekdays.top.average)} on average.`
+                    ? `You spend the most on ${WEEKDAYS[weekdays.top.weekday]}s, ${formatMoney(wholeUnits(weekdays.top.average))} on average.`
                     : 'No weekday stands out.'
                 }
                 tableLabel="Average spending by weekday"
                 columns={['Weekday', 'Average spent']}
-                rows={weekdays.days.map((d) => [WEEKDAYS[d.weekday] ?? '', formatMoney(d.average)])}
+                rows={weekdays.days.map((d) => [
+                  WEEKDAYS[d.weekday] ?? '',
+                  formatMoney(wholeUnits(d.average)),
+                ])}
               >
                 <TrendChartLazy
                   kind="bar"
