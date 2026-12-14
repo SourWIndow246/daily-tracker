@@ -89,7 +89,7 @@ export function TrendChart({
         axisLine={false}
         domain={domain ?? [0, 'auto']}
         allowDecimals={false}
-        width={44}
+        width={compactY ? 52 : 44}
         tickFormatter={compactY ? (v: number) => COMPACT.format(v) : undefined}
       />
       <Tooltip
