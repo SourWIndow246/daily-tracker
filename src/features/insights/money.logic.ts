@@ -180,6 +180,8 @@ export function categoryBreakdown(
   let biggestRiser: CategoryRow | null = null
   let biggestFaller: CategoryRow | null = null
   for (const r of rows) {
+    // A change that rounds to 0% would read as "up 0%", so it is not a riser or faller.
+    if (r.change.direction !== 'up' && r.change.direction !== 'down') continue
     const d = r.change.delta
     if (d > 0 && (!biggestRiser || d > biggestRiser.change.delta)) biggestRiser = r
     if (d < 0 && (!biggestFaller || d < biggestFaller.change.delta)) biggestFaller = r
@@ -195,7 +197,10 @@ export interface BudgetRow {
   limit: number
   spent: number
   status: BudgetStatus
-  /** Month-end spend if the daily pace so far holds; null in the first days of the month. */
+  /**
+   * Month-end spend if the daily pace of everyday spending holds, plus recurring payments already
+   * made; null in the first days of the month.
+   */
   projected: number | null
   /** Whether the projection ends above the limit. */
   projectedOver: boolean
@@ -220,16 +225,23 @@ export function budgetMonth(
   const dim = daysInMonth(month)
   const dayOfMonth = Number(today.slice(8, 10))
   const spentBy = new Map<string, number>()
+  // Recurring payments (rent, subscriptions) land once a month, so they are a fixed amount,
+  // not part of the daily pace the projection extends to month end.
+  const fixedBy = new Map<string, number>()
   for (const e of expenses) {
     if (e.deletedAt !== null || monthOf(e.date) !== month || e.date > today) continue
     spentBy.set(e.category, (spentBy.get(e.category) ?? 0) + e.amount)
+    if (e.recurringId) fixedBy.set(e.category, (fixedBy.get(e.category) ?? 0) + e.amount)
   }
   const rows = budgets
     .filter((b) => b.deletedAt === null && b.monthlyLimit > 0)
     .map((b): BudgetRow => {
       const spent = spentBy.get(b.category) ?? 0
+      const fixed = fixedBy.get(b.category) ?? 0
       const projected =
-        dayOfMonth < MIN_PROJECTION_DAYS ? null : Math.round((spent / dayOfMonth) * dim)
+        dayOfMonth < MIN_PROJECTION_DAYS
+          ? null
+          : fixed + Math.round(((spent - fixed) / dayOfMonth) * dim)
       return {
         id: b.id,
         category: b.category,

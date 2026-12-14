@@ -116,12 +116,7 @@ export function MoneyTrends({ range }: { range: DateRange }) {
           <Stat label="Days with spending" value={String(summary.daysWithSpending)} />
         </div>
         <p className="mb-3 text-sm">
-          {spendSentence(summary, formatMoney)}{' '}
-          <ChangeText
-            change={summary.change}
-            previous={previous}
-            className="tabular whitespace-nowrap font-medium"
-          />
+          {spendSentence(summary, formatMoney)}
         </p>
         {daily.length < MIN_TREND_DAYS ? (
           <UnlockProgress count={daily.length} what="your spending trend" />

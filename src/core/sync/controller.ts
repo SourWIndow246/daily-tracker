@@ -81,6 +81,8 @@ export function createSyncController(opts: ControllerOptions): SyncController {
   let inFlight: Promise<void> | null = null
   let again = false
   let failures = 0
+  /** Network failures in a row; a few stay quiet as "offline" before they read as an error. */
+  let networkFailures = 0
   let retryAt = 0
   let debounceTimer: ReturnType<typeof setTimeout> | undefined
   let retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -99,6 +101,7 @@ export function createSyncController(opts: ControllerOptions): SyncController {
       setSyncStatus({ status: 'syncing', error: null })
       const res = await syncOnce(transport)
       failures = 0
+      networkFailures = 0
       retryAt = 0
       if (res.signedIn) setSyncStatus({ status: 'idle', lastSyncedAt: Date.now(), error: null })
       else setSyncStatus({ status: 'signed-out', error: null })
@@ -108,7 +111,8 @@ export function createSyncController(opts: ControllerOptions): SyncController {
       retryAt = Date.now() + delay
       clearTimeout(retryTimer)
       if (!stopped) retryTimer = setTimeout(() => void run(false), delay)
-      const quietNetworkFailure = isNetworkError(e) && failures < QUIET_NETWORK_FAILURES
+      networkFailures = isNetworkError(e) ? networkFailures + 1 : 0
+      const quietNetworkFailure = networkFailures > 0 && networkFailures < QUIET_NETWORK_FAILURES
       setSyncStatus(
         browserOnline() && !quietNetworkFailure
           ? {
