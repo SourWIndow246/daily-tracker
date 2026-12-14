@@ -32,15 +32,48 @@ describe('addMed and saveMed', () => {
     await expect(addMed(input({ name: '  ' }), [])).rejects.toThrow()
   })
 
-  it('moves logs with their time of day when the times change, and drops removed ones', async () => {
+  it('moves logs with their time of day when the times change, and keeps removed ones', async () => {
     const m = await addMed(input({ times: ['08:00', '20:00'] }), [])
     await create('medLogs', { medicationId: m.id, date: '2026-03-10', slot: 0, taken: true })
     await create('medLogs', { medicationId: m.id, date: '2026-03-10', slot: 1, taken: true })
     await saveMed(m, input({ times: ['07:00', '08:00'] }), await live())
     const logs = await live()
-    expect(logs).toHaveLength(1)
-    expect(logs[0]).toMatchObject({ slot: 1 }) // 08:00 is now slot 1; 20:00 was removed
+    expect(logs).toHaveLength(2) // history is never deleted
+    // 08:00 is now slot 1; the replaced 20:00 hands its log to the new 07:00 (same count)
+    expect(logs.map((l) => l.slot).sort()).toEqual([0, 1])
     expect((await db.medications.get(m.id))?.times).toEqual(['07:00', '08:00'])
+  })
+
+  it('keeps a log when a dose time is edited and the count is unchanged', async () => {
+    const m = await addMed(input({ times: ['09:00'] }), [])
+    await create('medLogs', { medicationId: m.id, date: '2026-03-10', slot: 0, taken: true })
+    await saveMed(m, input({ times: ['09:30'] }), await live())
+    expect(await live()).toEqual([expect.objectContaining({ slot: 0, taken: true })])
+  })
+
+  it('follows an edited time that sorts to another position', async () => {
+    const m = await addMed(input({ times: ['08:00', '20:00'] }), [])
+    await create('medLogs', { medicationId: m.id, date: '2026-03-10', slot: 0, taken: true })
+    await saveMed(m, input({ times: ['21:00', '20:00'] }), await live())
+    const logs = await live()
+    expect(logs).toHaveLength(1)
+    expect(logs[0]).toMatchObject({ slot: 1, taken: true }) // 08:00 became 21:00, now slot 1
+  })
+
+  it('keeps a removed time\'s log but never lets it count for another dose', async () => {
+    const m = await addMed(input({ times: ['08:00', '14:00', '20:00'] }), [])
+    await create('medLogs', { medicationId: m.id, date: '2026-03-10', slot: 1, taken: true })
+    await saveMed(m, input({ times: ['08:00', '20:00'] }), await live())
+    const logs = await live()
+    expect(logs).toHaveLength(1)
+    expect(logs[0]).toMatchObject({ slot: 1, taken: false })
+  })
+
+  it('keeps a log past the end of a shorter schedule', async () => {
+    const m = await addMed(input({ times: ['08:00', '20:00'] }), [])
+    await create('medLogs', { medicationId: m.id, date: '2026-03-10', slot: 1, taken: true })
+    await saveMed(m, input({ times: ['08:00'] }), await live())
+    expect(await live()).toEqual([expect.objectContaining({ slot: 1, taken: true })])
   })
 
   it('really clears a dose and note', async () => {

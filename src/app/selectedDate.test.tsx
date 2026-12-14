@@ -1,7 +1,7 @@
 import { renderHook, act } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayKey } from '@/core/dates'
 import { useSelectedDate } from './selectedDate'
 
@@ -18,6 +18,21 @@ function setup(initial: string) {
     { wrapper },
   )
 }
+
+describe('useSelectedDate midnight rollover', () => {
+  afterEach(() => vi.useRealTimers())
+  it('moves today forward at local midnight and on resume', () => {
+    vi.useFakeTimers({ now: new Date(2026, 2, 10, 23, 59, 30), toFake: ['setTimeout', 'Date'] })
+    const { result } = setup('/')
+    expect(result.current.date).toBe('2026-03-10')
+    act(() => void vi.advanceTimersByTime(60_000))
+    expect(result.current.date).toBe('2026-03-11')
+    // Resume after the clock moved on while timers were frozen.
+    vi.setSystemTime(new Date(2026, 2, 12, 8, 0, 0))
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(result.current.date).toBe('2026-03-12')
+  })
+})
 
 describe('useSelectedDate', () => {
   it('defaults to today', () => {

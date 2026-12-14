@@ -21,5 +21,16 @@ export function useHabitCount(date: DateKey) {
     else haptics.tap()
     void setHabitCount(habit, date, next)
   }
-  return { tap, set }
+  /** Add `delta` to the stored count (not the rendered one), so fast taps build on each other. */
+  const add = (habit: CountTarget, current: number, delta: number) => {
+    if (
+      delta > 0 &&
+      !isCountDone(current, habit.target) &&
+      isCountDone(current + delta, habit.target)
+    )
+      haptics.success()
+    else haptics.tap()
+    void addHabitCount(habit, date, delta)
+  }
+  return { tap, set, add }
 }

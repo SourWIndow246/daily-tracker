@@ -121,6 +121,16 @@ describe('CountAdjuster', () => {
     await userEvent.click(screen.getByRole('button', { name: /remove 1$/ }))
     expect(onChange).toHaveBeenLastCalledWith(11)
   })
+  it('adds a delta instead of an absolute amount when onAdd is given', async () => {
+    const onChange = vi.fn()
+    const onAdd = vi.fn()
+    render(<CountAdjuster value={12} target={20} color="teal" onChange={onChange} onAdd={onAdd} />)
+    await userEvent.click(screen.getByRole('button', { name: /add 5$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /remove 1$/ }))
+    expect(onAdd).toHaveBeenNthCalledWith(1, 5)
+    expect(onAdd).toHaveBeenNthCalledWith(2, -1)
+    expect(onChange).not.toHaveBeenCalled()
+  })
   it('sizes quick amounts to the target', () => {
     setup(0, 10000)
     expect(screen.getByRole('button', { name: /add 500$/ })).toBeInTheDocument()

@@ -269,6 +269,9 @@ export function WeeklyHabitsPage() {
                 onChange: (n: number) => {
                   if (isCountHabit(menuRow.habit)) counts.set(menuRow.habit, menuRow.count, n)
                 },
+                onAdd: (d: number) => {
+                  if (isCountHabit(menuRow.habit)) counts.add(menuRow.habit, menuRow.count, d)
+                },
               },
             }
           : {})}

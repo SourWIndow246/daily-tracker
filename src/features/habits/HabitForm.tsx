@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import { HABIT_COLORS, catBg } from '@/ui/colors'
@@ -78,10 +78,13 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
   const [restDays, setRestDays] = useState<number[]>(habit ? [...restDaysOf(habit)] : [])
   const [error, setError] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const saving = useRef(false)
   const targetField = useTargetFields(habit) // count habits: target + unit
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (saving.current) return
     if (!name.trim()) {
       setError('Give your habit a name.')
       return
@@ -92,31 +95,38 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
         : ({ kind: 'weekly', timesPerWeek: times } as const)
     const counted = targetField.resolve()
     if (!counted) return
-    const base = {
-      name: name.trim(),
-      icon,
-      color,
-      schedule,
-      reminderTime,
-      restDays: kind === 'daily' ? restDays : [],
-    }
-    // On edit, undefined clears target and unit; on create they are simply left off.
-    if (habit) await update('habits', habit.id, { ...base, ...counted })
-    else {
-      const fresh = {
-        ...base,
-        ...(counted.target !== undefined ? { target: counted.target } : {}),
-        ...(counted.unit !== undefined ? { unit: counted.unit } : {}),
+    saving.current = true
+    setBusy(true)
+    try {
+      const base = {
+        name: name.trim(),
+        icon,
+        color,
+        schedule,
+        reminderTime,
+        restDays: kind === 'daily' ? restDays : [],
       }
-      await create('habits', { ...fresh, archived: false, order: nextOrder })
+      // On edit, undefined clears target and unit; on create they are simply left off.
+      if (habit) await update('habits', habit.id, { ...base, ...counted })
+      else {
+        const fresh = {
+          ...base,
+          ...(counted.target !== undefined ? { target: counted.target } : {}),
+          ...(counted.unit !== undefined ? { unit: counted.unit } : {}),
+        }
+        await create('habits', { ...fresh, archived: false, order: nextOrder })
+      }
+      // A new target re-decides today's done state only; earlier days keep what they were.
+      if (habit && counted.target !== undefined && counted.target !== habit.target) {
+        await reevaluateDay(habit.id, todayKey(), counted.target)
+      }
+      haptics.success()
+      toast({ message: habit ? 'Habit saved' : 'Habit added', tone: 'success' })
+      void navigate(from)
+    } finally {
+      saving.current = false
+      setBusy(false)
     }
-    // A new target re-decides today's done state only; earlier days keep what they were.
-    if (habit && counted.target !== undefined && counted.target !== habit.target) {
-      await reevaluateDay(habit.id, todayKey(), counted.target)
-    }
-    haptics.success()
-    toast({ message: habit ? 'Habit saved' : 'Habit added', tone: 'success' })
-    void navigate(from)
   }
 
   async function toggleArchive() {
@@ -282,7 +292,9 @@ function HabitFormBody({ habit, nextOrder }: FormProps) {
         <HabitReminderField value={reminderTime} onChange={setReminderTime} />
 
         <div className="flex flex-wrap gap-2">
-          <Button type="submit">Save</Button>
+          <Button type="submit" disabled={busy}>
+            Save
+          </Button>
           <LinkButton to={from} variant="secondary">
             Cancel
           </LinkButton>

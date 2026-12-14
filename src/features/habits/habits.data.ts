@@ -60,7 +60,7 @@ export async function setHabitSkipped(
   try {
     const existing = logs.filter((l) => l.habitId === habitId && l.date === date)
     // Built apart from the calls so the log fields can be added to the data model separately.
-    const patch = { done: false, skipped }
+    const patch = skipped ? { done: false, skipped, count: 0 } : { done: false, skipped }
     if (existing.length === 0) {
       if (skipped) await create('habitLogs', { habitId, date, ...patch })
     } else await Promise.all(existing.map((l) => update('habitLogs', l.id, patch)))

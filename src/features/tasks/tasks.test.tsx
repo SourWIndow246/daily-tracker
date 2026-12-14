@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -50,6 +50,20 @@ describe('QuickAddTask', () => {
     await userEvent.click(input)
     await userEvent.paste('a'.repeat(200))
     expect((input as HTMLInputElement).value).toHaveLength(140)
+  })
+})
+
+describe('TasksToday add', () => {
+  it('creates one task when Add is submitted twice quickly', async () => {
+    wrap(<TasksToday date={todayKey()} />)
+    await userEvent.click(await screen.findByRole('button', { name: /add task/i }))
+    await userEvent.type(screen.getByLabelText('Add a task for today'), 'Call mum')
+    const form = screen.getByLabelText('Add a task for today').closest('form') as HTMLFormElement
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    await waitFor(async () => expect(await db.tasks.count()).toBe(1))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(await db.tasks.count()).toBe(1)
   })
 })
 

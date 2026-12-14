@@ -15,6 +15,8 @@ export interface MedLike {
   archived: boolean
   order: number
   note?: string | undefined
+  /** When the medicine was added; days before its local date have no doses. */
+  createdAt?: number | undefined
 }
 
 export interface MedLogLike {
@@ -112,6 +114,7 @@ export function dosesFor(
   const out: Dose[] = []
   for (const med of meds) {
     if (med.archived) continue
+    if (med.createdAt !== undefined && date < dayOf(med.createdAt)) continue
     const taken = takenSlots(logs, med.id, date)
     med.times.forEach((time, slot) => {
       const isTaken = taken.has(slot)

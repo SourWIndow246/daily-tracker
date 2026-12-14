@@ -21,6 +21,8 @@ export interface CountAdjusterProps {
   color: CategoryColor
   /** Called with the new absolute count for the day. */
   onChange: (next: number) => void
+  /** Quick -/+ buttons add this delta to the stored count; falls back to `onChange`. */
+  onAdd?: (delta: number) => void
   /** Called after an exact amount is typed in, so the sheet can close. */
   onSet?: () => void
 }
@@ -29,11 +31,20 @@ export interface CountAdjusterProps {
  * Body of the long-press sheet for a count habit: the current progress, quick -/+ amounts sized to
  * the target, and a field to type an exact amount for the day.
  */
-export function CountAdjuster({ value, target, unit, color, onChange, onSet }: CountAdjusterProps) {
+export function CountAdjuster({
+  value,
+  target,
+  unit,
+  color,
+  onChange,
+  onAdd,
+  onSet,
+}: CountAdjusterProps) {
   const [text, setText] = useState('')
   const [error, setError] = useState<string>()
   const step = stepFor(target)
   const quick = quickIncrements(target)
+  const add = (delta: number) => (onAdd ? onAdd(delta) : onChange(clampCount(value + delta)))
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -62,19 +73,14 @@ export function CountAdjuster({ value, target, unit, color, onChange, onSet }: C
           variant="secondary"
           className="min-h-12 min-w-12"
           disabled={value <= 0}
-          onClick={() => onChange(clampCount(value - step))}
+          onClick={() => add(-step)}
         >
           <Minus aria-hidden="true" className="size-4" />
           {formatCount(step)}
           <span className="sr-only">{` remove ${step}`}</span>
         </Button>
         {quick.map((n) => (
-          <Button
-            key={n}
-            variant="secondary"
-            className="min-h-12 min-w-12"
-            onClick={() => onChange(clampCount(value + n))}
-          >
+          <Button key={n} variant="secondary" className="min-h-12 min-w-12" onClick={() => add(n)}>
             <Plus aria-hidden="true" className="size-4" />
             {formatCount(n)}
             <span className="sr-only">{` add ${n}`}</span>
