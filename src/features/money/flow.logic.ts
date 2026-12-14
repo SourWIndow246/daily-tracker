@@ -53,10 +53,7 @@ export function monthFlow(
  * Day-by-day ledger, newest day first. Each day has its own credit, debit and net, and a running net
  * counted from the oldest day given (so pass one month for a month-to-date figure).
  */
-export function flowLedger(
-  expenses: readonly Expense[],
-  incomes: readonly Income[],
-): FlowDay[] {
+export function flowLedger(expenses: readonly Expense[], incomes: readonly Income[]): FlowDay[] {
   const days = new Map<DateKey, FlowEntry[]>()
   const push = (date: DateKey, entry: FlowEntry) => {
     const list = days.get(date) ?? []

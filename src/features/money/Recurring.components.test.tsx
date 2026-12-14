@@ -170,7 +170,9 @@ describe('ExpenseForm lockMonth (auto-added expense)', () => {
     const input = screen.getByLabelText('Date')
     expect(input).toHaveAttribute('min', '2026-12-01')
     expect(input).toHaveAttribute('max', '2026-12-31')
-    expect(screen.getByText('Auto-added for December 2026; pick a date in that month.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Auto-added for December 2026; pick a date in that month.'),
+    ).toBeInTheDocument()
   })
   it('refuses a date in another month', async () => {
     const onSubmit = vi.fn()

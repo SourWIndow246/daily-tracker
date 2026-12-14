@@ -2,7 +2,7 @@ import { act, renderHook, screen, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/ui/Toast'
-import { useDayCompleteMoment } from './useDayCompleteMoment'
+import { dayBecameComplete, useDayCompleteMoment } from './useDayCompleteMoment'
 
 vi.mock('@/core/haptics', () => ({
   success: vi.fn(),
@@ -53,5 +53,18 @@ describe('useDayCompleteMoment', () => {
     )
     act(() => rerender({ ratio: 1, total: 5 }))
     expect(result.current).toBe(false)
+  })
+})
+
+describe('dayBecameComplete', () => {
+  const s = (complete: boolean, isToday = true) => ({ complete, isToday })
+  it('is true only for unfinished to finished on today', () => {
+    expect(dayBecameComplete(s(false), s(true))).toBe(true)
+  })
+  it('is false on mount, when already complete, or when the day changed', () => {
+    expect(dayBecameComplete(null, s(true))).toBe(false)
+    expect(dayBecameComplete(s(true), s(true))).toBe(false)
+    expect(dayBecameComplete(s(false, false), s(true))).toBe(false)
+    expect(dayBecameComplete(s(false), s(true, false))).toBe(false)
   })
 })
