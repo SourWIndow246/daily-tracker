@@ -206,6 +206,30 @@ describe('syncOnce', () => {
     expect((await getSettings()).lastPulledAt).toBe(late)
   })
 
+  it('reads a table it has never read from the start, however far the others have got', async () => {
+    const real = await signedIn()
+    const { TABLE_NAMES } = await import('../types')
+    const added = TABLE_NAMES[TABLE_NAMES.length - 1]
+    const late = Date.now()
+    const calls: [string, number][] = []
+    const adapter = {
+      ...real,
+      pull(table: (typeof TABLE_NAMES)[number], since: number) {
+        calls.push([table, since])
+        return Promise.resolve({ rows: [], cursor: late })
+      },
+    }
+    await syncOnce(adapter)
+    // As left by a version that did not know the last table yet.
+    const kept = (await db.meta.toArray()).find((m) => m.key.startsWith('sync.cursors'))
+    const cursors = { ...(kept?.value as Record<string, number>) }
+    delete cursors[added as string]
+    await db.meta.put({ key: kept?.key as string, value: cursors })
+    calls.length = 0
+    await syncOnce(adapter)
+    expect(calls.find(([name]) => name === added)?.[1]).toBe(0)
+  })
+
   it('advances the cursor and picks up later changes from another device', async () => {
     const a = await signedIn()
     await create('habits', habit())

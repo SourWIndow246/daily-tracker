@@ -35,14 +35,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -237,22 +235,37 @@ fun WaterCard(app: DailyApp, day: Day) = Panel(null) {
     }
 }
 
+/** Text being typed over stored text that may also change from elsewhere. */
+class Typing {
+    /** What is being typed, or null while the stored text is shown. */
+    var text by mutableStateOf<String?>(null)
+        private set
+
+    /** The stored text it started from, or what was last saved of it. */
+    private var base: String? = null
+
+    fun type(now: String, stored: String) {
+        if (text == null) base = stored
+        text = now
+    }
+
+    /** What has to be written, once. Text that was already saved is never written again: something newer may be stored by now. */
+    fun toSave(): String? = text?.takeIf { it != base }?.also { base = it }
+
+    /** The stored text changed: with nothing unsaved here, show that. */
+    fun changed() { if (text == base) text = null }
+}
+
 /** Saves shortly after typing stops, and at once when leaving the day or the app. */
 @Composable
 fun JournalCard(app: DailyApp, day: Day) = Panel("Journal") {
-    var draft by remember(day.date) { mutableStateOf<String?>(null) }
-    var focused by remember { mutableStateOf(false) }
-    val saved by rememberUpdatedState(day.journal)
-    fun save() {
-        val text = draft ?: return
-        if (text != saved) app.edit { upsertForDate("journal", day.date, "body" to text) }
-    }
-    LaunchedEffect(draft) { if (draft != null) { delay(500); save() } }
-    // Once saved and left alone, follow the stored text again so edits from other devices show.
-    LaunchedEffect(draft, day.journal, focused) { if (!focused && draft == day.journal) draft = null }
+    val typing = remember(day.date) { Typing() }
+    fun save() { typing.toSave()?.let { text -> app.edit { upsertForDate("journal", day.date, "body" to text) } } }
+    LaunchedEffect(typing.text) { if (typing.text != null) { delay(500); save() } }
+    LaunchedEffect(day.journal) { typing.changed() }
     DisposableEffect(day.date) { onDispose { save() } }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { save() }
-    Field(null, draft ?: day.journal, { draft = it.take(200_000) }, Modifier.onFocusChanged { focused = it.hasFocus }, placeholder = "Write a line, or a page.", single = false, lines = 3)
+    Field(null, typing.text ?: day.journal, { typing.type(it.take(200_000), day.journal) }, placeholder = "Write a line, or a page.", single = false, lines = 3)
 }
 
 /** The habit's thin line icon on a soft disc of its own colour. */
