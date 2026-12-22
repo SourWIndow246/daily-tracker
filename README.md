@@ -36,7 +36,7 @@ src/
   test/       Vitest setup (jest-dom, fake-indexeddb)
 tests/e2e/    Playwright specs
 scripts/      make-icons.mjs (PWA icons), make-android-icons.mjs (launcher icons and splash)
-android/      Capacitor Android project (committed; build outputs are ignored)
+android/      native Kotlin Android app
 docs/         plan, master prompt, per-agent briefs
 ```
 
@@ -48,13 +48,9 @@ docs/         plan, master prompt, per-agent briefs
 
 ## Android app
 
-A native Android shell (Capacitor 8) around the same web app: it ships its own copy of the files, works offline, syncs through the same Supabase project, and adds daily reminders. The APK is built in the cloud by GitHub Actions; you do not need Java or the Android SDK on your PC.
+A native Kotlin app in `android/` (see [its README](android/README.md)). It works offline and syncs with the web app through the same Supabase project. The APK is built in the cloud by GitHub Actions; you do not need Java or the Android SDK on your PC. It needs Android 8 or newer.
 
-### Phone step tracking
-
-On a phone with a step counter or step detector, open **Me → Goals and units → Phone step tracking** and choose **Start counting steps**. Allow physical activity when Android asks. Carry the phone to record steps, including while the screen is off. The daily total appears on **Today**. Stop tracking from the same settings screen. After restarting the phone, reopen Daily Tracker to resume counting.
-
-The tracker works offline. Before releasing a build with cloud sync, apply [the phone step migration](supabase/migrations/0008_phone_sensor_steps.sql) to the target Supabase project.
+Up to 0.4.7 the app was a shell around the web page. Version 1.0 replaces it in place: same app id, same signing key, installed as a normal update. On its first start it copies everything out of the old version's storage (entries, settings, sign-in, app lock, a running focus timer) before anything can be changed, and leaves the old storage alone. Never change the app id or the names in `widget/Providers.kt`: updates and widgets already placed depend on them.
 
 ### Cut a release
 
@@ -63,7 +59,7 @@ The tracker works offline. Before releasing a build with cloud sync, apply [the 
 git tag v0.2.0 && git push --tags
 ```
 
-The **Android APK** workflow (`.github/workflows/android.yml`) runs the unit tests, builds the web app, builds and signs the APK, verifies the signature and attaches `daily-tracker-0.2.0.apk` to a GitHub Release. You can also run it from the Actions tab ("Run workflow") and download the `daily-tracker-apk` artifact. `versionName` comes from the tag, `versionCode` from the run number.
+The **Android APK** workflow (`.github/workflows/android.yml`) runs the unit tests, builds and signs the APK, verifies the signature and attaches `daily-tracker-0.2.0.apk` to a GitHub Release. You can also run it from the Actions tab ("Run workflow") and download the `daily-tracker-apk` artifact. `versionName` comes from the tag, `versionCode` from the run number.
 
 ### Install on your phone
 
@@ -79,8 +75,6 @@ The **Android APK** workflow (`.github/workflows/android.yml`) runs the unit tes
 | Secret   | `ANDROID_KEY_ALIAS`         | the key alias                                          |
 | Variable | `VITE_SUPABASE_URL`         | same public values as the web deploy                   |
 | Variable | `VITE_SUPABASE_ANON_KEY`    | the publishable (anon) key, never a secret/service key |
-
-The build also sets `VITE_PUBLIC_SITE_URL=https://daily-tracker-527.pages.dev`, which is where emailed sign-in links point (the app itself runs on `https://localhost` inside the phone).
 
 **The signing key lives outside the repo, at `C:\Users\surya\daily-tracker-signing`. Back it up** (password manager plus a second copy). It is a PKCS12 keystore (`.p12`). If it is lost you can never update the installed app; you would have to uninstall and reinstall, and the local data on the phone would be lost unless it had synced. The repo's ignore rules keep `*.jks`, `*.keystore` and `*.p12` out of git. To make the base64 secret on Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Users\surya\daily-tracker-signing\<file>.p12")) | Set-Clipboard`.
 
@@ -98,12 +92,12 @@ Also check Authentication, URL Configuration: `https://daily-tracker-527.pages.d
 
 ### Reminders
 
-Settings, **Reminders** (Android app only; the web shows a note): up to three daily reminders, each with a name, a time and an on/off switch. They start off. Turning one on asks for notification permission (Android 13+); if you refuse, the switch stays off and the app tells you where to enable it. Reminders are stored on the phone only (they are not synced or included in exports) and are re-armed every time the app starts and after a reboot. They are inexact daily alarms: Android may deliver one a few minutes late in battery-saver mode. The app deliberately does not request the exact-alarm permission. Tapping a reminder opens the app on Today.
+**Me → Reminders** (Android app only; the web shows a note): a morning check-in, an evening log, water through the day, medicine doses, and one per habit. They start off, and stay quiet for what is already logged. Turning one on asks for notification permission on Android 13 and newer. They are kept on the phone only. Android may deliver them some minutes late unless you allow exact alarms on the same page.
 
 ### Local development
 
 ```bash
-npm run cap:sync                      # build the web app and copy it into android/
+cd android && ./gradlew testDebugUnitTest assembleDebug   # needs JDK 17 and the Android 35 SDK
 node scripts/make-android-icons.mjs   # regenerate launcher icons and splash screens
 ```
 

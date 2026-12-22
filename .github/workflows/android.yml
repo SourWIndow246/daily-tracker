@@ -36,31 +36,16 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24 # vite 8, vitest 5 and jsdom 31 need Node 22.22+/24+
-          cache: npm
-
-      - run: npm ci
-
-      # Unit tests gate the build: no APK from a red tree.
-      - run: npm run test -- --run
-
-      - name: Build web app
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-          VITE_PUBLIC_SITE_URL: https://daily-tracker-527.pages.dev
-        run: npm run build
-
-      - name: Sync web build into the Android project
-        run: npx cap sync android
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
           cache: gradle
+
+      # Unit tests gate the build: no APK from a red tree.
+      - name: Unit tests
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Work out the version
         run: |
@@ -85,7 +70,12 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: ./gradlew assembleRelease --no-daemon
+          # The same public values as the web app. Without them sync is off in the APK.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          [ -n "$VITE_SUPABASE_URL" ] && [ -n "$VITE_SUPABASE_ANON_KEY" ] || { echo "::error::The VITE_SUPABASE_* variables are missing: the update would sign everyone out of sync."; exit 1; }
+          ./gradlew assembleRelease --no-daemon
 
       - name: Verify the APK signature
         run: |
