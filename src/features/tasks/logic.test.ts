@@ -47,6 +47,16 @@ describe('resolveDue', () => {
   })
 })
 
+describe('groupTasks held rows', () => {
+  it('keeps a held task in the group it is leaving', () => {
+    const t = { id: 'a', dueDate: '2026-03-04', doneAt: 5, priority: 2, createdAt: 1 } as Task
+    expect(groupTasks([t], '2026-03-04').done).toHaveLength(1)
+    const held = groupTasks([t], '2026-03-04', new Map([['a', 'today']]))
+    expect(held.today).toEqual([t])
+    expect(held.done).toEqual([])
+  })
+})
+
 describe('groupTasks', () => {
   it('sorts by priority (3 first) then due date inside each bucket', () => {
     const today = '2026-03-10'

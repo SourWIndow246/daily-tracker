@@ -9,6 +9,7 @@ import { AnimatedList } from '@/ui/AnimatedList'
 import { Card } from '@/ui/Card'
 import { Collapse } from '@/ui/Collapse'
 import { SectionHeader } from '@/ui/SectionHeader'
+import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
 import { bucket } from './logic'
 import { TaskRow } from './TaskRow'
@@ -25,7 +26,9 @@ export function TasksToday({ date }: { date: DateKey }) {
   }, [adding])
   const addBtn = useRef<HTMLButtonElement>(null)
 
-  const list = (tasks ?? [])
+  if (!tasks) return <Skeleton className="h-32 w-full" />
+
+  const list = tasks
     .filter((t) => {
       const b = bucket(t, date)
       if (b === 'overdue' || b === 'today') return true

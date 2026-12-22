@@ -43,7 +43,12 @@ function compare(a: Task, b: Task): number {
   )
 }
 
-export function groupTasks(tasks: readonly Task[], today: DateKey): Record<TaskBucket, Task[]> {
+/** `held` keeps a task in the given group whatever its state says. */
+export function groupTasks(
+  tasks: readonly Task[],
+  today: DateKey,
+  held?: ReadonlyMap<string, TaskBucket>,
+): Record<TaskBucket, Task[]> {
   const out: Record<TaskBucket, Task[]> = {
     overdue: [],
     today: [],
@@ -51,7 +56,7 @@ export function groupTasks(tasks: readonly Task[], today: DateKey): Record<TaskB
     someday: [],
     done: [],
   }
-  for (const t of tasks) out[bucket(t, today)].push(t)
+  for (const t of tasks) out[held?.get(t.id) ?? bucket(t, today)].push(t)
   for (const k of BUCKET_ORDER) {
     out[k].sort(k === 'done' ? (a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0) : compare)
   }

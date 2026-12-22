@@ -42,7 +42,7 @@ export function SettingsSubPage() {
       <header className="mb-4">
         <Link
           to="/settings"
-          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-accent hover:bg-surface-2 active:scale-[0.98]"
+          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-accent transition-[background-color,scale] duration-150 hover:bg-surface-2 active:scale-[0.98]"
         >
           <ChevronLeft aria-hidden="true" className="size-5" />
           Back to Me

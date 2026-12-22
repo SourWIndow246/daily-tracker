@@ -10,7 +10,7 @@ import { IconButton } from '@/ui/IconButton'
 import { spring } from '@/ui/motionTokens'
 
 const weekdayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short' })
-const fullFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'long' })
 
 /** How far back the strip goes, and how many (disabled) days after today it shows. */
 const DAYS_BACK = 90
@@ -31,7 +31,10 @@ export const DateStrip = memo(function DateStrip() {
     () =>
       rangeKeys(addDays(today, -DAYS_BACK), addDays(today, DAYS_AHEAD)).map((k) => {
         const d = fromKey(k)
-        return { k, label: fullFmt.format(d), weekday: weekdayFmt.format(d), day: d.getDate() }
+        const weekday = weekdayFmt.format(d)
+        const day = d.getDate()
+        // Starts with the text on the button, so voice control finds it by what is on screen.
+        return { k, label: `${weekday} ${day} ${monthFmt.format(d)}`, weekday, day }
       }),
     [today],
   )
@@ -213,7 +216,7 @@ export const DateStrip = memo(function DateStrip() {
               )}
               <span className={cn('text-xs leading-none', !selected && 'text-ink-muted')}>
                 {weekday}
-              </span>
+              </span>{' '}
               <span className="tabular mt-1 text-sm leading-none font-semibold">{day}</span>
               {k === today && !selected && (
                 <span

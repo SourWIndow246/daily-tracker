@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   dayProgress,
+  followSwipe,
   greetingFor,
   moveCard,
   orderCards,
@@ -150,5 +151,18 @@ describe('swipeDirection', () => {
   it('ignores short or mostly vertical movement', () => {
     expect(swipeDirection(30, 0)).toBeNull()
     expect(swipeDirection(80, 80)).toBeNull()
+  })
+})
+
+describe('followSwipe', () => {
+  it('waits for a clearly sideways drag, then follows without a jump', () => {
+    expect(followSwipe(6, 0, true)).toBeNull()
+    expect(followSwipe(40, 60, true)).toBeNull()
+    expect(followSwipe(10, 0, true)).toBe(0)
+    expect(followSwipe(110, 5, true)).toBeCloseTo(70)
+  })
+  it('barely gives toward tomorrow when today is showing', () => {
+    expect(followSwipe(-110, 0, false)).toBeCloseTo(-15)
+    expect(followSwipe(-110, 0, true)).toBeCloseTo(-70)
   })
 })

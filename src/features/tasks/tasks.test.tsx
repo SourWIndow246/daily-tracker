@@ -97,7 +97,7 @@ describe('TasksToday', () => {
   it('adds a task for the day from the inline input', async () => {
     wrap(<TasksToday date={todayKey()} />)
     expect(screen.queryByLabelText('Add a task for today')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add task' }))
     const input = await screen.findByLabelText('Add a task for today')
     await waitFor(() => expect(input).toHaveFocus())
     await userEvent.type(input, 'Call mum{Enter}')
@@ -108,7 +108,7 @@ describe('TasksToday', () => {
 
   it('collapses the input again when it is left empty', async () => {
     wrap(<TasksToday date={todayKey()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add task' }))
     await screen.findByLabelText('Add a task for today')
     await userEvent.tab()
     await userEvent.tab()
@@ -141,7 +141,7 @@ describe('TasksPage', () => {
     expect(await screen.findByRole('heading', { name: /^Today/ })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox', { name: /Pay rent/ }))
     expect(await screen.findByRole('heading', { name: /^Done/ })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: /^Today/ })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /^Today/ })).toBeNull())
     expect(screen.getByRole('checkbox', { name: /Pay rent/ })).toBeChecked()
   })
 

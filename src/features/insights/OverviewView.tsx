@@ -1,8 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { registry } from '@/app/registry'
 import { addDays, todayKey, weekRange } from '@/core/dates'
 import { useSettings } from '@/core/settings'
+import { cn } from '@/ui/cn'
 import { Skeleton } from '@/ui/Skeleton'
+import { useSettled } from '@/ui/useSettled'
 import { Stagger, StaggerItem } from '@/ui/Reveal'
 import { RecapEntryCard } from './RecapCards'
 import { WhatAffectsWhatCard } from './WhatAffectsWhatCard'
@@ -16,6 +18,31 @@ import { useInsightsData } from './useInsightsData'
 
 /** Shown in their own views, so Overview does not repeat them. */
 const HOSTED_ELSEWHERE = new Set(['insights-streaks'])
+
+/** The slower cards, revealed together once they have their final height. */
+function MoreCards({ range }: { range: DateRange }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const settled = useSettled(ref)
+  const cards = useMemo(() => registry.insightCards.filter((c) => !HOSTED_ELSEWHERE.has(c.id)), [])
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        'flex flex-col gap-4 transition-opacity duration-150 empty:hidden',
+        !settled && 'opacity-0',
+      )}
+    >
+      <RecapEntryCard />
+      <WhatAffectsWhatCard />
+      <section aria-labelledby="insight-highlights">
+        <h2 id="insight-highlights" className="mb-3 text-xl">
+          Highlights
+        </h2>
+        <InsightCardsGrid cards={cards} range={range} />
+      </section>
+    </div>
+  )
+}
 
 export function OverviewView({ range }: { range: DateRange }) {
   const settings = useSettings()
@@ -38,7 +65,6 @@ export function OverviewView({ range }: { range: DateRange }) {
       paused: pausedDaysIn(data.pauses ?? [], yearRange.from, yearRange.to),
     }
   }, [data, range, prev, settings, yearFrom, today])
-  const cards = useMemo(() => registry.insightCards.filter((c) => !HOSTED_ELSEWHERE.has(c.id)), [])
   return (
     <Stagger className="flex flex-col gap-4">
       {derived ? (
@@ -55,25 +81,14 @@ export function OverviewView({ range }: { range: DateRange }) {
               weekStartsOn={weekStartsOn}
             />
           </StaggerItem>
+          <MoreCards range={range} />
         </>
       ) : (
         <>
-          <Skeleton className="h-32 w-full" />
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-72 w-full md:h-32" />
+          <Skeleton className="h-64 w-full" />
         </>
       )}
-      <StaggerItem>
-        <RecapEntryCard />
-      </StaggerItem>
-      <StaggerItem>
-        <WhatAffectsWhatCard />
-      </StaggerItem>
-      <StaggerItem as="section" aria-labelledby="insight-highlights">
-        <h2 id="insight-highlights" className="mb-3 text-xl">
-          Highlights
-        </h2>
-        <InsightCardsGrid cards={cards} range={range} />
-      </StaggerItem>
     </Stagger>
   )
 }

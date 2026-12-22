@@ -15,10 +15,12 @@ const renderAt = (url: string) =>
       <Search />
     </MemoryRouter>,
   )
-const dayName = (k: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(
-    fromKey(k),
-  )
+/** Starts with what the button shows ("Tue 22"), so voice control can find it. */
+const dayName = (k: string) => {
+  const d = fromKey(k)
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', o).format(d)
+  return `${part({ weekday: 'short' })} ${d.getDate()} ${part({ month: 'long' })}`
+}
 
 describe('DateStrip', () => {
   it('marks today as selected and disables going past it', () => {
