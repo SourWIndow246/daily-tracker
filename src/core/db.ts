@@ -30,6 +30,7 @@ export class TrackerDB extends Dexie implements Tables {
   focusSessions!: Table<RowMap['focusSessions'], string>
   recurringExpenses!: Table<RowMap['recurringExpenses'], string>
   incomes!: Table<RowMap['incomes'], string>
+  naps!: Table<RowMap['naps'], string>
   meta!: Table<MetaRow, string>
 
   constructor() {
@@ -73,6 +74,8 @@ export class TrackerDB extends Dexie implements Tables {
     })
     // v6 adds incomes: money credited, kept apart from expenses so no spending total can ever count it.
     this.version(6).stores({ incomes: `${base}, date` })
+    // v7 adds naps (several rows per day are allowed), kept apart from sleepLogs, which hold one night per day.
+    this.version(7).stores({ naps: `${base}, date` })
   }
 }
 

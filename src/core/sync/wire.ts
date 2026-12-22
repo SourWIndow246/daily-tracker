@@ -23,6 +23,7 @@ export const PG_TABLE: Record<TableName, string> = {
   focusSessions: 'focus_sessions',
   recurringExpenses: 'recurring_expenses',
   incomes: 'incomes',
+  naps: 'naps',
 }
 
 // `order` and `from` are reserved words in SQL, so their columns are `sort_order` and `from_date`.

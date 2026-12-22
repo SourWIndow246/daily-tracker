@@ -180,6 +180,17 @@ describe('incomes', () => {
   })
 })
 
+describe('naps', () => {
+  it('validates date and minutes like the SQL checks', () => {
+    const s = newRowSchemas.naps
+    expect(ok(s, { date: D, minutes: 1 })).toBe(true)
+    expect(ok(s, { date: D, minutes: 720 })).toBe(true)
+    expect(ok(s, { date: D, minutes: 0 })).toBe(false)
+    expect(ok(s, { date: D, minutes: 721 })).toBe(false)
+    expect(ok(s, { date: D, minutes: 20.5 })).toBe(false)
+  })
+})
+
 describe('recurringExpenses', () => {
   const s = newRowSchemas.recurringExpenses
   const base = {
@@ -342,6 +353,11 @@ describe('wire round-trips for the new tables and columns', () => {
     expect(
       roundTrip('incomes', { ...b, date: D, amount: 1, source: 'Gift', note: 'Diwali' }).parsed,
     ).toHaveProperty('note', 'Diwali')
+  })
+  it('naps', () => {
+    const r = roundTrip('naps', { ...b, date: D, minutes: 25 })
+    expect(r.wire).toMatchObject({ date: D, minutes: 25 })
+    expect(r.parsed).toMatchObject({ date: D, minutes: 25 })
   })
   it('recurringExpenses', () => {
     const r = roundTrip('recurringExpenses', {

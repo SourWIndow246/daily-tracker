@@ -66,4 +66,5 @@ export const QUICK_ADD_ORDER: readonly string[] = [
   'journal-note',
   'journal',
   'health-workout',
+  'health-nap',
 ]
