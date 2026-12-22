@@ -149,7 +149,7 @@ private fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
             try {
                 val text = Backup.export(app.store.open())
                 checkNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { it.write(text.toByteArray()) }
-                app.messages.send("Backup saved")
+                app.say("Backup saved")
             } catch (e: Exception) { problem = "The backup could not be saved." }
         }
     }
@@ -170,7 +170,7 @@ private fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
                     app.scope.launch {
                         try {
                             val r = Backup.restore(app.store, file)
-                            app.messages.send("Imported: ${r.added} new, ${r.updated} updated, ${r.kept} already newer here")
+                            app.say("Imported: ${r.added} new, ${r.updated} updated, ${r.kept} already newer here")
                             app.syncSoon()
                         } catch (e: Exception) { problem = "Nothing was imported: ${e.message}" }
                     }

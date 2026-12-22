@@ -21,11 +21,17 @@ Without them everything stays on the phone.
 - `core/`: storage. Rows keep the web app's JSON shape, so all 22 tables are stored, checked, synced
   and restored, including those without a screen yet. `Schema.kt` mirrors `src/core/schema.ts`.
 - `sync/`: a port of `src/core/sync`. Same rules: last write wins, one cursor per table.
-- `logic/`: streaks, due habits and the day's totals. Mirrors `src/features/habits` and `today`.
+- `logic/`: the rules behind each screen, with no Android code. Mirrors `src/features`: `habits`,
+  `badHabits`, `tasks`, `money` and `today`.
 - `ui/`: Compose screens.
 
 ## Status
 
-Done: Today (mood, habits, tasks, water, sleep with naps, journal), backup import and export, sync.
-Next: Habits, Tasks, Money, Trends, Weight, Medicines, Cycle, Focus, reminders, widgets, Health
-Connect, app lock, Google sign-in, release signing.
+Done: Today, Habits (daily, weekly, quitting, statistics, pauses), Tasks, Money (expenses, income,
+flow, recurring, budgets), backup import and export, sync.
+
+Differences from the web app so far: the Habits screen logs today only (use Today for earlier days),
+and there is no focus timer, streak medals or habit reminders. A reminder set on the web is kept.
+
+Next: Trends, Weight, Medicines, Cycle, Workouts, Steps, Focus, reminders, widgets, Health Connect,
+app lock, Google sign-in, release signing.

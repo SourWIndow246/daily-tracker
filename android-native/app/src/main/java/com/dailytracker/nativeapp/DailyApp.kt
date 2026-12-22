@@ -5,6 +5,8 @@ import android.content.Context
 import com.dailytracker.nativeapp.core.Edit
 import com.dailytracker.nativeapp.core.SqlitePersistence
 import com.dailytracker.nativeapp.core.Store
+import com.dailytracker.nativeapp.core.todayKey
+import com.dailytracker.nativeapp.logic.postRecurring
 import com.dailytracker.nativeapp.sync.SessionStore
 import com.dailytracker.nativeapp.sync.Supabase
 import com.dailytracker.nativeapp.sync.SyncEngine
@@ -17,6 +19,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,6 +32,8 @@ sealed interface SyncState {
     data class Failed(val why: String) : SyncState
 }
 
+class Message(val text: String, val undo: (Edit.() -> Unit)?)
+
 class DailyApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     lateinit var store: Store private set
@@ -35,7 +41,10 @@ class DailyApp : Application() {
     val sync = MutableStateFlow<SyncState>(SyncState.Idle)
 
     /** Short messages for the person, shown once at the bottom of the screen. */
-    val messages = Channel<String>(Channel.BUFFERED)
+    val messages = Channel<Message>(Channel.UNLIMITED)
+
+    fun say(text: String, undo: (Edit.() -> Unit)? = null) { messages.trySend(Message(text, undo)) }
+
     private val syncing = Mutex()
     private var queued: Job? = null
 
@@ -48,7 +57,30 @@ class DailyApp : Application() {
             override fun write(session: String?) { prefs.edit().putString("session", session).commit() }
         })
         scope.launch {
-            try { store.open() } catch (e: Exception) { messages.send("Your data could not be opened: ${e.message}") }
+            try {
+                store.open()
+                // Now, and whenever a recurring expense or one of its posts changes, here or through sync.
+                store.snapshot.filterNotNull()
+                    .distinctUntilChanged { a, b -> a.all("recurringExpenses") === b.all("recurringExpenses") && a.all("expenses") === b.all("expenses") }
+                    .collect { postRecurring() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { say("Your data could not be opened: ${e.message}") }
+        }
+    }
+
+    /** Deletes a row and offers to take that back. */
+    fun delete(table: String, id: String, text: String) =
+        edit { remove(table, id) }.invokeOnCompletion { say(text) { restore(table, id) } }
+
+    /** Adds monthly expenses that have come due. Safe to run as often as you like. */
+    fun postRecurring() = scope.launch {
+        try {
+            if (store.edit { postRecurring(todayKey()) } > 0) syncSoon()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            say("Monthly expenses could not be added. Will try again.")
         }
     }
 
@@ -60,7 +92,7 @@ class DailyApp : Application() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            messages.send("That could not be saved.")
+            say("That could not be saved.")
         }
     }
 
