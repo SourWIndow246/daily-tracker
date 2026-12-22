@@ -5,7 +5,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -59,7 +65,7 @@ private const val EDGE = 10
 /**
  * Values by day, drawn left to right once. Touch or drag to read one. Gaps in the days show as
  * gaps in the spacing, never as zeros. Two fingers zoom in, down to a week; then a drag moves along
- * and two taps show everything again. `smooth` draws a second, stronger line over the first.
+ * and two taps show everything again. `smooth` draws a stronger line over the first, or over the bars.
  */
 @Composable
 fun Chart(
@@ -72,6 +78,7 @@ fun Chart(
     LaunchedEffect(Unit) { drawn.animateTo(1f, tween(500)) }
     val line = MaterialTheme.colorScheme.outlineVariant
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    val strong = MaterialTheme.colorScheme.onSurface
     val text = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall.copy(color = ink)
     val first = points.first().date
@@ -129,15 +136,16 @@ fun Chart(
             for (part in 0..2) (tall * part / 2).let { drawLine(line, Offset(0f, it), Offset(size.width, it), 1.dp.toPx()) }
             goal?.let { drawLine(ink, Offset(0f, y(it)), Offset(size.width, y(it)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))) }
             clipRect(right = size.width * drawn.value) {
+                fun path(values: List<Double>) = Path().apply { values.forEachIndexed { i, v -> if (i == 0) moveTo(x(i), y(v)) else lineTo(x(i), y(v)) } }
+                val round = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 if (bars) {
                     val wide = ((size.width - 2 * edge) / (view.endInclusive - view.start + 1) * 0.7f).coerceIn(2.dp.toPx(), 26.dp.toPx())
                     points.forEachIndexed { i, p ->
                         val top = y(p.value)
                         drawRoundRect(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.35f)), top, tall), Offset(x(i) - wide / 2, top), Size(wide, tall - top), CornerRadius(wide * 0.4f), alpha = if (picked == null || picked == i) 1f else 0.45f)
                     }
+                    smooth?.let { drawPath(path(it), strong, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
                 } else {
-                    fun path(values: List<Double>) = Path().apply { values.forEachIndexed { i, v -> if (i == 0) moveTo(x(i), y(v)) else lineTo(x(i), y(v)) } }
-                    val round = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                     drawPath(path(points.map { it.value }), color, alpha = if (smooth == null) 1f else 0.3f, style = round)
                     smooth?.let { drawPath(path(it), color, style = round) }
                     if (inSight.size <= 40) points.forEachIndexed { i, p -> drawCircle(color, 3.dp.toPx(), Offset(x(i), y(p.value)), alpha = if (smooth == null) 1f else 0.5f) }
@@ -150,6 +158,58 @@ fun Chart(
             val a = text.measure(first.plusDays(view.start.roundToInt()).short(), style)
             drawText(a, topLeft = Offset(0f, size.height - a.size.height))
             if (points.size > 1) text.measure(first.plusDays(view.endInclusive.roundToInt()).short(), style).let { drawText(it, topLeft = Offset(size.width - it.size.width, size.height - it.size.height)) }
+        }
+    }
+}
+
+class Series(val name: String, val color: Color, val values: List<Double>)
+
+/** Bars for a few named things, such as weekdays or months, side by side when there are two series. Touch one to read it. */
+@Composable
+fun Columns(names: List<String>, series: List<Series>, summary: String, read: (Int) -> String) {
+    var picked by remember(names, series.size) { mutableStateOf<Int?>(null) }
+    val grown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grown.animateTo(1f, tween(500, easing = EaseOut)) }
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val text = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val high = series.maxOf { s -> s.values.maxOrNull() ?: 0.0 }.takeIf { it > 0 } ?: 1.0
+    Column {
+        Muted(picked?.takeIf { it < names.size }?.let(read) ?: "Touch a bar to read it", Modifier.padding(bottom = 8.dp).heightIn(min = 20.dp))
+        if (series.size > 1) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            series.forEach { s ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(10.dp).clip(MaterialTheme.shapes.extraSmall).background(s.color))
+                    Muted(s.name)
+                }
+            }
+        }
+        Canvas(
+            Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = "$summary. " + names.indices.joinToString(". ", transform = read) }
+                .pointerInput(names) {
+                    fun pick(x: Float) { picked = (x / size.width * names.size).toInt().coerceIn(names.indices) }
+                    coroutineScope { launch { detectTapGestures { pick(it.x) } }; launch { detectHorizontalDragGestures { change, _ -> pick(change.position.x) } } }
+                },
+        ) {
+            val foot = 20.dp.toPx()
+            val tall = size.height - foot
+            val slot = size.width / names.size
+            val gap = 2.dp.toPx()
+            val wide = ((slot * 0.72f - gap * (series.size - 1)) / series.size).coerceIn(2.dp.toPx(), 24.dp.toPx())
+            for (part in 0..1) drawLine(line, Offset(0f, tall * part), Offset(size.width, tall * part), 1.dp.toPx())
+            names.indices.forEach { i ->
+                val from = slot * (i + 0.5f) - (wide * series.size + gap * (series.size - 1)) / 2
+                series.forEachIndexed { k, s ->
+                    val h = ((s.values[i] / high) * (tall - 4.dp.toPx()) * grown.value).toFloat()
+                    val round = CornerRadius(minOf(4.dp.toPx(), wide / 2, h))
+                    val bar = Path().apply { addRoundRect(RoundRect(Rect(Offset(from + k * (wide + gap), tall - h), Size(wide, h)), topLeft = round, topRight = round)) }
+                    if (h > 0f) drawPath(bar, s.color, alpha = if (picked == null || picked == i) 1f else 0.4f)
+                }
+            }
+            // As many names as fit, always with the last one.
+            val words = names.map { text.measure(it, style) }
+            val every = kotlin.math.ceil((words.maxOf { it.size.width } + 4.dp.toPx()) / slot).toInt().coerceAtLeast(1)
+            words.forEachIndexed { i, w -> if ((names.lastIndex - i) % every == 0) drawText(w, topLeft = Offset((slot * (i + 0.5f) - w.size.width / 2).coerceIn(0f, maxOf(0f, size.width - w.size.width)), size.height - w.size.height)) }
         }
     }
 }

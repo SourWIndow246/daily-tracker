@@ -73,7 +73,8 @@ private fun SleepForm(app: DailyApp, day: Day) {
             TimeField("Wake time", wake, Modifier.weight(1f)) { wake = it; save() }
         }
         Text(fmtMinutes(Math.round(hours * 60).toInt()), style = MaterialTheme.typography.titleLarge)
-        FivePicker("Quality", SLEEP_QUALITIES, quality) { view.tick(true); quality = it; save() }
+        Muted("Sleep quality")
+        Scale("Sleep quality", SLEEP_QUALITIES, quality) { view.tick(true); quality = it; save() }
         if (quality == null) Muted("Pick a quality to save the night.")
         Text("Naps", style = MaterialTheme.typography.titleMedium)
         day.naps.forEach { nap ->

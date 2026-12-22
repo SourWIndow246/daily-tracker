@@ -21,7 +21,9 @@ Without them everything stays on the phone.
 - `logic/`: the rules behind each screen, with no Android code. Mirrors `src/features`: `habits`,
   `badHabits`, `tasks`, `money` and `today`.
 - `ui/`: Compose screens. `Theme.kt` and `Paper.kt` are the look (the web app's colours, type and cards), `Island.kt` the
-  sky card on Today, `Lines.kt` the line icons, `Delight.kt` the water glass, slider and confetti, `Medal.kt` the streak medals.
+  sky card on Today, `Lines.kt` the line icons, `Delight.kt` the 1 to 5 scale and the small celebration, `Medal.kt` the streak medals.
+- Trends and the money analysis: `logic/Areas.kt` and `logic/MoneyStudy.kt` work out the numbers, `logic/Tips.kt` the suggestions,
+  `ui/StudyViews.kt` and `ui/MoneyStudyView.kt` draw them. Periods are compared only when the earlier one was logged from its start.
 - `phone/`: reminders, the widgets, weather, step counting and Health Connect.
 - `widget/`: the widget class names of the old app. Never rename them, or widgets already on a home screen disappear.
 

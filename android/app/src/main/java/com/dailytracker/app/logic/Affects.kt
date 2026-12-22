@@ -91,7 +91,8 @@ private val FACTORS = listOf(
 )
 
 class Group(val label: String, val n: Int, val text: String)
-class Finding(val id: String, val sentence: String, val strength: Double, val yes: Group, val no: Group)
+/** `more`: the days with it had the higher number. */
+class Finding(val id: String, val sentence: String, val strength: Double, val yes: Group, val no: Group, val more: Boolean = false)
 class Affects(val trackedDays: Int, val findings: List<Finding>)
 
 /** The web app's small random generator, so the same days always give the same answer in both. */
@@ -152,7 +153,7 @@ fun affectsOf(s: Snapshot, from: DateKey, to: DateKey): Affects {
         val gap = compare(yes, no, "${f.id}|${o.id}") ?: continue
         if (abs(gap.diff) < o.least) continue
         val clause = o.clause(abs(gap.diff), gap.diff > 0) ?: continue
-        val found = Finding("${f.id}:${o.id}", "${f.lead}, $clause.", abs(gap.strength), Group(f.yes, yes.size, o.show(yes.average())), Group(f.no, no.size, o.show(no.average())))
+        val found = Finding("${f.id}:${o.id}", "${f.lead}, $clause.", abs(gap.strength), Group(f.yes, yes.size, o.show(yes.average())), Group(f.no, no.size, o.show(no.average())), gap.diff > 0)
         val key = setOf(f.measures, o.id)
         val have = best[key]
         if (have == null || (if (f.does != have.first.does) f.does else found.strength > have.second.strength)) best[key] = f to found

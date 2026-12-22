@@ -73,7 +73,7 @@ private fun paint(c: Int) = Color(c or 0xFF000000.toInt())
  * and at night sends a shooting star.
  */
 @Composable
-fun Island(date: DateKey, isToday: Boolean, weather: Weather?, place: String, offer: Boolean, flowers: List<Flower>, onWeather: () -> Unit, onDismiss: () -> Unit) {
+fun Island(date: DateKey, isToday: Boolean, weather: Weather?, place: String, offer: Boolean, onWeather: () -> Unit, onDismiss: () -> Unit) {
     val now = minutesNow().toFloat()
     val latest by rememberUpdatedState(now)
     val view = LocalView.current
@@ -162,7 +162,7 @@ fun Island(date: DateKey, isToday: Boolean, weather: Weather?, place: String, of
             setProgress { back?.cancel(); preview = it; letGo(); true }
             onClick("Wake the sky") { wake(); true }
         }
-        Landscape(sky, shown, kind, held, { lean }, { slide.value }, woken, star, { starAt }, birds, flowers, picture)
+        Landscape(sky, shown, kind, held, { lean }, { slide.value }, woken, star, { starAt }, birds, picture)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to scrim, 0.5f to scrim.copy(alpha = 0.97f), 0.96f to scrim.copy(alpha = 0f))))
         if (dark) Box(Modifier.matchParentSize().background(Color(0x4D0A0E10)))
         Crossfade(date, Modifier.fillMaxWidth(0.78f), tween(160), label = "day") { d ->
@@ -206,9 +206,6 @@ fun Island(date: DateKey, isToday: Boolean, weather: Weather?, place: String, of
         Box(Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = if (dark) 0.10f else 0.16f), shape))
     }
 }
-
-/** A habit of the day: a bud by the hill that opens when it is done. */
-class Flower(val id: String, val color: Color, val open: Boolean)
 
 private val PHASE_WORDS = mapOf(Phase.dawn to "dawn", Phase.day to "daytime", Phase.dusk to "dusk", Phase.night to "night")
 
@@ -265,9 +262,8 @@ private object Art {
 @Composable
 private fun Landscape(
     sky: Sky, minute: Float, kind: String, held: Boolean, lean: () -> Float, slide: () -> Float,
-    woken: Animatable<Float, *>, star: Animatable<Float, *>, starAt: () -> Int, birds: Animatable<Float, *>, flowers: List<Flower>, modifier: Modifier,
+    woken: Animatable<Float, *>, star: Animatable<Float, *>, starAt: () -> Int, birds: Animatable<Float, *>, modifier: Modifier,
 ) {
-    val open = flowers.map { f -> key(f.id) { animateFloatAsState(if (f.open) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 50f), label = "flower") } }
     val glow = if (kind == "clear" || kind == "partly-cloudy") fireflies(minute) else 0f
     val falling = kind == "rain" || kind == "drizzle" || kind == "snow" || kind == "thunder"
     // Quick only while something quick is moving: drifting clouds need very few pictures.
@@ -321,7 +317,6 @@ private fun Landscape(
                 drawRoundRect(paint(sky.cloud), Offset(-60 + 20 * drift * (if (i == 1) 1 else -1), y), Size(720f, tall), CornerRadius(tall / 2), alpha = a)
             }
             layer(7f) { drawPath(Art.ridges[3], paint(sky.ridges[3])) }
-            layer(7f) { flowers.forEachIndexed { i, f -> flower(588f - i * 27f, 232f - i % 3 * 7f, open[i].value, f.color, sky) } }
             if (falling) weatherFalls(kind, t)
         }
     }
@@ -354,15 +349,4 @@ private fun DrawScope.weatherFalls(kind: String, t: Float) {
     // One soft flash about every 13 seconds, never a quick flicker.
     val p = t % 13 / 13
     if (kind == "thunder" && p > 0.86f && p < 0.94f) drawRect(Color(0xFFE6EDFF), Offset(-600f, -200f), Size(1400f, 700f), alpha = 0.3f * (if (p < 0.88f) (p - 0.86f) / 0.02f else (0.94f - p) / 0.06f))
-}
-
-private fun DrawScope.flower(x: Float, foot: Float, open: Float, color: Color, sky: Sky) {
-    val stem = lerp(paint(sky.tree), Color(0xFF7FB08A), 0.45f)
-    val head = Offset(x, foot - 13 - 7 * open)
-    drawLine(stem, Offset(x, foot), head, 1.5f, StrokeCap.Round)
-    val leaf = foot - 6
-    drawLine(stem, Offset(x, leaf), Offset(x + 4, leaf - 3.5f), 1.5f, StrokeCap.Round)
-    if (open < 0.05f) { drawCircle(lerp(stem, color, 0.5f), 2.2f, head); return }
-    for (i in 0..4) { val a = i * 2 * PI / 5 - PI / 2; drawCircle(color, 3.1f * open, head + Offset((kotlin.math.cos(a) * 3.4 * open).toFloat(), (sin(a) * 3.4 * open).toFloat())) }
-    drawCircle(Color(0xFFFFF1C2), 1.9f * open, head)
 }

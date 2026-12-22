@@ -200,15 +200,6 @@ class TrackersTest {
         assertNull("a paused day is not a zero", trends().score("2026-12-21"))
     }
 
-    @Test fun `the review reads plainly`() = runBlocking {
-        store.open()
-        assertEquals(1, trends().review().size)
-        add("sleepLogs", "date" to DAY, "bedTime" to "23:00", "wakeTime" to "06:30", "hours" to 7.5, "quality" to 3)
-        add("workouts", "date" to DAY, "type" to "Run", "minutes" to 30, "intensity" to 2)
-        add("expenses", "date" to DAY, "amount" to 1250, "category" to "Food")
-        assertEquals(listOf("You slept 7.5 h on average, 0.5 h under your goal.", "You logged 1 workout.", "You spent ₹12.50."), trends().review())
-    }
-
     @Test fun `tags need three days with and one without`() = runBlocking {
         for ((d, m) in listOf("01" to 5, "02" to 5, "03" to 4)) add("moodLogs", "date" to "2026-12-$d", "mood" to m, "energy" to 3, "tags" to listOf("outdoors"))
         assertTrue(tagImpacts(snap.live("moodLogs")).isEmpty())

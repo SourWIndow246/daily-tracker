@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,16 +55,21 @@ private fun Dot(category: String) =
     Box(Modifier.size(10.dp).clip(CircleShape).background(categoryColor(colorOfCategory(category), isDarkNow())))
 
 @Composable
-fun MoneyScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
-    var budgets by rememberSaveable { mutableStateOf(false) }
-    BackHandler(budgets) { budgets = false }
-    AnimatedContent(budgets, label = "money") { b ->
-        if (b) BudgetsPage(app, data) { budgets = false } else MoneyHome(app, data, onBack) { budgets = true }
+fun MoneyScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit, onBack: () -> Unit) {
+    // "" for the home page, "Budgets", or the side of the analysis to open.
+    var page by rememberSaveable { mutableStateOf("") }
+    val back = { page = "" }
+    BackHandler(page.isNotEmpty(), back)
+    val kept = rememberSaveableStateHolder()
+    AnimatedContent(page, label = "money") { p ->
+        if (p == "") kept.SaveableStateProvider("home") { MoneyHome(app, data, onBack) { page = it } }
+        else if (p == "Budgets") BudgetsPage(app, data, back)
+        else MoneyStudyPage(data, MoneySide.valueOf(p), { if (it == "Money") back() else open(it) }, back)
     }
 }
 
 @Composable
-private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onBudgets: () -> Unit) {
+private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onPage: (String) -> Unit) {
     val today = todayKey()
     var tab by rememberSaveable { mutableStateOf(MoneyTab.Expenses) }
     var month by rememberSaveable { mutableStateOf(today.month) }
@@ -98,8 +104,10 @@ private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onBudge
         when (tab) {
             MoneyTab.Expenses -> {
                 item("spent") { Panel(null) { Figure("Spent this month", money(m.spent)) } }
+                item("study") { Study("What it goes on, your pace and what changed") { onPage("Spending") } }
+                item("split") { MonthSplit("By category", data, "expenses", "category", month) }
                 item("budgets") {
-                    Panel("Budgets", action = { OutlinedButton(onBudgets) { Text("Set budgets") } }) {
+                    Panel("Budgets", action = { OutlinedButton({ onPage("Budgets") }) { Text("Set budgets") } }) {
                         if (m.budgets.isEmpty()) Muted("No category limits yet. Budgets show how close each category is to its monthly limit.")
                         m.budgets.forEach { BudgetBar(it) }
                     }
@@ -109,6 +117,8 @@ private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onBudge
             }
             MoneyTab.Income -> {
                 item("received") { Panel(null) { Figure("Received this month", money(m.received)) } }
+                item("study") { Study("Where it comes from, your usual month and what you keep") { onPage("Income") } }
+                item("split") { MonthSplit("Where it came from", data, "incomes", "source", month) }
                 if (m.income.isEmpty()) item("none") {
                     Empty("No income this month", "Log money you receive. It is tracked on its own and never reduces what you have spent.")
                 }
@@ -144,6 +154,10 @@ private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onBudge
         }
     }
 }
+
+/** The way to the detailed look. */
+@Composable
+private fun Study(under: String, onClick: () -> Unit) = Sheaf(listOf(under)) { GoRow("Analysis", Lines.Trend, under = it, onClick = onClick) }
 
 private fun LazyListScope.days(days: List<MoneyDay>, onEdit: (Row) -> Unit, side: @Composable (MoneyDay) -> Unit) =
     items(days, { it.date }) { d ->

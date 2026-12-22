@@ -56,18 +56,6 @@ class Trends(val s: Snapshot, val from: DateKey, val to: DateKey) {
 
     /** The equally long period just before this one. */
     fun before(): Trends = Trends(s, from.plusDays(-days.size), from.plusDays(-1))
-
-    fun review(): List<String> = buildList {
-        sleep?.let {
-            val diff = Math.round((it - s.settings.sleepGoalHours) * 10) / 10.0
-            val against = if (diff == 0.0) "right on your goal" else "${one(Math.abs(diff))} h ${if (diff < 0) "under" else "over"} your goal"
-            add("You slept ${one(it)} h on average, $against.")
-        }
-        mood?.let { add("Your mood averaged ${one(it)} out of 5.") }
-        habits?.let { add("You completed ${Math.round(it * 100)}% of your daily habits.") }
-        if (workouts > 0) add("You logged $workouts ${if (workouts == 1) "workout" else "workouts"}.")
-        if (spent > 0) add("You spent ${money(spent)}.")
-    }.ifEmpty { listOf("Nothing logged in this period yet. Log your day and your review will appear here.") }
 }
 
 /** Active habits with a streak, longest first; a week counts as seven days. */
