@@ -15,10 +15,27 @@ android {
         applicationId = "com.dailytracker.nativeapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.1"
         buildConfigField("String", "SUPABASE_URL", env("VITE_SUPABASE_URL"))
         buildConfigField("String", "SUPABASE_ANON_KEY", env("VITE_SUPABASE_ANON_KEY"))
+    }
+    // Signing comes from the environment only, with the same names as the current app. Without it a
+    // release build is simply left unsigned.
+    val store = System.getenv("ANDROID_KEYSTORE_PATH")
+    val storePass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val alias = System.getenv("ANDROID_KEY_ALIAS")
+    if (store != null && storePass != null && alias != null) signingConfigs.create("release") {
+        storeFile = file(store)
+        storePassword = storePass
+        keyAlias = alias
+        keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: storePass
+    }
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        signingConfig = signingConfigs.findByName("release")
     }
     buildFeatures {
         compose = true
@@ -41,5 +58,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("androidx.health.connect:connect-client:1.1.0-alpha10")
     testImplementation("junit:junit:4.13.2")
 }

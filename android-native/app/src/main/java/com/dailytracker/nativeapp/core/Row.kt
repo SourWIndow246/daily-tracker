@@ -47,8 +47,9 @@ fun rowOf(vararg fields: Pair<String, Any?>): Row = JsonObject(emptyMap()).with(
 object Unset
 
 fun Row.with(vararg fields: Pair<String, Any?>): Row {
-    val (cleared, set) = fields.partition { it.second === Unset }
-    return JsonObject(this - cleared.map { it.first }.toSet() + set.associate { (k, v) -> k to json(v) })
+    // The last value given for a field wins, whether it sets or clears it.
+    val last = fields.toMap()
+    return JsonObject(this - last.keys + last.filterValues { it !== Unset }.mapValues { json(it.value) })
 }
 
 private val random = SecureRandom()

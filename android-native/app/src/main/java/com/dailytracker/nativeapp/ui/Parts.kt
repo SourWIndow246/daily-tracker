@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -54,19 +55,12 @@ fun View.tick(success: Boolean = false) {
 /** A card that grows and shrinks smoothly as its content changes. */
 @Composable
 fun Panel(title: String?, modifier: Modifier = Modifier, side: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(16.dp).animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))) {
-            if (title != null) Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                if (side != null) Muted(side)
-            }
-            content()
+    Column(modifier.fillMaxWidth().glass(MaterialTheme.shapes.large).padding(18.dp).animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))) {
+        if (title != null) Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            if (side != null) Muted(side)
         }
+        content()
     }
 }
 
@@ -118,7 +112,7 @@ fun FivePicker(label: String, names: List<String>, value: Int?, onPick: (Int) ->
 
 /** A line that can be pressed anywhere along it. */
 @Composable
-fun PressRow(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) = Row(
+fun PressRow(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
     modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) { content() }

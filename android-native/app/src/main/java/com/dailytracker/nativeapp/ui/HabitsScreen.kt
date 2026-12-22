@@ -11,9 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DirectionsBike
-import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -35,18 +31,6 @@ import com.dailytracker.nativeapp.core.*
 import com.dailytracker.nativeapp.logic.*
 import java.time.format.TextStyle
 import java.util.Locale
-
-/** The icon names the web app stores, with the nearest Material icon. */
-val HABIT_ICONS: Map<String, ImageVector> = linkedMapOf(
-    "BookOpen" to Icons.AutoMirrored.Outlined.MenuBook, "Dumbbell" to Icons.Outlined.FitnessCenter, "Droplets" to Icons.Outlined.WaterDrop,
-    "Moon" to Icons.Outlined.Bedtime, "Sun" to Icons.Outlined.WbSunny, "Apple" to Icons.Outlined.LocalGroceryStore,
-    "Brain" to Icons.Outlined.Psychology, "Heart" to Icons.Outlined.FavoriteBorder, "Footprints" to Icons.AutoMirrored.Outlined.DirectionsWalk,
-    "Bike" to Icons.AutoMirrored.Outlined.DirectionsBike, "Coffee" to Icons.Outlined.Coffee, "Pencil" to Icons.Outlined.Edit,
-    "Music" to Icons.Outlined.MusicNote, "Leaf" to Icons.Outlined.Eco, "Languages" to Icons.Outlined.Translate, "Code" to Icons.Outlined.Code,
-    "Smile" to Icons.Outlined.SentimentSatisfied, "Wind" to Icons.Outlined.Air, "Flame" to Icons.Outlined.LocalFireDepartment,
-    "Utensils" to Icons.Outlined.Restaurant, "Bed" to Icons.Outlined.Bed, "Sparkles" to Icons.Outlined.AutoAwesome,
-    "Target" to Icons.Outlined.TrackChanges, "Pill" to Icons.Outlined.Medication,
-)
 
 private enum class HabitTab { Daily, Weekly, Quit }
 
@@ -159,9 +143,8 @@ private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open:
 }
 
 @Composable
-fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Surface(
-    modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-) { Row(Modifier.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, content = content) }
+fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
+    Row(modifier.fillMaxWidth().glass(MaterialTheme.shapes.medium).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 
 @Composable
 private fun HabitLine(app: DailyApp, h: Habit, today: DateKey, wso: Int, modifier: Modifier, onOpen: () -> Unit, onMenu: () -> Unit) {
@@ -178,7 +161,7 @@ private fun HabitLine(app: DailyApp, h: Habit, today: DateKey, wso: Int, modifie
             verticalArrangement = Arrangement.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(HABIT_ICONS[h.icon] ?: Icons.Outlined.Repeat, null, Modifier.padding(end = 8.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                HabitIcon(h, done, Modifier.padding(end = 10.dp).size(22.dp))
                 Text(h.name)
             }
             val week = h.perWeek?.let {
@@ -191,6 +174,7 @@ private fun HabitLine(app: DailyApp, h: Habit, today: DateKey, wso: Int, modifie
                 h.streak(today, wso).takeIf { it > 0 }?.let { "$it ${if (h.perWeek == null) "day" else "week"} streak" },
             )
             if (line.isNotEmpty()) Muted(line.joinToString(" · "))
+            if (h.perWeek == null && h.target == null) WeekDots(h.lastDays(today), categoryColor(h.color, isDarkNow()), Modifier.padding(top = 5.dp))
         }
         IconButton(onMenu) { Icon(Icons.Outlined.MoreVert, "Options for ${h.name}") }
     }

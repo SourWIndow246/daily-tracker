@@ -41,7 +41,7 @@ import java.util.Locale
 private enum class MoneyTab { Expenses, Income, Flow, Recurring }
 
 private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
-private fun monthName(month: String): String = YearMonth.parse(month).format(MONTH)
+fun monthName(month: String): String = YearMonth.parse(month).format(MONTH)
 
 @Composable
 fun isDarkNow() = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -58,16 +58,16 @@ private fun Dot(category: String) =
     Box(Modifier.size(10.dp).clip(CircleShape).background(categoryColor(colorOfCategory(category), isDarkNow())))
 
 @Composable
-fun MoneyScreen(app: DailyApp, data: Snapshot) {
+fun MoneyScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
     var budgets by rememberSaveable { mutableStateOf(false) }
     BackHandler(budgets) { budgets = false }
     AnimatedContent(budgets, label = "money") { b ->
-        if (b) BudgetsPage(app, data) { budgets = false } else MoneyHome(app, data) { budgets = true }
+        if (b) BudgetsPage(app, data) { budgets = false } else MoneyHome(app, data, onBack) { budgets = true }
     }
 }
 
 @Composable
-private fun MoneyHome(app: DailyApp, data: Snapshot, onBudgets: () -> Unit) {
+private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onBudgets: () -> Unit) {
     val today = todayKey()
     var tab by rememberSaveable { mutableStateOf(MoneyTab.Expenses) }
     var month by rememberSaveable { mutableStateOf(today.month) }
@@ -77,7 +77,7 @@ private fun MoneyHome(app: DailyApp, data: Snapshot, onBudgets: () -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item("title") {
-            ScreenTitle("Money") {
+            ScreenTitle("Money", onBack = onBack) {
                 when (tab) {
                     MoneyTab.Income -> Button({ sheet = "incomes" to "" }) { Text("Add income") }
                     MoneyTab.Recurring -> Button({ sheet = "recurringExpenses" to "" }) { Text("Add recurring") }
@@ -244,7 +244,7 @@ private fun LazyListScope.recurring(app: DailyApp, data: Snapshot, today: DateKe
 private const val AMOUNT_ERROR = "Enter an amount above zero (up to 1,00,00,000) with at most 2 decimals."
 
 @Composable
-private fun EntryForm(app: DailyApp, data: Snapshot, table: String, row: Row?, today: DateKey, sheet: SheetActions) {
+fun EntryForm(app: DailyApp, data: Snapshot, table: String, row: Row?, today: DateKey, sheet: SheetActions) {
     val income = table == "incomes"
     val key = if (income) "source" else "category"
     val names = remember { if (income) sourcesOf(data) else categoriesOf(data) }

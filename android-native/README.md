@@ -23,15 +23,25 @@ Without them everything stays on the phone.
 - `sync/`: a port of `src/core/sync`. Same rules: last write wins, one cursor per table.
 - `logic/`: the rules behind each screen, with no Android code. Mirrors `src/features`: `habits`,
   `badHabits`, `tasks`, `money` and `today`.
-- `ui/`: Compose screens.
+- `ui/`: Compose screens. `Glass.kt` is the look (backdrop and frosted cards), `Scene.kt` the garden behind
+  the greeting, `Delight.kt` the water glass, faces, slider and confetti, `Press.kt` the soft press.
+- `phone/`: reminders, the widget, step counting and Health Connect.
+
+## Release build
+
+    ./gradlew assembleRelease
+
+It is signed when `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` are set, as for
+the current app. Judge smoothness only on this build: debug builds stutter.
 
 ## Status
 
-Done: Today, Habits (daily, weekly, quitting, statistics, pauses), Tasks, Money (expenses, income,
-flow, recurring, budgets), backup import and export, sync.
+Done: Today, Habits, Trends, Tasks, Money, Journal, Weight, Medicines, Cycle, workouts, focus timer, quick
+add, reminders, app lock, one home-screen widget, phone steps, Health Connect, backup, sync by email code.
 
-Differences from the web app so far: the Habits screen logs today only (use Today for earlier days),
-and there is no focus timer, streak medals or habit reminders. A reminder set on the web is kept.
+Not here yet: Google sign-in (its return link would clash with the current app while both are installed),
+weather, weight file import and chart zoom, the month recap and "what affects what" cards, mood tags and notes
+when logging, streak medals, the extra widgets, and logging earlier days from the Habits screen.
 
-Next: Trends, Weight, Medicines, Cycle, Workouts, Steps, Focus, reminders, widgets, Health Connect,
-app lock, Google sign-in, release signing.
+Never tried on real hardware: the step counter, reading from Health Connect, fingerprint unlock, and sync with
+the real server.

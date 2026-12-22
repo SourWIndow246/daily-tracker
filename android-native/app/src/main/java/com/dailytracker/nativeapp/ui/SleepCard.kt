@@ -20,9 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -105,7 +103,7 @@ private fun SleepForm(app: DailyApp, day: Day) {
 }
 
 @Composable
-private fun TimeField(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) {
+fun TimeField(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Column(modifier) {
         Muted(label)

@@ -17,9 +17,9 @@ private fun bucketOf(t: Row, today: DateKey): Bucket {
 
 private val byUrgency = compareByDescending<Row> { it.int("priority") }.thenBy { it.str("dueDate") ?: "9999" }.thenBy { it.long("createdAt") }
 
-/** The groups that have tasks, in the order they are shown. */
-fun groupTasks(tasks: List<Row>, today: DateKey): Map<Bucket, List<Row>> =
-    tasks.groupBy { bucketOf(it, today) }.toSortedMap().mapValues { (bucket, list) ->
+/** The groups that have tasks, in the order they are shown. `held` keeps a just-ticked task where it was for a moment. */
+fun groupTasks(tasks: List<Row>, today: DateKey, held: Map<String, Bucket> = emptyMap()): Map<Bucket, List<Row>> =
+    tasks.groupBy { held[it.id] ?: bucketOf(it, today) }.toSortedMap().mapValues { (bucket, list) ->
         if (bucket == Bucket.Done) list.sortedByDescending { it.long("doneAt") } else list.sortedWith(byUrgency)
     }
 

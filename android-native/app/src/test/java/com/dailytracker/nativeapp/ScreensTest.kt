@@ -63,6 +63,13 @@ class ScreensTest {
         assertNull(suggestIcon("Zzz"))
     }
 
+    @Test fun `a chosen icon stays, a missing one follows the name`() {
+        assertEquals("Moon", iconFor("Moon", "Read"))
+        assertEquals("the old everything icon", "BookOpen", iconFor("Repeat", "Read 20 pages"))
+        assertEquals("one this app does not know", "Dumbbell", iconFor("Rocket", "Push-ups"))
+        assertEquals("Target", iconFor("", "Zzz"))
+    }
+
     @Test fun `a rest day clears done and doing it clears the rest`() = runBlocking {
         add(); done(DAY)
         store.edit { setRest(habit, DAY, true) }
@@ -176,6 +183,11 @@ class ScreensTest {
         val g = groupTasks(snap.live("tasks"), DAY)
         assertEquals(listOf("top", "a", "b", "c"), g.getValue(Bucket.Upcoming).map { it.str("title") })
         assertEquals(listOf("last", "first"), g.getValue(Bucket.Done).map { it.str("title") })
+    }
+
+    @Test fun `a ticked task can be held in its old group for a moment`() = runBlocking {
+        val t = task("x", DAY, doneAt = 5)
+        assertEquals(setOf(Bucket.Today), groupTasks(listOf(t), DAY, mapOf(t.id to Bucket.Today)).keys)
     }
 
     @Test fun `done tasks can be cleared after 30 days`() = runBlocking {
