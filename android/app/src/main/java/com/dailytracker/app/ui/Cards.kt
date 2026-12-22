@@ -2,33 +2,26 @@
 
 package com.dailytracker.app.ui
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,14 +66,14 @@ import com.dailytracker.app.logic.DayHabit
 import com.dailytracker.app.logic.ENERGIES
 import com.dailytracker.app.logic.Habit
 import com.dailytracker.app.logic.HabitInput
-import com.dailytracker.app.logic.iconFor
-import com.dailytracker.app.logic.addWater
 import com.dailytracker.app.logic.MOODS
 import com.dailytracker.app.logic.MOOD_TAGS
+import com.dailytracker.app.logic.addWater
+import com.dailytracker.app.logic.iconFor
 import com.dailytracker.app.logic.noteOf
-import com.dailytracker.app.logic.tags
 import com.dailytracker.app.logic.saveHabit
 import com.dailytracker.app.logic.suggestIcon
+import com.dailytracker.app.logic.tags
 import com.dailytracker.app.logic.tapHabit
 import kotlinx.coroutines.delay
 
@@ -97,13 +90,10 @@ fun MoodCard(app: DailyApp, day: Day) = Panel("How are you today?") {
         if (had) upsertForDate("moodLogs", day.date, "mood" to m, "energy" to e)
         else upsertForDate("moodLogs", day.date, "mood" to m, "energy" to e, "tags" to emptyList<String>())
     }
-    Scale("Mood", MOODS, mood, icons = WEATHER) { view.tick(); mood = it; if (energy != null) save(it, energy) }
+    WeatherPicker("Mood", MOODS, mood) { view.tick(); mood = it; if (energy != null) save(it, energy) }
     AnimatedVisibility(mood != null) {
         Column(Modifier.padding(top = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Muted("Energy", Modifier.width(62.dp))
-                Scale("Energy", ENERGIES, energy, Modifier.weight(1f)) { e -> view.tick(true); mood?.let { save(it, e) } }
-            }
+            MarkSlider("Energy", ENERGIES, energy) { e -> view.tick(true); mood?.let { save(it, e) } }
             if (energy == null) Muted("Set your energy to save.", Modifier.padding(top = 6.dp))
             else TextButton({ more = !more }) { Text(if (more) "Hide tags and note" else "Add tags or a note") }
             AnimatedVisibility(more && energy != null) { MoodExtras(app, day, tags) }
@@ -132,6 +122,10 @@ fun HabitsCard(app: DailyApp, day: Day, collapsed: Boolean, open: (String) -> Un
             app.edit { saveHabit(null, HabitInput(name, suggestIcon(name) ?: "Target", "teal", null, emptyList(), null, ""), day.date) }
         }
     }
+    val all = day.habitsDue > 0 && day.habitsDone >= day.habitsDue
+    var before by remember(day.date) { mutableStateOf(all) }
+    // Finishing the last one, not merely opening a finished day.
+    LaunchedEffect(all) { if (all && !before) app.cheers.value++; before = all }
     (if (collapsed) day.habits.take(FEW) else day.habits).forEachIndexed { i, h -> if (i > 0) Hairline(); HabitLine(app, day, h) }
 }
 
@@ -143,7 +137,7 @@ private fun HabitLine(app: DailyApp, day: Day, h: DayHabit) {
     val state = if (h.done) "Done" else if (h.resting) "Rest day" else if (target != null) "${h.count} of $target" else "Not done"
     val quiet by animateColorAsState(if (h.done || h.resting) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, label = "name")
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).sweep(h.done, color, fromEnd = true)
             .combinedClickable(
                 role = Role.Checkbox,
                 onLongClickLabel = if (target != null) "Take a step back" else null,
@@ -185,7 +179,7 @@ fun TasksCard(app: DailyApp, day: Day, open: (String) -> Unit) = Panel(
         val due = t.str("dueDate").orEmpty()
         val late = !done && due < day.date
         Row(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).sweep(done, MaterialTheme.colorScheme.primary, fromEnd = false)
                 .toggleable(done, role = Role.Checkbox) { on ->
                     view.tick(on)
                     app.edit { update("tasks", t.id, "doneAt" to if (on) now else null) }
@@ -227,23 +221,20 @@ fun WaterCard(app: DailyApp, day: Day) = Panel(null) {
         view.tick(by > 0 && day.glasses + by == day.waterGoal)
         app.edit { addWater(day.date, by) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Lines.Drops, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            Muted("Water")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AnimatedContent(day.glasses, transitionSpec = {
-                    val up = if (targetState > initialState) 1 else -1
-                    slideInVertically { it * up } togetherWith slideOutVertically { -it * up }
-                }, label = "glasses") { Text("$it", style = MaterialTheme.typography.headlineSmall) }
-                Text(" of ${day.waterGoal} glasses", style = MaterialTheme.typography.labelLarge)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        WaterGlass(day.glasses, day.waterGoal, Modifier.size(78.dp, 98.dp))
+        Column(Modifier.weight(1f).padding(start = 18.dp)) {
+            Text("Water", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Rolling("${day.glasses}", style = MaterialTheme.typography.displaySmall)
+                Muted(" of ${day.waterGoal} glasses", Modifier.padding(bottom = 6.dp))
+            }
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                RoundButton(Lines.Minus, "Remove a glass", day.glasses > 0) { change(-1) }
+                RoundButton(Lines.Plus, "Add a glass") { change(1) }
             }
         }
-        RoundButton(Lines.Minus, "Remove a glass", day.glasses > 0) { change(-1) }
-        RoundButton(Lines.Plus, "Add a glass") { change(1) }
     }
-    val full by animateFloatAsState((day.glasses.toFloat() / day.waterGoal).coerceIn(0f, 1f), spring(dampingRatio = 0.8f, stiffness = 120f), label = "water")
-    Bar(full, categoryColor("sky", isDarkNow()), Modifier.padding(top = 12.dp))
 }
 
 /** Saves shortly after typing stops, and at once when leaving the day or the app. */

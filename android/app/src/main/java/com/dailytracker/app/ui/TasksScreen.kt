@@ -2,8 +2,6 @@
 
 package com.dailytracker.app.ui
 
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,10 +12,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.dailytracker.app.DailyApp
@@ -97,11 +97,15 @@ private fun TaskLine(app: DailyApp, t: Row, bucket: Bucket, focused: Int, modifi
         swipe, modifier = modifier, enableDismissFromEndToStart = false, gesturesEnabled = !done,
         backgroundContent = {
             Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Icon(Lines.Check, null, tint = MaterialTheme.colorScheme.primary)
+                if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Icon(
+                    Lines.Check, null,
+                    // The line above it is see-through, so it only comes out once that has moved away.
+                    Modifier.graphicsLayer { alpha = ((swipe.requireOffset() - 52.dp.toPx()) / 24.dp.toPx()).coerceIn(0f, 1f); scaleX = 0.7f + 0.3f * alpha; scaleY = scaleX }, tint = MaterialTheme.colorScheme.primary,
+                )
             }
         },
     ) {
-        Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
+        Box {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.toggleable(done, role = Role.Checkbox) { toggle(it) }.semantics { contentDescription = title }.padding(horizontal = 11.dp, vertical = 13.dp),

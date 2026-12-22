@@ -1,6 +1,5 @@
 package com.dailytracker.app.ui
 
-import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -9,14 +8,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,7 +40,7 @@ fun FocusOverlay(app: DailyApp, data: Snapshot, open: Boolean, timer: FocusTimer
         var shown by remember { mutableStateOf(timer to ended) }
         if (timer != null || ended != null) shown = timer to ended
         BackHandler { app.focusEnded.value = null; onHide() }
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Backdrop {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 val (t, done) = shown
                 if (t != null) Running(app, t, onHide) else if (done != null) Finished(app, done, data.settings, onHide)
@@ -85,13 +86,17 @@ private fun Finished(app: DailyApp, t: FocusTimer, s: Settings, onHide: () -> Un
     }
 }
 
-/** The small bar above the tabs while a timer runs out of sight. */
+/** A running timer out of sight, on the island. */
 @Composable
-fun FocusPill(t: FocusTimer, onOpen: () -> Unit) {
+fun FocusLine(t: FocusTimer, onOpen: () -> Unit) {
     val left = t.remaining(ticking())
-    PressRow(onOpen, Modifier.padding(horizontal = 16.dp).padding(bottom = 22.dp).paper(MaterialTheme.shapes.large, 4.dp).padding(horizontal = 16.dp)) {
-        val ink = MaterialTheme.colorScheme.onSurface
-        Text(if (t.onBreak) "Break" else t.title.ifBlank { "Focus" }, Modifier.weight(1f), color = ink, maxLines = 1)
-        Text(if (t.runningSince == null) "Paused · ${clock(left)}" else clock(left), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Open the timer", role = Role.Button, onClick = onOpen).heightIn(min = 54.dp).padding(start = 22.dp, end = 22.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CircularProgressIndicator({ 1f - left.toFloat() / t.durationMs }, Modifier.size(22.dp).clearAndSetSemantics {}, strokeWidth = 3.dp, trackColor = c.outlineVariant, gapSize = 0.dp)
+        Text(if (t.onBreak) "Break" else t.title.ifBlank { "Focus" }, Modifier.weight(1f), color = c.onSurface, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(if (t.runningSince == null) "Paused · ${clock(left)}" else clock(left), color = c.primary, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
     }
 }

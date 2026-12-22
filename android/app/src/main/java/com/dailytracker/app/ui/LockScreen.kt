@@ -1,6 +1,5 @@
 package com.dailytracker.app.ui
 
-import androidx.compose.foundation.background
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
@@ -16,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dailytracker.app.DailyApp
 import com.dailytracker.app.core.*
@@ -66,7 +64,7 @@ fun LockScreen(activity: ComponentActivity, app: DailyApp, lock: Row) {
     }
     val finger = lock.bool("biometric") == true && activity.hasBiometric()
     LaunchedEffect(Unit) { if (finger) activity.askBiometric(::open) }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Backdrop {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
             Icon(Lines.Lock, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
             Text("Enter your PIN", style = MaterialTheme.typography.headlineMedium)

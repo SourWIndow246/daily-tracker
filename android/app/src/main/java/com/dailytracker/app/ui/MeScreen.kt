@@ -1,28 +1,22 @@
 package com.dailytracker.app.ui
 
-import com.dailytracker.app.core.str
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -37,19 +31,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailytracker.app.DailyApp
 import com.dailytracker.app.SyncState
 import com.dailytracker.app.core.Backup
 import com.dailytracker.app.core.Snapshot
 import com.dailytracker.app.core.bool
+import com.dailytracker.app.core.str
 import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.reminderRows
 import java.io.IOException
@@ -71,8 +71,9 @@ fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
     val c = MaterialTheme.colorScheme
     var naming by rememberSaveable { mutableStateOf(false) }
     val account by app.account.collectAsStateWithLifecycle()
+    val sync by app.sync.collectAsStateWithLifecycle()
     Text("Me", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-    Row(Modifier.fillMaxWidth().paper().clickable(onClickLabel = "Change your name", role = Role.Button) { naming = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().rising().glass().clickable(onClickLabel = "Change your name", role = Role.Button) { naming = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(46.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
             val letter = s.name.trim().take(1).uppercase()
             if (letter.isEmpty()) Icon(Lines.User, null, tint = c.onPrimary) else Text(letter, color = c.onPrimary, style = MaterialTheme.typography.titleMedium)
@@ -92,7 +93,7 @@ fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
         Go("Weather", Lines.CloudSun, s.weatherLocation?.str("name")?.substringBefore(',') ?: "Off"),
         Go("Reminders", Lines.Bell, if (on > 0) "$on on" else "Off"),
         Go("App lock", Lines.Lock, if (s.appLock != null) "On" else "Off", "Lock"),
-        Go("Sync and account", Lines.Cloud, if (account != null) "On" else "Off", "Sync"),
+        if (account != null && sync is SyncState.Failed) Go("Sync and account", Lines.CloudAlert, "Problem", "Sync") else Go("Sync and account", Lines.Cloud, if (account != null) "On" else "Off", "Sync"),
         Go("Backup and data", Lines.Data, to = "Backup"),
     ), open)
     Muted("Daily ${com.dailytracker.app.BuildConfig.VERSION_NAME}", Modifier.align(Alignment.CenterHorizontally))

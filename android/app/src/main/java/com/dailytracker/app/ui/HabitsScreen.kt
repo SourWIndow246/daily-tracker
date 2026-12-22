@@ -1,6 +1,5 @@
 package com.dailytracker.app.ui
 
-import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
@@ -22,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dailytracker.app.DailyApp
@@ -145,7 +145,7 @@ private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open:
 /** One line in a card of its own. */
 @Composable
 fun Slip(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
-    Row(modifier.fillMaxWidth().paper(MaterialTheme.shapes.medium).heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+    Row(modifier.fillMaxWidth().rising().glass(MaterialTheme.shapes.medium).heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 
 @Composable
 private fun HabitLine(app: DailyApp, h: Habit, day: DateKey, today: DateKey, wso: Int, modifier: Modifier, onOpen: () -> Unit, onMenu: () -> Unit) {

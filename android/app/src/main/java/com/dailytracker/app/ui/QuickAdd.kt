@@ -2,19 +2,36 @@
 
 package com.dailytracker.app.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dailytracker.app.DailyApp
 import com.dailytracker.app.core.*
 import com.dailytracker.app.logic.*
+import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 private enum class Quick(val label: String, val icon: ImageVector) {
     Water("Water +1", Lines.Drops), Expense("Spent money", Lines.Wallet), Income("Got money", Lines.Banknote),
@@ -23,52 +40,74 @@ private enum class Quick(val label: String, val icon: ImageVector) {
     Journal("Journal", Lines.Journal), Focus("Start focus", Lines.Timer),
 }
 
-/** The + button: one tap for water, a dose or a focus timer, a short form for the rest. */
+/** What the + grows into: one tap for water, a dose or a focus timer; the rest open a short form. */
 @Composable
-fun QuickAdd(app: DailyApp, data: Snapshot, startWith: String?, onClosed: () -> Unit, onFocus: () -> Unit, onJournal: () -> Unit) {
+fun QuickGrid(app: DailyApp, data: Snapshot, onForm: (String) -> Unit, onFocus: () -> Unit, onJournal: () -> Unit, onDone: () -> Unit) {
     val today = todayKey()
-    var form by rememberSaveable { mutableStateOf(Quick.entries.firstOrNull { it.name == startWith }) }
     val dose = dosesFor(data, today, today, 0).firstOrNull { !it.taken }
-    FormSheet(form?.label ?: "Quick add", onClosed) { sheet ->
-        AnimatedContent(form, label = "quick") { f ->
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                when (f) {
-                    Quick.Expense -> EntryForm(app, data, "expenses", null, today, sheet)
-                    Quick.Income -> EntryForm(app, data, "incomes", null, today, sheet)
-                    Quick.Task -> TaskForm(app, null, today, sheet)
-                    Quick.Weight -> WeightForm(app, data, null, today, sheet)
-                    Quick.Workout -> WorkoutForm(app, null, today, sheet)
-                    Quick.Period -> PeriodForm(app, data.on("periodLogs", today).firstOrNull(), today, sheet)
-                    Quick.Nap -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NAP_PRESETS.forEach { m ->
-                            AssistChip({ app.edit { create("naps", "date" to today, "minutes" to m) }; app.say("${fmtMinutes(m)} nap added"); sheet.close() }, { Text(fmtMinutes(m)) }, enabled = !sheet.closing)
-                        }
-                    }
-                    else -> FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
-                        val shown = Quick.entries.filter { (it != Quick.Period || data.settings.cycleOn) && (it != Quick.Dose || dose != null) }
-                        shown.forEach { q ->
-                            Surface(
-                                {
-                                    when (q) {
-                                        Quick.Water -> { app.edit { addWater(today, 1) }; app.say("Water: ${(data.on("waterLogs", today).firstOrNull()?.int("glasses") ?: 0) + 1} of ${data.settings.waterGoal}"); sheet.close() }
-                                        Quick.Dose -> if (dose != null) { app.edit { setTaken(dose.med.id, today, dose.slot, true) }; app.say("${dose.med.medTitle} taken") { setTaken(dose.med.id, today, dose.slot, false) }; sheet.close() }
-                                        Quick.Focus -> { if (app.focus.value == null) app.beginFocus(data.settings.focusMinutes); onFocus(); sheet.close() }
-                                        Quick.Journal -> { onJournal(); sheet.close() }
-                                        else -> form = q
-                                    }
-                                },
-                                Modifier.weight(1f), enabled = !sheet.closing, shape = MaterialTheme.shapes.large, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Column(Modifier.heightIn(min = 84.dp).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-                                    Icon(q.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
-                                    Text(q.label, style = MaterialTheme.typography.labelLarge)
-                                }
-                            }
-                        }
-                        repeat((3 - shown.size % 3) % 3) { Spacer(Modifier.weight(1f)) }
-                    }
+    val shown = Quick.entries.filter { (it != Quick.Period || data.settings.cycleOn) && (it != Quick.Dose || dose != null) }
+    val across = if (LocalDensity.current.fontScale > 1.2f) 3 else 4
+    val rows = (shown.size + across - 1) / across
+    // A second tap while it closes must not add twice.
+    var used by remember { mutableStateOf(false) }
+    FlowRow(
+        Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp - 170).coerceAtLeast(150).dp).verticalScroll(rememberScrollState()).semantics { paneTitle = "Quick add" }.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
+        maxItemsInEachRow = across,
+    ) {
+        shown.forEachIndexed { i, q ->
+            // They spring out of the + button: the nearest first.
+            val order = (rows - 1 - i / across) * 2f + abs(i % across - (across - 1) / 2f)
+            Tile(q, order, Modifier.weight(1f)) {
+                if (used) return@Tile
+                used = true
+                onDone()
+                when (q) {
+                    Quick.Water -> { app.edit { addWater(today, 1) }; app.say("Water: ${(data.on("waterLogs", today).firstOrNull()?.int("glasses") ?: 0) + 1} of ${data.settings.waterGoal}") }
+                    Quick.Dose -> if (dose != null) { app.edit { setTaken(dose.med.id, today, dose.slot, true) }; app.say("${dose.med.medTitle} taken") { setTaken(dose.med.id, today, dose.slot, false) } }
+                    Quick.Focus -> { if (app.focus.value == null) app.beginFocus(data.settings.focusMinutes); onFocus() }
+                    Quick.Journal -> onJournal()
+                    else -> onForm(q.name)
                 }
             }
+        }
+        repeat((across - shown.size % across) % across) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun Tile(q: Quick, order: Float, modifier: Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val out = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { delay((order * 24).toLong()); out.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 380f)) }
+    Column(
+        modifier.graphicsLayer { val left = 1f - out.value; alpha = (out.value * 1.5f).coerceIn(0f, 1f); translationY = left * 44.dp.toPx(); scaleX = 1f - 0.35f * left; scaleY = scaleX }
+            .clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).heightIn(min = 84.dp).padding(horizontal = 2.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(46.dp).background(c.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) { Icon(q.icon, null, Modifier.size(22.dp), tint = c.primary) }
+        Text(q.label, color = c.onSurface, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium))
+    }
+}
+
+/** The short form for one of them. */
+@Composable
+fun QuickForm(app: DailyApp, data: Snapshot, name: String, onClosed: () -> Unit) {
+    val today = todayKey()
+    val q = Quick.entries.firstOrNull { it.name == name } ?: return
+    FormSheet(q.label, onClosed) { sheet ->
+        when (q) {
+            Quick.Expense -> EntryForm(app, data, "expenses", null, today, sheet)
+            Quick.Income -> EntryForm(app, data, "incomes", null, today, sheet)
+            Quick.Task -> TaskForm(app, null, today, sheet)
+            Quick.Weight -> WeightForm(app, data, null, today, sheet)
+            Quick.Workout -> WorkoutForm(app, null, today, sheet)
+            Quick.Period -> PeriodForm(app, data.on("periodLogs", today).firstOrNull(), today, sheet)
+            Quick.Nap -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NAP_PRESETS.forEach { m ->
+                    AssistChip({ app.edit { create("naps", "date" to today, "minutes" to m) }; app.say("${fmtMinutes(m)} nap added"); sheet.close() }, { Text(fmtMinutes(m)) }, enabled = !sheet.closing)
+                }
+            }
+            else -> Unit
         }
     }
 }
