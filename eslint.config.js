@@ -15,6 +15,7 @@ export default tseslint.config(
       'dev-dist',
       'brag-output*',
       'android',
+      'android-native',
     ],
   },
   {
