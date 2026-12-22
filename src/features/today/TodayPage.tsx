@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { AnimatePresence, animate, useReducedMotion } from 'motion/react'
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from 'motion/react'
 import { registry } from '@/app/registry'
 import { useSelectedDate } from '@/app/selectedDate'
 import { addDays, fromKey, todayKey } from '@/core/dates'
 import { useForDateStatus } from '@/core/repo'
 import { useSettingsStatus } from '@/core/settings'
 import { useDueHabits } from '@/features/habits/habits.due'
-import { CAN_ANIMATE, EASE_OUT } from '@/ui/motionTokens'
+import { cn } from '@/ui/cn'
+import { CAN_ANIMATE, EASE_OUT, spring } from '@/ui/motionTokens'
 import { SlidersHorizontal } from 'lucide-react'
 import { PauseBanner } from '@/features/habits/PauseBanner'
 import { resumePause, usePauseRows } from '@/features/habits/pauses.data'
@@ -17,6 +18,7 @@ import { TodayGrid } from './TodayGrid'
 import { TodayHeader } from './TodayHeader'
 import {
   dayProgress,
+  followSwipe,
   swipeDirection,
   visibleCards,
   widgetOfPart,
@@ -37,7 +39,8 @@ export function TodayPage() {
   // Until all four rows are this day's own, the progress is partly the previous day's.
   const settled = moodFresh && sleepFresh && waterFresh && journalFresh
   const start = useRef<{ x: number; y: number } | null>(null)
-  const content = useRef<HTMLDivElement>(null)
+  const x = useMotionValue(0)
+  const opacity = useMotionValue(1)
   const prevDate = useRef(date)
   const reduce = useReducedMotion()
   const [editing, setEditing] = useState(false)
@@ -48,19 +51,25 @@ export function TodayPage() {
     const dir = date > prevDate.current ? 1 : -1
     const changed = date !== prevDate.current
     prevDate.current = date
-    if (!changed || !CAN_ANIMATE || reduce || !content.current) return
-    void animate(
-      content.current,
-      { x: [dir * 20, 0], opacity: [0.35, 1] },
-      { duration: 0.22, ease: EASE_OUT },
-    )
-  }, [date, reduce])
+    if (!changed || !CAN_ANIMATE || reduce) return
+    // Mid-swipe the old day has already moved out with the finger; the new one comes in opposite it.
+    x.set(dir * (x.get() === 0 ? 20 : 48))
+    opacity.set(0.35)
+    const slide = animate(x, 0, { duration: 0.24, ease: EASE_OUT })
+    const fade = animate(opacity, 1, { duration: 0.24, ease: EASE_OUT })
+    return () => {
+      slide.stop()
+      fade.stop()
+    }
+  }, [date, reduce, x, opacity])
 
   const due = habitData?.due ?? []
   const waterDone = !!water && water.glasses >= settings.waterGoal
   const noHabits = habitData !== undefined && habitData.habits.length === 0
   // Anyone who already has a habit or a name is not new, whatever the flag says.
   const firstRun = ready && noHabits && !settings.onboarded && settings.name.trim() === ''
+  // Until it is known whether the welcome is needed, keep Today out of sight rather than flash it.
+  const deciding = !ready || (!settings.onboarded && habitData === undefined)
   // Cards can opt out for some people (the cycle card is only shown when the tracker is on)...
   const eligible = registry.todayWidgets.filter((w) => !w.when || w.when(settings))
   // ...and everyone can hide and reorder them (Edit Today).
@@ -83,13 +92,29 @@ export function TodayPage() {
     if ((e.target as Element).closest?.('[data-swipe-ignore]')) return
     if (e.pointerType === 'touch') start.current = { x: e.clientX, y: e.clientY }
   }
+  // The day moves with the finger once the drag is clearly sideways.
+  const onPointerMove = (e: PointerEvent) => {
+    const s = start.current
+    if (!s || !CAN_ANIMATE || reduce) return
+    const dx = followSwipe(e.clientX - s.x, e.clientY - s.y, date < todayKey())
+    if (dx === null && x.get() === 0) return
+    const to = dx ?? 0
+    x.set(to)
+    opacity.set(1 - Math.min(0.5, Math.abs(to) / 320))
+  }
+  const settleBack = () => {
+    if (x.get() === 0) return
+    void animate(x, 0, spring.snappy)
+    void animate(opacity, 1, { duration: 0.16 })
+  }
   const onPointerUp = (e: PointerEvent) => {
     const s = start.current
     start.current = null
     if (!s) return
     const dir = swipeDirection(e.clientX - s.x, e.clientY - s.y)
     if (dir === 'right') setDate(addDays(date, -1))
-    if (dir === 'left' && date < todayKey()) setDate(addDays(date, 1))
+    else if (dir === 'left' && date < todayKey()) setDate(addDays(date, 1))
+    else settleBack()
   }
 
   // When onboarding ends, move focus to Today; the welcome overlay (and its focused heading) is on its way out.
@@ -103,13 +128,15 @@ export function TodayPage() {
     <div
       ref={page}
       tabIndex={-1}
-      inert={firstRun}
-      aria-hidden={firstRun || undefined}
-      className="touch-pan-y outline-none"
+      inert={firstRun || deciding}
+      aria-hidden={firstRun || deciding || undefined}
+      className={cn('touch-pan-y outline-none', deciding && 'opacity-0')}
       onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={() => {
         start.current = null
+        settleBack()
       }}
     >
       <TodayHeader
@@ -123,7 +150,7 @@ export function TodayPage() {
         progress={progress}
         settled={settled}
       />
-      <div ref={content}>
+      <motion.div style={{ x, opacity }}>
         <PauseBanner
           pause={habitData?.paused ?? null}
           canResume={isToday}
@@ -147,7 +174,7 @@ export function TodayPage() {
             Edit Today
           </button>
         </div>
-      </div>
+      </motion.div>
       <EditTodaySheet
         open={editing}
         onOpenChange={setEditing}

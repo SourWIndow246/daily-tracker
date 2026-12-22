@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { ListChecks, Plus, Timer } from 'lucide-react'
 import { todayKey } from '@/core/dates'
 import { remove, restore, update, useRows } from '@/core/repo'
@@ -6,6 +7,7 @@ import type { Task } from '@/core/types'
 import * as haptics from '@/core/haptics'
 import { AnimatedList } from '@/ui/AnimatedList'
 import { Button } from '@/ui/Button'
+import { CAN_ANIMATE, DURATION, EASE_OUT } from '@/ui/motionTokens'
 import { EmptyState } from '@/ui/EmptyState'
 import { PageHeader } from '@/ui/PageHeader'
 import { Sheet } from '@/ui/Sheet'
@@ -30,6 +32,9 @@ const TITLES: Record<TaskBucket, string> = {
   done: 'Done',
 }
 
+/** How long a ticked task stays put, so the tick is seen before the row moves to its new group. */
+const SETTLE_MS = 420
+
 export default function TasksPage() {
   const tasks = useRows('tasks')
   const sessions = useFocusSessions()
@@ -40,10 +45,33 @@ export default function TasksPage() {
   const { toast } = useToast()
   const [now] = useState(() => Date.now())
   const today = todayKey()
+  // Tasks just ticked, still shown in the group they are leaving.
+  const [leaving, setLeaving] = useState<ReadonlyMap<string, TaskBucket>>(new Map())
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
+  useEffect(() => {
+    const pending = timers.current
+    return () => pending.forEach(clearTimeout)
+  }, [])
+
+  function onToggle(t: Task, from: TaskBucket) {
+    if (CAN_ANIMATE && t.doneAt === null) {
+      setLeaving((m) => new Map(m).set(t.id, from))
+      const timer = setTimeout(() => {
+        timers.current.delete(timer)
+        setLeaving((m) => {
+          const next = new Map(m)
+          next.delete(t.id)
+          return next
+        })
+      }, SETTLE_MS)
+      timers.current.add(timer)
+    }
+    void toggleTask(t)
+  }
 
   if (!tasks) return <Skeleton className="h-40 w-full" />
 
-  const groups = groupTasks(tasks, today)
+  const groups = groupTasks(tasks, today, leaving)
   const stats = totals(sessions ?? [], today, weekStartsOn)
   const taskMinutes = perTask(sessions ?? [])
   const clearable = groups.done.filter((t) => isClearable(t, now))
@@ -99,14 +127,24 @@ export default function TasksPage() {
           action={<Button onClick={() => setAdding(true)}>Add your first task</Button>}
         />
       ) : (
-        <div className="flex flex-col gap-5">
+        <AnimatePresence initial={false}>
           {BUCKET_ORDER.filter((k) => groups[k].length > 0).map((k) => (
-            <section key={k} aria-labelledby={`tasks-${k}`}>
+            // A group opens with its first task and closes with its last. The side room is for shadows.
+            <motion.section
+              key={k}
+              aria-labelledby={`tasks-${k}`}
+              initial={CAN_ANIMATE ? { opacity: 0, height: 0 } : false}
+              animate={{ opacity: 1, height: 'auto' }}
+              {...(CAN_ANIMATE ? { exit: { opacity: 0, height: 0 } } : {})}
+              transition={{ duration: DURATION.base, ease: EASE_OUT }}
+              className="-mx-2 overflow-hidden px-2 pb-5"
+            >
               <h2 id={`tasks-${k}`} className="mb-2 flex items-baseline gap-2 text-lg">
                 {TITLES[k]}
                 <span className="tabular text-sm text-ink-muted">{groups[k].length}</span>
               </h2>
               <AnimatedList
+                collapse
                 className="shadow-1 overflow-hidden rounded-lg border border-line bg-surface"
                 itemClassName="border-b border-line last:border-b-0"
                 items={groups[k]}
@@ -115,7 +153,7 @@ export default function TasksPage() {
                   <TaskRow
                     task={t}
                     bucket={k}
-                    onToggle={(x) => void toggleTask(x)}
+                    onToggle={(x) => onToggle(x, k)}
                     onEdit={setEditing}
                     onDelete={(x) => void onDelete(x)}
                     focusMinutes={taskMinutes.get(t.id) ?? 0}
@@ -128,9 +166,9 @@ export default function TasksPage() {
                   Clear done older than 30 days ({clearable.length})
                 </Button>
               )}
-            </section>
+            </motion.section>
           ))}
-        </div>
+        </AnimatePresence>
       )}
       <Button variant="ghost" className="mt-4" onClick={() => setLengths(true)}>
         Focus timer lengths

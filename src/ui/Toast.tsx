@@ -50,6 +50,8 @@ const ACTION_MIN_MS = 10000
 function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) => void }) {
   const { id, ms } = item
   const [paused, setPaused] = useState(false)
+  // Slides in from the edge it sits against: the top on phones, the bottom on laptops.
+  const [from] = useState(() => (window.innerWidth < 1024 ? -16 : 16))
   const remaining = useRef(ms)
   const bar = useRef<HTMLSpanElement>(null)
   const barAnim = useRef<Animation | null>(null)
@@ -86,11 +88,11 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 16, scale: 0.96 }}
+      initial={{ opacity: 0, y: from, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={
         CAN_ANIMATE
-          ? { opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.14, ease: EASE_IN } }
+          ? { opacity: 0, y: from / 2, scale: 0.98, transition: { duration: 0.14, ease: EASE_IN } }
           : undefined
       }
       transition={spring.snappy}
@@ -156,7 +158,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-6">
+      {/* Phones: at the top, clear of open sheets, the keyboard and the tab bar. */}
+      <div className="pointer-events-none fixed inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] z-[60] flex flex-col items-center gap-2 px-4 lg:top-auto lg:bottom-6">
         {/* Polite live region for info/success; errors get their own assertive role="alert" region. */}
         <div role="status" aria-live="polite" className="flex w-full flex-col items-center gap-2">
           {render(items.filter((i) => i.tone !== 'error'))}

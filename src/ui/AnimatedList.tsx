@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import type { Key, ReactNode } from 'react'
 import { cn } from './cn'
-import { CAN_ANIMATE, EASE_IN, spring } from './motionTokens'
+import { CAN_ANIMATE, DURATION, EASE_IN, EASE_OUT, spring } from './motionTokens'
 
 export interface AnimatedListProps<T> {
   items: readonly T[]
@@ -10,6 +10,11 @@ export interface AnimatedListProps<T> {
   /** Rendered as a <ul>; each item is an <li>. */
   className?: string
   itemClassName?: string
+  /**
+   * Rows open and close their height instead of sliding, so whatever is around the list moves with
+   * them. For rows that leave one list for another; the rows do not animate a change of order.
+   */
+  collapse?: boolean
   /** Accessible name for the list, if it needs one. */
   label?: string
 }
@@ -21,6 +26,7 @@ export function AnimatedList<T>({
   renderItem,
   className,
   itemClassName,
+  collapse,
   label,
 }: AnimatedListProps<T>) {
   if (!CAN_ANIMATE) {
@@ -31,6 +37,26 @@ export function AnimatedList<T>({
             {renderItem(it)}
           </li>
         ))}
+      </ul>
+    )
+  }
+  if (collapse) {
+    return (
+      <ul className={className} aria-label={label}>
+        <AnimatePresence initial={false}>
+          {items.map((it) => (
+            <motion.li
+              key={getKey(it)}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: DURATION.base, ease: EASE_OUT }}
+              className={cn('overflow-hidden', itemClassName)}
+            >
+              {renderItem(it)}
+            </motion.li>
+          ))}
+        </AnimatePresence>
       </ul>
     )
   }

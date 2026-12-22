@@ -58,7 +58,7 @@ function Item({ item, quiet }: { item: OnThisDayItem; quiet?: boolean }) {
 /** Journal page: a section of the old entries, each readable in full. Renders nothing when there are none. */
 export function OnThisDaySection({ date }: { date: DateKey }) {
   const items = useOnThisDay(date)
-  if (items.length === 0) return null
+  if (!items || items.length === 0) return null
   return (
     <section aria-labelledby="otd-h" className="mt-8 flex flex-col gap-1">
       <h2 id="otd-h" className="flex items-center gap-2 text-lg">
@@ -77,7 +77,7 @@ export function OnThisDaySection({ date }: { date: DateKey }) {
 /** Today: one quiet line per match under the journal row, nothing at all otherwise. */
 export function OnThisDayLine({ date }: { date: DateKey }) {
   const items = useOnThisDay(date)
-  if (items.length === 0) return null
+  if (!items || items.length === 0) return null
   return (
     <div className="mt-1 border-t border-line pt-1">
       <p className="sr-only">On this day</p>

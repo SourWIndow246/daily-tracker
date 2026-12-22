@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react'
+import { memo, Suspense, useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router'
 import { Plus } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -13,6 +13,7 @@ import { QuickAddSheet } from './QuickAddSheet'
 import { SyncIndicator } from './SyncIndicator'
 import { useRegistry, type NavEntry } from './registry'
 import { quickAddFromState } from './shortcuts'
+import { useScrollMemory } from './useScrollMemory'
 
 /** True once the page has scrolled, so sticky bars can show their hairline only then. */
 function useScrolled(threshold = 4): boolean {
@@ -32,7 +33,9 @@ const intent = (path: string) => {
   return { onPointerEnter: go, onTouchStart: go, onFocus: go }
 }
 
-function SidebarLink({ item }: { item: NavEntry }) {
+// Memoised, like Tab: opening quick-add re-renders the shell, and each sliding indicator would
+// measure the page again (a forced style pass over the whole document).
+const SidebarLink = memo(function SidebarLink({ item }: { item: NavEntry }) {
   return (
     <NavLink
       to={item.path}
@@ -61,11 +64,11 @@ function SidebarLink({ item }: { item: NavEntry }) {
       )}
     </NavLink>
   )
-}
+})
 
 const tabClass = 'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs'
 
-function Tab({ item, pathname }: { item: NavEntry; pathname: string }) {
+const Tab = memo(function Tab({ item, pathname }: { item: NavEntry; pathname: string }) {
   const owned = item.alsoActiveOn.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   return (
     <NavLink
@@ -78,7 +81,7 @@ function Tab({ item, pathname }: { item: NavEntry; pathname: string }) {
       className={({ isActive }) =>
         cn(
           tabClass,
-          'transition-colors duration-150 active:scale-95',
+          'transition-[color,scale] duration-150 ease-(--ease-out) active:scale-95 motion-reduce:active:scale-100',
           isActive || owned ? 'font-semibold text-accent' : 'text-ink-muted',
         )
       }
@@ -109,7 +112,7 @@ function Tab({ item, pathname }: { item: NavEntry; pathname: string }) {
       }}
     </NavLink>
   )
-}
+})
 
 export function Layout() {
   const [quickOpen, setQuickOpen] = useState(false)
@@ -120,6 +123,7 @@ export function Layout() {
   const outlet = useOutlet()
   const registry = useRegistry()
   const scrolled = useScrolled()
+  useScrollMemory()
 
   // An app shortcut ("Add task", "Log weight") asks for the sheet open on one item, via router
   // state. Handled once per navigation, then the state is cleared so reload/back never re-open it.

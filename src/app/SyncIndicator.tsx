@@ -55,7 +55,7 @@ export function SyncIndicator({ className }: { className?: string }) {
         onClick={() => setOpen(true)}
         aria-label={`Sync status: ${label}. Tap for details`}
         className={cn(
-          '-mx-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm transition-colors hover:bg-surface-2 active:scale-[0.98]',
+          '-mx-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm transition-[color,background-color,scale] duration-150 hover:bg-surface-2 active:scale-[0.98]',
           status === 'error' ? 'text-danger' : 'text-ink-muted',
           className,
         )}

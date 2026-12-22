@@ -55,6 +55,25 @@ describe('Sheet', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByRole('button', { name: 'opener' })).toHaveFocus())
   })
+  it('keeps its last content while closing, and follows changes while open', () => {
+    const at = (open: boolean, body: string | null) => (
+      <Sheet open={open} onOpenChange={() => {}} title={body ?? ''}>
+        {body && <p>{body}</p>}
+      </Sheet>
+    )
+    // jsdom reports no exit animation, so give the sheet one and the closing state can be seen.
+    const style = document.createElement('style')
+    style.textContent =
+      ".sheet-content[data-state='open']{animation-name:in} .sheet-content[data-state='closed']{animation-name:out}"
+    document.head.append(style)
+    const { rerender } = render(at(true, 'first'))
+    rerender(at(true, 'second'))
+    expect(screen.getByRole('dialog', { name: 'second' })).toBeInTheDocument()
+    rerender(at(false, null))
+    const leaving = document.querySelector('.sheet-content')
+    expect(leaving).toHaveTextContent('second')
+    style.remove()
+  })
   it('falls back to <main> when the opener is gone', async () => {
     function Host() {
       const [open, setOpen] = useState(false)

@@ -169,6 +169,18 @@ export function swipeDirection(dx: number, dy: number): 'left' | 'right' | null 
   return dx < 0 ? 'left' : 'right'
 }
 
+const FOLLOW_START = 10
+
+/**
+ * How far the day's content follows a finger that has moved (dx, dy): null until the drag is
+ * clearly sideways. There is no day after today, so that way only gives a little.
+ */
+export function followSwipe(dx: number, dy: number, canGoForward: boolean): number | null {
+  if (Math.abs(dx) < FOLLOW_START || Math.abs(dx) < Math.abs(dy) * 1.5) return null
+  const past = dx - Math.sign(dx) * FOLLOW_START // no jump when it starts to follow
+  return past * (dx < 0 && !canGoForward ? 0.15 : 0.7)
+}
+
 /** DOM id of a Today card, so the checklist and shortcuts can scroll to it. */
 export const cardAnchor = (widgetId: string): string => `card-${widgetId}`
 

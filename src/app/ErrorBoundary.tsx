@@ -10,6 +10,10 @@ interface State {
   error: Error | null
 }
 
+/** A screen's code did not arrive (offline, or replaced by a newer release). */
+const LOAD_ERROR =
+  /dynamically imported module|importing a module script failed|unable to preload|ChunkLoadError/i
+
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null }
 
@@ -27,6 +31,21 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.error) return this.props.children
+    // React keeps a failed lazy load for good, so rendering again can never fix it: reload instead.
+    if (LOAD_ERROR.test(this.state.error.message)) {
+      return (
+        <div
+          role="alert"
+          className="flex flex-col items-start gap-3 rounded-lg border border-line bg-surface p-6"
+        >
+          <h2 className="text-xl">This screen did not load</h2>
+          <p className="text-ink-muted">
+            Your data is safe on this device. Check your connection, then reload.
+          </p>
+          <Button onClick={() => window.location.reload()}>Reload</Button>
+        </div>
+      )
+    }
     return (
       <div
         role="alert"

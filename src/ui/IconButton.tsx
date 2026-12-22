@@ -31,7 +31,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-[background-color,box-shadow,color] duration-150',
+        'inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-[background-color,box-shadow,color,scale] duration-150 ease-(--ease-out)',
         'active:scale-95 active:shadow-inset motion-reduce:active:scale-100',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
