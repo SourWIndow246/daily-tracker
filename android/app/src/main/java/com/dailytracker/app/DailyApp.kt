@@ -53,6 +53,9 @@ class DailyApp : Application() {
     val dayMoment = DayMoment()
     var arrived = false
 
+    /** Counts up each time there is something to cheer. */
+    val cheers = MutableStateFlow(0)
+
     /** The medal dropping in right now, for a streak of 30 or more. */
     val medal = MutableStateFlow<Medal?>(null)
     private val celebrated = HashSet<String>()

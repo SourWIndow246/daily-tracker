@@ -1,60 +1,64 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalLayoutApi::class)
 
 package com.dailytracker.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailytracker.app.DailyApp
+import com.dailytracker.app.SyncState
 import com.dailytracker.app.core.DateKey
 import com.dailytracker.app.core.Snapshot
 import com.dailytracker.app.core.date
@@ -62,7 +66,6 @@ import com.dailytracker.app.core.plusDays
 import com.dailytracker.app.core.str
 import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.*
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -71,12 +74,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 private const val DAYS_BACK = 90
 private const val DAYS_AHEAD = 3
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", Locale.UK)
-private val FULL = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)
 
 /** Worked out off the main thread; keeps showing the last answer until the next is ready. */
 @Composable
@@ -86,197 +87,195 @@ private fun dayOf(data: Snapshot, date: DateKey): Day? =
 @Composable
 fun TodayScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
     var today by rememberSaveable { mutableStateOf(todayKey()) }
-    var date by rememberSaveable { mutableStateOf(today) }
     var checklist by rememberSaveable { mutableStateOf(false) }
+    val pager = rememberPagerState(initialPage = DAYS_BACK) { DAYS_BACK + 1 }
+    val fold = rememberSaveable(saver = Fold.Saver) { Fold() }
+    val lists = remember { HashMap<Int, LazyListState>() }
+    // A phone on its side has no height for the sky: it stays folded, with the days beside it.
+    val short = LocalConfiguration.current.screenHeightDp < 480
+    SideEffect { fold.shut = short }
     val scope = rememberCoroutineScope()
-    val list = rememberLazyListState()
     val view = LocalView.current
+    fun dateAt(page: Int) = today.plusDays(page - DAYS_BACK)
+    fun go(page: Int) { scope.launch { pager.animateScrollToPage(page, animationSpec = spring(dampingRatio = 0.86f, stiffness = 260f)) } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         // A new day since the app was last open: start on it.
         val now = todayKey()
-        if (now != today) { today = now; date = now }
+        if (now != today) { today = now; scope.launch { pager.scrollToPage(DAYS_BACK) } }
     }
     // The forecast is looked at now and then while Today is open; it asks only when one is due.
     LaunchedEffect(Unit) { while (true) { app.weather.refresh(app.ready().settings.weatherLocation); delay(5 * 60_000) } }
+    val date = dateAt(pager.currentPage)
     val day = dayOf(data, date)
-    val latest by rememberUpdatedState(day)
     var party by remember { mutableStateOf(false) }
     val full = (day?.progress ?: 0f) >= 1f
     LaunchedEffect(day?.date, full, today) {
         if (day != null && day.date == today && app.dayMoment.seen(today, full)) {
             view.tick(true)
             app.say("Day complete. Nicely done.")
+            fold.rest(0f)
             party = true
+            app.cheers.value++
         }
     }
     val offered by produceState<String?>(null, data, today) { value = withContext(Dispatchers.Default) { recapOffer(data, today) } }
     val weather by app.weather.now.collectAsStateWithLifecycle()
     val offer by app.weather.offer.collectAsStateWithLifecycle()
-    val shift = remember { Animatable(0f) }
+    val sync by app.sync.collectAsStateWithLifecycle()
+    val account by app.account.collectAsStateWithLifecycle()
+    fun extras(page: Int) = if (page != DAYS_BACK) emptyList() else listOfNotNull(
+        "sync".takeIf { account != null && sync is SyncState.Failed }, "weather".takeIf { offer && data.settings.weatherLocation == null }, "recap".takeIf { offered != null },
+    )
 
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-        val wide = constraints.maxWidth.toFloat()
-        val earliest = today.plusDays(-DAYS_BACK)
-        // The old day leaves the way you swipe, the new one comes in from the other side.
-        fun go(to: DateKey) {
-            if (to == date || to > today || to < earliest) return
-            val way = if (to > date) -1 else 1
-            view.tick()
-            scope.launch {
-                shift.animateTo(way * wide * 0.4f, tween(120, easing = FastOutLinearInEasing))
-                date = to
-                withTimeoutOrNull(500) { snapshotFlow { latest?.date }.first { it == to } }
-                shift.snapTo(-way * wide * 0.25f)
-                shift.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 380f))
-            }
-        }
-        val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
-        val drag = rememberDraggableState { by -> scope.launch { shift.snapTo(shift.value + by * if (date == today && shift.value + by < 0) 0.15f else 0.75f) } }
-        val cards = day?.let { d -> d.cards.filter { d.has(it) } }.orEmpty()
-        LazyColumn(
-            Modifier.fillMaxSize().draggable(drag, Orientation.Horizontal, onDragStopped = { speed ->
-                val way = if (shift.value > threshold || (speed > 1200 && shift.value > 0)) -1 else if (shift.value < -threshold || (speed < -1200 && shift.value < 0)) 1 else 0
-                val to = date.plusDays(way)
-                if (way != 0 && to in earliest..today) go(to) else scope.launch { shift.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 460f)) }
-            }),
-            list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item("island") {
-                Island(date, date == today, weather, data.settings.weatherLocation?.str("name").orEmpty(), offer && data.settings.weatherLocation == null, { open("Weather") }) { app.weather.dismiss() }
-            }
-            item("greeting") { Greeting(day, data.settings.name, date, date == today, party, { party = false }) { checklist = true } }
-            item("days") { DayStrip(date, today, ::go) }
-            if (date == today && offered != null) item("recap") { RecapCard(offered!!, "Last month in a few slides", open) }
-            items(cards, { it }) { card ->
-                Box(Modifier.animateItem().arriving(app, cards.indexOf(card)).graphicsLayer { translationX = shift.value; alpha = 1f - (abs(shift.value) / (wide * 0.4f)).coerceIn(0f, 1f) }) {
-                    // Everything half typed belongs to its own day.
-                    if (day != null) key(day.date) { DayCard(app, data, day, card, open) }
-                }
-            }
-            item("edit") {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TextButton({ open("Cards") }) {
-                        Icon(Lines.Sliders, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Edit Today", Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-        if (checklist && day != null) FormSheet("Today's checklist", { checklist = false }) { sheet ->
-            Muted(day.progressLine)
-            Column {
-                day.parts.forEach { p ->
-                    PressRow({ sheet.close(); scope.launch { list.animateScrollToItem((if (offered != null && date == today) 4 else 3) + cards.indexOf(p.card).coerceAtLeast(0)) } }) {
-                        Tick(p.done >= 1, MaterialTheme.colorScheme.primary)
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(p.label, fontWeight = FontWeight.Medium)
-                            Muted(if (p.done >= 1) "Done" else if (p.done > 0) "${Math.round(p.done * 100)}% done" else "To do")
-                        }
-                        Arrow()
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Greeting(day: Day?, name: String, date: DateKey, isToday: Boolean, celebrate: Boolean, onCelebrated: () -> Unit, onRing: () -> Unit) = Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    // The last thing for today was done. When the ring is off screen then, it plays as soon as it is back.
-    val party = remember { Animatable(1f) }
+    // A page swept to is ready at its top, under the whole sky; one left half read stays folded.
+    LaunchedEffect(pager.settledPage) { lists[pager.settledPage]?.let { if (it.firstVisibleItemIndex == 0 && it.firstVisibleItemScrollOffset == 0) fold.rest(0f) } }
+    // The keyboard needs the room.
+    val typing = WindowInsets.isImeVisible
+    LaunchedEffect(typing) { if (typing) fold.rest(fold.most) }
+    val opened = remember { pager.currentPage }
+    val entrance = LocalEntrance.current
     val move = mayMove()
-    LaunchedEffect(celebrate) {
-        if (!celebrate) return@LaunchedEffect
-        if (move) { party.snapTo(0f); party.animateTo(1f, tween(900, easing = LinearEasing)) }
-        onCelebrated()
-    }
-    val rise = { ((party.value - 0.5f) / 0.28f).coerceIn(0f, 1f) }
-    Column(Modifier.weight(1f).padding(end = 12.dp).graphicsLayer { if (party.value < 1f) { translationY = (1f - rise()) * 4.dp.toPx(); alpha = 0.4f + 0.6f * rise() } }) {
-        Text(greeting(LocalTime.now().hour, name), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-        Muted(if (isToday) day?.progressLine ?: " " else "${date.date().format(FULL)} (past day)")
-    }
-    val percent = "${Math.round((day?.progress ?: 0f) * 100)}%"
-    Box(contentAlignment = Alignment.Center) {
-    Box(
-        Modifier.graphicsLayer { scaleX = 1f + 0.1f * kotlin.math.sin((party.value / 0.5f).coerceIn(0f, 1f) * Math.PI).toFloat(); scaleY = scaleX }.size(66.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRing).clearAndSetSemantics { contentDescription = "$percent of the day done. Show checklist"; onClick { onRing(); true } },
-        contentAlignment = Alignment.Center,
-    ) {
-        val accent = MaterialTheme.colorScheme.primary
-        val track = MaterialTheme.colorScheme.outlineVariant
-        val shares = day?.parts.orEmpty().map { p -> key(p.card) { animateFloatAsState(p.done.toFloat(), spring(dampingRatio = 0.8f, stiffness = 120f), label = "part").value } }
-        Canvas(Modifier.fillMaxSize()) {
-            val thick = 6.5.dp.toPx()
-            drawCircle(accent.copy(alpha = 0.10f), size.minDimension / 2 - thick)
-            val n = maxOf(1, shares.size)
-            val gap = if (n > 1) 15f else 0f
-            val slot = 360f / n
-            val box = Size(size.width - thick, size.height - thick)
-            for (i in 0 until n) {
-                val from = -90 + i * slot + gap / 2
-                val stroke = Stroke(thick, cap = if (n > 1) StrokeCap.Round else StrokeCap.Butt)
-                drawArc(track, from, slot - gap, false, Offset(thick / 2, thick / 2), box, style = stroke)
-                shares.getOrNull(i)?.takeIf { it > 0.01f }?.let { drawArc(accent, from, (slot - gap) * it.coerceAtMost(1f), false, Offset(thick / 2, thick / 2), box, style = stroke) }
+
+    Column(Modifier.fillMaxSize().imePadding().nestedScroll(fold)) {
+        // Up and down on the sky scrolls the page under it.
+        val scrolls = Modifier.scrollable(rememberScrollableState { by -> -(lists[pager.currentPage]?.dispatchRawDelta(-by) ?: 0f) }, Orientation.Vertical)
+        val sky = @Composable { SkyHeader(day, data.settings.name, date, date == today, fold, weather, data.settings.weatherLocation?.str("name").orEmpty(), party, { party = false }, { open("Weather") }) { checklist = true } }
+        if (short) Row(scrolls, verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { sky() }; Box(Modifier.weight(1f)) { DayStrip(pager, today, ::go) } }
+        else Column(scrolls) { sky(); DayStrip(pager, today, ::go) }
+        // The page itself follows the finger; the platform handles flings and overscroll.
+        HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1, key = { dateAt(it) }, verticalAlignment = Alignment.Top) { page ->
+            val list = rememberLazyListState()
+            DisposableEffect(page) { lists[page] = list; onDispose { lists.remove(page) } }
+            val shown = dayOf(data, dateAt(page))
+            CompositionLocalProvider(LocalEntrance provides entrance.takeIf { page == opened }, LocalFront provides (pager.currentPage == page)) {
+                LazyColumn(
+                    // Days pass like cards in a stack: the one leaving sinks back and turns a little.
+                    Modifier.fillMaxSize().graphicsLayer {
+                        val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                        if (move && off != 0f) { val far = abs(off); scaleX = 1f - 0.10f * far; scaleY = scaleX; alpha = 1f - 0.5f * far; rotationY = 14f * off; cameraDistance = 16f; transformOrigin = TransformOrigin(if (off > 0) 1f else 0f, 0.35f) }
+                    }.fadeEdges(top = true, bottom = true),
+                    list, PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (shown == null) return@LazyColumn
+                    items(extras(page), { it }) { what ->
+                        when (what) {
+                            "sync" -> LinkCard("Your data is safe on this phone", "Sync problem", Lines.CloudAlert) { open("Sync") }
+                            "weather" -> WeatherOffer({ open("Weather") }) { app.weather.dismiss() }
+                            else -> offered?.let { RecapCard(it, "Last month in a few slides", open) }
+                        }
+                    }
+                    items(shown.cards.filter { shown.has(it) }, { it }) { card ->
+                        Box(Modifier.animateItem().then(if (move) Modifier.lifting(list, card) else Modifier)) { DayCard(app, data, shown, card, open) }
+                    }
+                    item("edit") {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            TextButton({ open("Cards") }) {
+                                Icon(Lines.Sliders, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Edit Today", Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
             }
         }
-        Text(percent, style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp))
-        // A shine across the ring.
-        if (party.value < 1f) Canvas(Modifier.matchParentSize()) {
-            val t = ((party.value - 0.22f) / 0.55f).coerceIn(0f, 1f)
-            val x = size.width * (2.4f * t - 1.2f)
-            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.7f), Color.Transparent), Offset(x, 0f), Offset(x + size.width, size.height * 0.25f)), alpha = kotlin.math.sin(t * Math.PI).toFloat())
-        }
     }
-        Burst({ ((party.value - 0.1f) / 0.6f).coerceIn(0f, 1f) }, listOf(MaterialTheme.colorScheme.primary, categoryColor("emerald", isDarkNow())), 34.dp, 54.dp, Modifier.size(66.dp))
+    LaunchedEffect(Unit) { delay(900); app.arrived = true }
+    if (checklist && day != null) FormSheet("Today's checklist", { checklist = false }) { sheet ->
+        Muted(day.progressLine)
+        Column {
+            day.parts.forEach { p ->
+                PressRow({
+                    sheet.close()
+                    val at = extras(pager.currentPage).size + day.cards.filter { day.has(it) }.indexOf(p.card).coerceAtLeast(0)
+                    scope.launch { launch { fold.rest(fold.most) }; lists[pager.currentPage]?.animateScrollToItem(at) }
+                }) {
+                    Tick(p.done >= 1, MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(p.label, fontWeight = FontWeight.Medium)
+                        Muted(if (p.done >= 1) "Done" else if (p.done > 0) "${Math.round(p.done * 100)}% done" else "To do")
+                    }
+                    Arrow()
+                }
+            }
+        }
     }
 }
 
-/** The days around the chosen one, which sits in the middle. Those to come are shown but cannot be opened. */
+/** Whether what is drawn here is on the page in front, and not on the day waiting beside it. */
+val LocalFront = compositionLocalOf { true }
+
+/** A card stands up out of the foot of the page as it is scrolled in. */
+private fun Modifier.lifting(list: LazyListState, key: String) = graphicsLayer {
+    val page = list.layoutInfo
+    val top = page.visibleItemsInfo.firstOrNull { it.key == key }?.offset ?: return@graphicsLayer
+    val left = 1f - ((page.viewportEndOffset - page.afterContentPadding - top) / 110.dp.toPx()).coerceIn(0f, 1f)
+    if (left == 0f) return@graphicsLayer
+    val eased = left * left
+    scaleX = 1f - 0.09f * eased; scaleY = scaleX
+    translationY = 22.dp.toPx() * eased
+    rotationX = -18f * eased
+    cameraDistance = 14f
+    alpha = 1f - 0.45f * eased
+    transformOrigin = TransformOrigin(0.5f, 0f)
+}
+
 @Composable
-private fun DayStrip(selected: DateKey, today: DateKey, onPick: (DateKey) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+private fun WeatherOffer(onOpen: () -> Unit, onDismiss: () -> Unit) = Row(Modifier.fillMaxWidth().rising().glass(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onOpen).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Icon(Lines.CloudSun, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+    Text("Show the weather in the sky", Modifier.weight(1f).padding(vertical = 8.dp), fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+    IconButton(onDismiss) { Icon(Lines.Close, "Do not offer weather", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+/**
+ * The days around the chosen one, which sits in the middle. The mark behind it moves with the page, under
+ * the same finger. Days to come are shown but cannot be opened.
+ */
+@Composable
+private fun DayStrip(pager: PagerState, today: DateKey, onPick: (Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
     val each = maxWidth / 7
-    val eachPx = constraints.maxWidth / 7
+    val eachPx = constraints.maxWidth / 7f
     val first = today.plusDays(-DAYS_BACK)
-    val at = daysBetween(first, selected)
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = maxOf(0, at - 3))
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = maxOf(0, pager.currentPage - 3))
     val scope = rememberCoroutineScope()
-    LaunchedEffect(at) { state.animateScrollToItem(maxOf(0, at - 3)) }
-    LazyRow(Modifier.fillMaxWidth(), state) {
+    val at = { pager.currentPage + pager.currentPageOffsetFraction }
+    LaunchedEffect(eachPx) {
+        snapshotFlow { at() }.collect { p -> if (pager.isScrollInProgress) (p - 3).coerceAtLeast(0f).let { state.scrollToItem(it.toInt(), ((it - it.toInt()) * eachPx).toInt()) } }
+    }
+    LaunchedEffect(pager.settledPage) { state.animateScrollToItem(maxOf(0, pager.settledPage - 3)) }
+    val c = MaterialTheme.colorScheme
+    LazyRow(
+        Modifier.fillMaxWidth().drawBehind {
+            val from = (at() - state.firstVisibleItemIndex) * eachPx - state.firstVisibleItemScrollOffset
+            // Between two days it stretches towards the next.
+            val way = pager.currentPageOffsetFraction
+            val more = eachPx * 0.9f * abs(way) * (1f - abs(way))
+            val gap = 4.dp.toPx()
+            clipRect { drawRoundRect(c.primary, Offset(from + gap - more / 2, more * 0.12f), Size(eachPx - 2 * gap + more, size.height - more * 0.24f), CornerRadius(18.dp.toPx())) }
+        },
+        state,
+    ) {
         items(DAYS_BACK + DAYS_AHEAD + 1, key = { first.plusDays(it) }) { i ->
             val key = first.plusDays(i)
-            val on = key == selected
             val later = key > today
-            val c = MaterialTheme.colorScheme
-            val lit by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 420f), label = "day")
+            val on by remember(i) { derivedStateOf { pager.currentPage == i } }
+            fun ink(rest: Color) = ColorProducer { lerp(c.onPrimary, rest, abs(at() - i).coerceIn(0f, 1f)) }
             Column(
-                Modifier.width(each).padding(horizontal = 4.dp).clip(MaterialTheme.shapes.medium).selectable(on, enabled = !later, role = Role.Tab) { onPick(key) }.heightIn(min = 50.dp),
+                Modifier.width(each).padding(horizontal = 4.dp).clip(MaterialTheme.shapes.medium).selectable(on, enabled = !later, role = Role.Tab) { onPick(i) }.heightIn(min = 52.dp).padding(vertical = 6.dp).alpha(if (later) 0.45f else 1f),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Box(Modifier.matchParentSize().graphicsLayer { alpha = lit.coerceIn(0f, 1f); scaleX = 0.8f + 0.2f * lit; scaleY = scaleX }.clip(MaterialTheme.shapes.medium).background(c.primary))
-                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).alpha(if (later) 0.45f else 1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(key.date().format(WEEKDAY), color = if (on) c.onPrimary else c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        Text("${key.date().dayOfMonth}", color = if (on) c.onPrimary else if (key == today) c.primary else c.onSurface, style = MaterialTheme.typography.titleSmall)
-                    }
-                }
+                BasicText(key.date().format(WEEKDAY), color = ink(c.onSurfaceVariant), style = MaterialTheme.typography.labelSmall)
+                BasicText("${key.date().dayOfMonth}", color = ink(if (key == today) c.primary else c.onSurface), style = MaterialTheme.typography.titleSmall)
             }
         }
     }
     // Shown once today is out of sight or another day is open.
-    val away by remember(selected, today) { derivedStateOf { selected != today || (state.firstVisibleItemIndex * eachPx + state.firstVisibleItemScrollOffset) < (DAYS_BACK - 6) * eachPx } }
-    AnimatedVisibility(away, Modifier.align(Alignment.CenterEnd), fadeIn(), fadeOut()) {
+    val away by remember(today, eachPx) { derivedStateOf { pager.currentPage != DAYS_BACK || (state.firstVisibleItemIndex * eachPx + state.firstVisibleItemScrollOffset) < (DAYS_BACK - 6) * eachPx } }
+    AnimatedVisibility(away, Modifier.align(Alignment.CenterEnd), fadeIn() + scaleIn(spring(dampingRatio = 0.6f, stiffness = 500f), 0.8f), fadeOut() + scaleOut(targetScale = 0.9f)) {
         Text(
-            "Today", Modifier.paper(CircleShape, 3.dp).clickable(role = Role.Button) { if (selected == today) scope.launch { state.animateScrollToItem(DAYS_BACK - 3) } else onPick(today) }.padding(horizontal = 14.dp, vertical = 11.dp),
-            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium,
+            "Today", Modifier.floating(CircleShape, 4.dp).clickable(role = Role.Button) { if (pager.currentPage == DAYS_BACK) scope.launch { state.animateScrollToItem(DAYS_BACK - 3) } else onPick(DAYS_BACK) }.padding(horizontal = 14.dp, vertical = 12.dp),
+            color = c.primary, style = MaterialTheme.typography.labelMedium,
         )
     }
-}
-
-/** Cards rise in one after another, once, when the app opens. */
-@Composable
-private fun Modifier.arriving(app: DailyApp, index: Int): Modifier {
-    val shown = remember { Animatable(if (app.arrived) 1f else 0f) }
-    LaunchedEffect(Unit) { if (shown.value < 1f) { delay(45L * index); shown.animateTo(1f, spring(dampingRatio = 1f, stiffness = 260f)) }; delay(900); app.arrived = true }
-    return graphicsLayer { alpha = shown.value.coerceIn(0f, 1f); translationY = (1f - shown.value) * 14.dp.toPx() }
 }
 
 /** Cards with nothing to say for the day are left out. */
@@ -289,7 +288,7 @@ private fun Day.has(card: String) = when (card) {
 
 @Composable
 private fun LinkCard(title: String, line: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().paper().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+    Modifier.fillMaxWidth().rising().glass().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp),
 ) {
     Icon(icon, null, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.primary)
@@ -301,7 +300,7 @@ private fun LinkCard(title: String, line: String, icon: androidx.compose.ui.grap
 private fun StepsCard(day: Day) = Panel(null) {
     val steps = day.steps ?: 0
     Row(verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.weight(1f)) { Muted("Steps"); Text(grouped(steps.toLong()), style = MaterialTheme.typography.headlineSmall) }
+        Column(Modifier.weight(1f)) { Muted("Steps"); Rolling(grouped(steps.toLong()), style = MaterialTheme.typography.headlineSmall) }
         Muted(if (steps >= day.stepsGoal) "Goal reached" else "${grouped((day.stepsGoal - steps).toLong())} to go")
     }
     val p by animateFloatAsState((steps.toFloat() / day.stepsGoal).coerceAtMost(1f), tween(500), label = "steps")

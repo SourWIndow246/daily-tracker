@@ -1,7 +1,7 @@
 package com.dailytracker.app.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -11,9 +11,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,14 +21,14 @@ import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellati
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -42,38 +42,48 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dailytracker.app.core.DateKey
 import com.dailytracker.app.core.date
 import com.dailytracker.app.logic.*
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val WEEKDAY = DateTimeFormatter.ofPattern("EEEE", Locale.UK)
-private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMMM", Locale.UK)
+private val FULL = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)
+/** How much of the land shows under the words. */
+private val LAND = 96.dp
 private fun paint(c: Int) = Color(c or 0xFF000000.toInt())
 
 /**
- * The day in large type over a landscape that follows the clock and the weather. Drag across it to
- * see the sky at any other time; it springs back to now when let go. A tap wakes the sun or moon,
- * and at night sends a shooting star.
+ * The top of Today: the greeting and how far the day has come, over a landscape that follows the clock
+ * and the weather, with a flower for each habit. Drag across it to see the sky at any other time; it
+ * springs back to now when let go. A tap wakes the sun or moon, and at night sends a shooting star.
+ * It folds down to the greeting as the page scrolls.
  */
 @Composable
-fun Island(date: DateKey, isToday: Boolean, weather: Weather?, place: String, offer: Boolean, onWeather: () -> Unit, onDismiss: () -> Unit) {
+fun SkyHeader(
+    day: Day?, name: String, date: DateKey, isToday: Boolean, fold: Fold, weather: Weather?, place: String,
+    celebrate: Boolean, onCelebrated: () -> Unit, onWeather: () -> Unit, onRing: () -> Unit,
+) {
     val now = minutesNow().toFloat()
     val latest by rememberUpdatedState(now)
     val view = LocalView.current
@@ -125,10 +135,15 @@ fun Island(date: DateKey, isToday: Boolean, weather: Weather?, place: String, of
         if (moves && sky.stars > 0.5f) scope.launch { shoot() }
     }
 
-    val shape = RoundedCornerShape(20.dp)
-    val scrim = paint(sky.scrim)
-    Box(
-        Modifier.fillMaxWidth().shadow(8.dp, shape, ambientColor = if (dark) Color.Black else Color(0xFF6B5236), spotColor = if (dark) Color.Black else Color(0xFF6B5236)).clip(shape)
+    val shape = MaterialTheme.shapes.large
+    // Dark words by day and light ones by night, over a soft wash of the opposite.
+    val bright = paint(sky.top).luminance() > 0.22f
+    val ink by animateColorAsState(if (bright) Color(0xFF16213C) else Color.White, tween(260), label = "ink")
+    val wash by animateColorAsState(if (bright) Color.White else Color(0xFF10122E), tween(260), label = "wash")
+    val shade = if (dark) Color.Black else Color(0xFF3B3F6B)
+    var dateTall by remember { mutableIntStateOf(0) }
+    Layout(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp).shadow(8.dp, shape, ambientColor = shade, spotColor = shade).clip(shape)
             .background(Brush.verticalGradient(listOf(paint(sky.top), paint(sky.bottom))))
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -153,57 +168,101 @@ fun Island(date: DateKey, isToday: Boolean, weather: Weather?, place: String, of
                         }
                     } finally { letGo() }
                 }
-            },
-    ) {
-        val picture = Modifier.matchParentSize().semantics {
-            contentDescription = "Sky preview"
-            stateDescription = "${clockText(shown)}, ${PHASE_WORDS.getValue(sky.phase)}"
-            progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1439f)
-            setProgress { back?.cancel(); preview = it; letGo(); true }
-            onClick("Wake the sky") { wake(); true }
-        }
-        Landscape(sky, shown, kind, held, { lean }, { slide.value }, woken, star, { starAt }, birds, picture)
-        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to scrim, 0.5f to scrim.copy(alpha = 0.97f), 0.96f to scrim.copy(alpha = 0f))))
-        if (dark) Box(Modifier.matchParentSize().background(Color(0x4D0A0E10)))
-        Crossfade(date, Modifier.fillMaxWidth(0.78f), tween(160), label = "day") { d ->
-            Column(Modifier.heightIn(min = 168.dp).padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(d.date().format(WEEKDAY), color = paint(sky.muted), style = MaterialTheme.typography.labelLarge)
-                    if (!isToday && d == date) Text("Past day", Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 2.dp), color = paint(sky.text), style = MaterialTheme.typography.labelSmall)
-                }
-                Column {
-                    Text(d.date().format(DAY_MONTH), Modifier.semantics { heading() }, color = paint(sky.text), style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.6).sp), maxLines = 1, softWrap = false)
-                    Text("${d.date().year}", Modifier.padding(top = 2.dp), color = paint(sky.muted), style = MaterialTheme.typography.labelLarge)
+            }.drawWithContent { drawContent(); drawRoundRect(Color.White, style = Stroke(1.dp.toPx()), cornerRadius = CornerRadius(26.dp.toPx()), alpha = if (dark) 0.14f else 0.35f) },
+        content = {
+            Box {
+                Landscape(sky, shown, kind, held, { lean }, { slide.value }, woken, star, { starAt }, birds, Modifier.fillMaxSize().semantics {
+                    contentDescription = "Sky preview"
+                    stateDescription = "${clockText(shown)}, ${PHASE_WORDS.getValue(sky.phase)}"
+                    progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1439f)
+                    setProgress { back?.cancel(); preview = it; letGo(); true }
+                    onClick("Wake the sky") { wake(); true }
+                })
+                if (dark) Box(Modifier.fillMaxSize().background(Color(0x330A0E10)))
+                val flowers = day?.habits.orEmpty().filter { !it.resting }.take(9).map { Flower(it.habit.id, categoryColor(it.habit.color, true), it.done) }
+                Flowers(flowers, sky.phase == Phase.day, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(80.dp).graphicsLayer { alpha = (1f - 1.7f * fold.share).coerceIn(0f, 1f); translationY = fold.share * 20.dp.toPx() })
+            }
+            Box(Modifier.drawBehind {
+                // Strong under the words, gone over the land; as it folds the words need it everywhere.
+                val strong = if (bright) 1f else 0.7f
+                val reach = size.height * 1.25f
+                drawRect(Brush.verticalGradient(0f to wash.copy(alpha = 0.62f * strong), 0.62f to wash.copy(alpha = 0.40f * strong), 1f to wash.copy(alpha = 0f), endY = reach), size = Size(size.width, reach))
+                drawRect(wash, alpha = 0.38f * fold.share)
+            }) {
+                Column(Modifier.graphicsLayer { translationY = -dateTall * fold.share }.padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
+                    Row(Modifier.onSizeChanged { dateTall = it.height }.fillMaxWidth().heightIn(min = 30.dp).graphicsLayer { alpha = (1f - 2f * fold.share).coerceIn(0f, 1f) }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (isToday) date.date().format(FULL) else "Past day", Modifier.weight(1f), color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                        AnimatedContent(if (held) "clock" else if (weather != null) "weather" else "", transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(90)) }, label = "corner") { what ->
+                            val pill = Modifier.clip(CircleShape).background(wash.copy(alpha = 0.55f))
+                            if (what == "clock") Text(clockText(shown), pill.padding(horizontal = 11.dp, vertical = 5.dp), color = ink, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
+                            else if (what == "weather" && weather != null) Text(
+                                weather.line, pill.clickable(onClickLabel = "Weather settings", onClick = onWeather).padding(horizontal = 11.dp, vertical = 5.dp).semantics { contentDescription = "${weather.line}, feels like ${Math.round(weather.feelsC)}°, $place" },
+                                color = ink, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1,
+                            )
+                        }
+                    }
+                    Greeting(day, name, date, isToday, ink, celebrate, onCelebrated, onRing)
                 }
             }
-        }
-        val chip = Modifier.align(Alignment.TopEnd).padding(12.dp)
-        val ink = paint(sky.text)
-        AnimatedVisibility(held, chip, fadeIn(tween(140)), fadeOut(tween(90))) {
-            Text(clockText(shown), Modifier.clip(CircleShape).background(scrim.copy(alpha = 0.9f)).padding(horizontal = 11.dp, vertical = 5.dp), color = ink, style = MaterialTheme.typography.labelMedium)
-        }
-        AnimatedVisibility(!held && weather != null, chip, fadeIn(tween(150)), fadeOut(tween(150))) {
-            weather?.let { w ->
-                Column(
-                    Modifier.widthIn(max = 170.dp).clip(RoundedCornerShape(14.dp)).background(scrim.copy(alpha = 0.9f)).clickable(onClickLabel = "Weather settings", onClick = onWeather).padding(horizontal = 11.dp, vertical = 7.dp)
-                        .clearAndSetSemantics { contentDescription = "${w.line}, feels like ${Math.round(w.feelsC)}°, $place" },
-                    horizontalAlignment = Alignment.End,
-                ) {
-                    Text(w.line, color = ink, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
-                    Text(place.substringBefore(','), color = ink, style = MaterialTheme.typography.labelSmall)
+        },
+    ) { (scene, words), space ->
+        val text = words.measure(space.copy(minHeight = 0))
+        val full = text.height + LAND.roundToPx()
+        val most = (LAND.roundToPx() + dateTall).toFloat()
+        if (fold.most != most) fold.most = most
+        val tall = (full - fold.by).roundToInt()
+        val picture = scene.measure(Constraints.fixed(space.maxWidth, full))
+        // The land stays at the foot while the sky above it folds away.
+        layout(space.maxWidth, tall) { picture.place(0, tall - full); text.place(0, 0) }
+    }
+}
+
+@Composable
+private fun Greeting(day: Day?, name: String, date: DateKey, isToday: Boolean, ink: Color, celebrate: Boolean, onCelebrated: () -> Unit, onRing: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    // The last thing for today was done.
+    val party = remember { Animatable(1f) }
+    val move = mayMove()
+    LaunchedEffect(celebrate) {
+        if (!celebrate) return@LaunchedEffect
+        if (move) { party.snapTo(0f); party.animateTo(1f, tween(900, easing = LinearEasing)) }
+        onCelebrated()
+    }
+    val rise = { ((party.value - 0.5f) / 0.28f).coerceIn(0f, 1f) }
+    Column(Modifier.weight(1f).padding(end = 12.dp).graphicsLayer { if (party.value < 1f) { translationY = (1f - rise()) * 4.dp.toPx(); alpha = 0.4f + 0.6f * rise() } }) {
+        Text(if (isToday) greeting(LocalTime.now().hour, name) else date.date().format(FULL), Modifier.semantics { heading() }, color = ink, style = MaterialTheme.typography.headlineSmall)
+        Text(day?.progressLine ?: " ", color = ink, style = MaterialTheme.typography.bodyMedium)
+    }
+    val percent = "${Math.round((day?.progress ?: 0f) * 100)}%"
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.graphicsLayer { scaleX = 1f + 0.14f * sin((party.value / 0.5f).coerceIn(0f, 1f) * PI).toFloat(); scaleY = scaleX }.size(62.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRing)
+                .clearAndSetSemantics { contentDescription = "$percent of the day done. Show checklist"; onClick { onRing(); true } },
+            contentAlignment = Alignment.Center,
+        ) {
+            val shares = day?.parts.orEmpty().map { p -> key(p.card) { animateFloatAsState(p.done.toFloat(), spring(dampingRatio = 0.6f, stiffness = 90f), label = "part") } }
+            Canvas(Modifier.fillMaxSize()) {
+                val thick = 5.5.dp.toPx()
+                val n = maxOf(1, shares.size)
+                val gap = if (n > 1) 15f else 0f
+                val slot = 360f / n
+                val box = Size(size.width - thick, size.height - thick)
+                val stroke = Stroke(thick, cap = if (n > 1) StrokeCap.Round else StrokeCap.Butt)
+                for (i in 0 until n) {
+                    val from = -90 + i * slot + gap / 2
+                    drawArc(ink, from, slot - gap, false, Offset(thick / 2, thick / 2), box, alpha = 0.22f, style = stroke)
+                    val share = shares.getOrNull(i)?.value ?: 0f
+                    if (share > 0.01f) drawArc(ink, from, (slot - gap) * share.coerceAtMost(1f), false, Offset(thick / 2, thick / 2), box, style = stroke)
                 }
             }
-        }
-        AnimatedVisibility(!held && weather == null && offer, chip, fadeIn(tween(150)), fadeOut(tween(150))) {
-            Row(Modifier.clip(RoundedCornerShape(14.dp)).background(scrim.copy(alpha = 0.9f)), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.clickable(role = Role.Button, onClick = onWeather).heightIn(min = 40.dp).padding(start = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(Lines.CloudSun, null, Modifier.size(17.dp), tint = ink)
-                    Text("Show weather", color = ink, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
-                }
-                Box(Modifier.size(40.dp).clickable(role = Role.Button, onClick = onDismiss), contentAlignment = Alignment.Center) { Icon(Lines.Close, "Do not offer weather", Modifier.size(14.dp), tint = ink) }
+            Rolling(percent, color = ink, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+            // A shine across the ring.
+            if (party.value < 1f) Canvas(Modifier.matchParentSize()) {
+                val t = ((party.value - 0.22f) / 0.55f).coerceIn(0f, 1f)
+                val x = size.width * (2.4f * t - 1.2f)
+                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.7f), Color.Transparent), Offset(x, 0f), Offset(x + size.width, size.height * 0.25f)), alpha = sin(t * PI).toFloat())
             }
         }
-        Box(Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = if (dark) 0.10f else 0.16f), shape))
+        Burst({ ((party.value - 0.1f) / 0.6f).coerceIn(0f, 1f) }, listOf(ink, Color(0xFFFFE08A), Color(0xFF7FE0C3)), 32.dp, 56.dp, Modifier.size(62.dp))
     }
 }
 

@@ -7,14 +7,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -52,8 +50,8 @@ class DailyConfigActivity : ComponentActivity() {
                     val saved = remember { sectionsOf(id) }
                     var order by remember { mutableStateOf(saved + WIDGET_SECTIONS.map { it.first }.filter { it !in saved }) }
                     var on by remember { mutableStateOf(saved.toSet()) }
-                    Column(
-                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                    Backdrop { Column(
+                        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         ScreenTitle("Choose what to show", "On this home screen widget, from the top down. A taller widget fits more.")
@@ -75,7 +73,7 @@ class DailyConfigActivity : ComponentActivity() {
                             setResult(RESULT_OK, answer)
                             finish()
                         }, Modifier.fillMaxWidth(), enabled = on.isNotEmpty()) { Text("Save") }
-                    }
+                    } }
                 }
             }
         }

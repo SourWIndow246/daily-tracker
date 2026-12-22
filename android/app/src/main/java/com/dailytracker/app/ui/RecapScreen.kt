@@ -62,7 +62,7 @@ import kotlinx.coroutines.withContext
 /** The way in: on Trends, and on Today while a new month is young. */
 @Composable
 fun RecapCard(month: String, line: String, open: (String) -> Unit) = Row(
-    Modifier.fillMaxWidth().paper().clickable(role = Role.Button) { open("Recap:$month") }.padding(14.dp),
+    Modifier.fillMaxWidth().rising().glass().clickable(role = Role.Button) { open("Recap:$month") }.padding(14.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp),
 ) {
     Box(Modifier.size(42.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
@@ -83,7 +83,7 @@ fun RecapOverlay(app: DailyApp, data: Snapshot, month: String?, onClose: () -> U
         exit = fadeOut(tween(140)) + scaleOut(tween(140), 0.97f),
     ) {
         BackHandler(onBack = onClose)
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) { detectTapGestures { } }) {
+        Backdrop(Modifier.pointerInput(Unit) { detectTapGestures { } }) {
             shown?.let { m ->
                 val recap by produceState<Recap?>(null, m) {
                     value = withContext(Dispatchers.Default) {

@@ -2,38 +2,34 @@ package com.dailytracker.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,22 +37,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailytracker.app.core.Settings
@@ -69,9 +65,11 @@ import com.dailytracker.app.logic.shortcutTarget
 import com.dailytracker.app.phone.SCREEN
 import com.dailytracker.app.sync.Supabase
 import com.dailytracker.app.ui.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 
 enum class Tab(val icon: ImageVector) { Today(Lines.Sun), Habits(Lines.Repeat), Trends(Lines.Trend), Me(Lines.Person) }
 
@@ -99,15 +97,25 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(lock != null) {
                 if (lock != null) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            DailyTheme(data.settings) {
-                CompositionLocalProvider(LocalIndication provides Press) {
-                    val state = rememberSaveableStateHolder()
-                    // While locked nothing of the app is on screen, open sheets included.
-                    if (locked && lock != null) LockScreen(this@MainActivity, app, lock)
-                    else state.SaveableStateProvider("app") { Shell(data) }
+            Reveal(window, dark, data.settings.accent, { touched }) { nowDark, accent ->
+                DailyTheme(nowDark, accent) {
+                    CompositionLocalProvider(LocalIndication provides Press) {
+                        val state = rememberSaveableStateHolder()
+                        // While locked nothing of the app is on screen, open sheets included.
+                        if (locked && lock != null) LockScreen(this@MainActivity, app, lock)
+                        else state.SaveableStateProvider("app") { Shell(data) }
+                    }
                 }
             }
         }
+    }
+
+    /** Where the finger was last. */
+    private var touched = Offset.Zero
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        touched = Offset(event.x, event.y)
+        return super.dispatchTouchEvent(event)
     }
 
     @Composable
@@ -115,119 +123,97 @@ class MainActivity : ComponentActivity() {
         var tab by rememberSaveable { mutableStateOf(Tab.Today) }
         var page by rememberSaveable { mutableStateOf<String?>(null) }
         var adding by rememberSaveable { mutableStateOf(false) }
-        var startWith by rememberSaveable { mutableStateOf<String?>(null) }
+        /** Which of the things to add has its form open. */
+        var form by rememberSaveable { mutableStateOf<String?>(null) }
         var focusing by rememberSaveable { mutableStateOf(false) }
         var recap by rememberSaveable { mutableStateOf<String?>(null) }
+        var message by remember { mutableStateOf<Message?>(null) }
         val timer by app.focus.collectAsStateWithLifecycle()
         val ended by app.focusEnded.collectAsStateWithLifecycle()
         val going by wanted.collectAsStateWithLifecycle()
         val screens = rememberSaveableStateHolder()
-        val snackbar = remember { SnackbarHostState() }
         // A page starts fresh each time; the tabs keep their place.
         // Letting go of the text field first stops the next screen's from taking the keyboard.
         val focus = LocalFocusManager.current
         fun back() { focus.clearFocus(); page?.let(screens::removeState); page = null }
         val open = { to: String ->
             val t = Tab.entries.firstOrNull { it.name == to }
-            if (to == "Focus") focusing = true else if (to.startsWith("Recap:")) recap = to.removePrefix("Recap:") else if (to == "add:Water") { app.edit { addWater(todayKey(), 1) }; app.say("Water +1") } else if (to.startsWith("add:")) { startWith = to.removePrefix("add:"); adding = true } else if (t != null) { back(); tab = t } else page = to
+            if (to == "Focus") focusing = true else if (to.startsWith("Recap:")) recap = to.removePrefix("Recap:") else if (to == "add:Water") { app.edit { addWater(todayKey(), 1) }; app.say("Water +1") } else if (to.startsWith("add:")) form = to.removePrefix("add:") else if (t != null) { back(); tab = t } else page = to
         }
         LaunchedEffect(going) { going?.let { open(it); wanted.value = null } }
         LaunchedEffect(ended) { if (ended != null) focusing = true }
+        val patience = LocalAccessibilityManager.current
         LaunchedEffect(Unit) {
             // A newer message replaces the one showing.
             app.messages.receiveAsFlow().collectLatest { m ->
-                val pressed = snackbar.showSnackbar(m.text, if (m.undo == null) null else "Undo", duration = if (m.undo == null) SnackbarDuration.Short else SnackbarDuration.Long)
-                if (pressed == SnackbarResult.ActionPerformed) m.undo?.let(app::edit)
+                message = m
+                val long = if (m.undo == null) 3_500L else 8_000L
+                delay(patience?.calculateRecommendedTimeoutMillis(long, containsText = true, containsControls = m.undo != null) ?: long)
+                message = null
             }
         }
+        val answer = { undo: Boolean -> if (undo) message?.undo?.let(app::edit); message = null }
         BackHandler(tab != Tab.Today && page == null) { tab = Tab.Today }
-        BackHandler(page != null) { back() }
+        // The page gives way under the finger as a back swipe goes on.
+        val scope = rememberCoroutineScope()
+        val pull = remember { Animatable(0f) }
+        PredictiveBackHandler(page != null) { swipe ->
+            try { swipe.collect { pull.snapTo(it.progress) }; back() } finally { scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 400f)) } }
+        }
+        BackHandler(adding) { adding = false }
 
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            Scaffold(
-                // Under the full-screen timer or recap, a screen reader should not find the app behind it.
-                modifier = if (recap != null || focusing && (timer != null || ended != null)) Modifier.clearAndSetSemantics {} else Modifier,
-                containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onBackground,
-                snackbarHost = { if (recap == null) SnackbarHost(snackbar) },
-                topBar = { TopLine { open("Sync") } },
-                bottomBar = {
-                    Column {
-                        timer?.let { FocusPill(it) { focusing = true } }
-                        Menu(tab, adding, { back(); tab = it }) { adding = true }
-                    }
-                },
-            ) { inner ->
-                AnimatedContent(
-                    page ?: tab.name, Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner),
-                    transitionSpec = {
-                        val deeper = Tab.entries.none { it.name == targetState }
-                        val shallower = Tab.entries.none { it.name == initialState }
-                        val shift = if (deeper == shallower) 0 else if (deeper) 1 else -1
-                        (fadeIn(tween(200)) + slideInHorizontally(tween(240)) { it / 8 * shift }) togetherWith (fadeOut(tween(120)) + slideOutHorizontally(tween(240)) { -it / 8 * shift })
-                    },
-                    label = "screen",
-                ) { to -> screens.SaveableStateProvider(to) { Screen(to, data, open, ::back) } }
+        val move = mayMove()
+        val visited = remember { HashSet<String>() }
+        val sunk = animateFloatAsState(if (adding) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 380f), label = "sunk")
+        // A running timer makes the island taller, and the end of a page must stay clear of it.
+        val space by animateDpAsState(ISLAND_SPACE + if (timer != null) 54.dp else 0.dp, label = "space")
+        Backdrop(place = tab.ordinal / 3f) {
+            // Under the full-screen timer, the recap or the open island, a screen reader should not find the app behind it.
+            val behind = recap != null || adding || focusing && (timer != null || ended != null)
+            AnimatedContent(
+                page ?: tab.name,
+                (if (behind) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer {
+                    val s = 1f - 0.05f * sunk.value - 0.09f * pull.value
+                    scaleX = s; scaleY = s
+                    translationX = pull.value * 26.dp.toPx()
+                    alpha = 1f - 0.25f * pull.value
+                }.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(bottom = space).consumeWindowInsets(PaddingValues(bottom = space)),
+                transitionSpec = { travel(Tab.entries.indexOfFirst { it.name == initialState }, Tab.entries.indexOfFirst { it.name == targetState }) },
+                label = "screen",
+            ) { to ->
+                CompositionLocalProvider(LocalEntrance provides remember { if (move) Entrance(big = visited.add(to)) else null }) {
+                    // Today fades its own list; the sky above it needs no such layer.
+                    Box(if (to == Tab.Today.name) Modifier else Modifier.fadeEdges(bottom = true)) { screens.SaveableStateProvider(to) { Screen(to, data, open, ::back) } }
+                }
             }
+            if (adding || sunk.value > 0.01f) Box(
+                Modifier.fillMaxSize().graphicsLayer { alpha = sunk.value.coerceIn(0f, 1f) }.background(Color(0xFF0B0D1A).copy(alpha = 0.42f))
+                    .then(if (adding) Modifier.pointerInput(Unit) { detectTapGestures { adding = false } } else Modifier),
+            )
+            IslandBar(
+                tab, adding, message, timer, fresh = !app.arrived, modifier = Modifier.align(Alignment.BottomCenter),
+                onTab = { adding = false; back(); tab = it }, onAdd = { focus.clearFocus(); adding = !adding }, onAnswer = answer, onFocus = { focusing = true },
+            ) { QuickGrid(app, data, { form = it }, { focusing = true }, { page = "Journal" }) { adding = false } }
             RecapOverlay(app, data, recap) { recap = null }
-            if (recap != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+            message?.takeIf { recap != null }?.let { Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).widthIn(max = 520.dp).floating(MaterialTheme.shapes.large)) { Saying(it, answer) } }
+            val cheers by app.cheers.collectAsStateWithLifecycle()
+            Confetti(cheers)
             val medal by app.medal.collectAsStateWithLifecycle()
             MedalDrop(medal) { app.medal.value = null }
             FocusOverlay(app, data, focusing, timer, ended) { focusing = false }
         }
-        if (adding) QuickAdd(app, data, startWith, { adding = false; startWith = null }, { focusing = true }, { page = "Journal" })
+        form?.let { QuickForm(app, data, it) { form = null } }
     }
 
-    /** The app's name, and in a word where the data stands. */
-    @Composable
-    private fun TopLine(onSync: () -> Unit) = Row(Modifier.statusBarsPadding().fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Daily", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        val sync by app.sync.collectAsStateWithLifecycle()
-        val account by app.account.collectAsStateWithLifecycle()
-        val (icon, word) = when {
-            account == null -> Lines.Cloud to "On this device"
-            sync is SyncState.Failed -> Lines.CloudAlert to "Sync problem"
-            sync == SyncState.Running -> Lines.Refresh to "Syncing"
-            else -> Lines.CloudCheck to "Synced"
-        }
-        val ink = if (account != null && sync is SyncState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-        Row(Modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = "Sync details", onClick = onSync).heightIn(min = 44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(icon, null, Modifier.size(17.dp), tint = ink)
-            Text(word, color = ink, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-
-    /** The bar along the bottom; a line at its top edge slides to the open tab. */
-    @Composable
-    private fun Menu(tab: Tab, adding: Boolean, onTab: (Tab) -> Unit, onAdd: () -> Unit) = Box {
-        val c = MaterialTheme.colorScheme
-        Column(Modifier.background(c.surface)) {
-            Hairline()
-            BoxWithConstraints(Modifier.navigationBarsPadding().fillMaxWidth().height(58.dp)) {
-                val wide = maxWidth / 5
-                val at by animateDpAsState(wide * (tab.ordinal + if (tab.ordinal >= 2) 1 else 0), spring(dampingRatio = 0.8f, stiffness = 460f), label = "menu")
-                Box(Modifier.offset { IntOffset(at.roundToPx(), 0) }.width(wide).padding(horizontal = 14.dp).height(2.dp).background(c.primary, CircleShape))
-                Row(Modifier.fillMaxSize().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-                    Tab.entries.forEachIndexed { i, t ->
-                        if (i == 2) Spacer(Modifier.width(wide))
-                        val ink by animateColorAsState(if (tab == t) c.primary else c.onSurfaceVariant, label = "tab")
-                        val up by animateDpAsState(if (tab == t) (-2).dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = 460f), label = "up")
-                        Column(
-                            Modifier.width(wide).fillMaxHeight().selectable(tab == t, role = Role.Tab) { onTab(t) },
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                        ) {
-                            Icon(t.icon, null, Modifier.offset { IntOffset(0, up.roundToPx()) }.size(21.dp), tint = ink)
-                            Text(t.name, color = ink, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (tab == t) FontWeight.SemiBold else FontWeight.Normal))
-                        }
-                    }
-                }
-            }
-        }
-        val turn by animateFloatAsState(if (adding) 135f else 0f, spring(dampingRatio = 0.7f, stiffness = 460f), label = "turn")
-        Box(
-            Modifier.align(Alignment.TopCenter).offset(y = (-16).dp).size(56.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(c.primary).clickable(role = Role.Button, onClick = onAdd),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Lines.Plus, "Quick add", Modifier.size(25.dp).rotate(turn), tint = c.onPrimary) }
+    /** Tabs pass sideways, the way they lie on the island; a page comes in over the one it was opened from. -1 is a page. */
+    private fun travel(from: Int, to: Int): ContentTransform {
+        val glide = tween<IntOffset>(380, easing = EaseOut)
+        val settle = tween<Float>(380, easing = EaseOut)
+        return if (from >= 0 && to >= 0) {
+            val way = if (to > from) 1 else -1
+            (fadeIn(tween(200)) + slideInHorizontally(glide) { it / 4 * way } + scaleIn(settle, 0.94f)) togetherWith (fadeOut(tween(110)) + slideOutHorizontally(glide) { -it / 6 * way } + scaleOut(settle, 0.94f))
+        } else if (to < 0) (fadeIn(tween(160)) + slideInHorizontally(glide) { it / 3 }) togetherWith (fadeOut(tween(140)) + scaleOut(settle, 0.9f))
+        else (fadeIn(tween(200)) + scaleIn(settle, 0.9f)) togetherWith (fadeOut(tween(130)) + slideOutHorizontally(glide) { it / 3 })
     }
 
     @Composable
@@ -275,7 +261,7 @@ class MainActivity : ComponentActivity() {
         val moving by app.moving.collectAsStateWithLifecycle()
         val problem by app.moveProblem.collectAsStateWithLifecycle()
         if (moving || problem != null) DailyTheme(Settings.from(null)) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            Backdrop {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
                     Text(if (problem == null) "Welcome to the new Daily" else "Your data is still safe", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                     if (problem == null) { CircularProgressIndicator(); Muted("Bringing over everything you have logged. This happens once.") }

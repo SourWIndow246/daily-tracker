@@ -2,8 +2,6 @@
 
 package com.dailytracker.app.ui
 
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.foundation.shape.RoundedCornerShape
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -11,13 +9,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
-import com.dailytracker.app.logic.milestone
-import kotlin.math.PI
-import kotlin.math.sin
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -38,12 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -52,6 +50,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.dailytracker.app.logic.milestone
+import kotlin.math.PI
+import kotlin.math.sin
 
 fun View.tick(success: Boolean = false) {
     performHapticFeedback(
@@ -62,7 +63,7 @@ fun View.tick(success: Boolean = false) {
 /** A card that grows and shrinks smoothly as its content changes. `side` is the quiet line under its title. */
 @Composable
 fun Panel(title: String?, modifier: Modifier = Modifier, side: String? = null, action: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().paper().padding(16.dp).animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))) {
+    Column(modifier.fillMaxWidth().rising().glass().padding(16.dp).animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))) {
         if (title != null) Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -76,7 +77,7 @@ fun Panel(title: String?, modifier: Modifier = Modifier, side: String? = null, a
 
 /** Rows in one card with hairlines between them. */
 @Composable
-fun <T> Sheaf(rows: List<T>, modifier: Modifier = Modifier, row: @Composable (T) -> Unit) = Column(modifier.fillMaxWidth().paper()) {
+fun <T> Sheaf(rows: List<T>, modifier: Modifier = Modifier, row: @Composable (T) -> Unit) = Column(modifier.fillMaxWidth().rising().glass()) {
     rows.forEachIndexed { i, r -> if (i > 0) Hairline(); row(r) }
 }
 
@@ -94,15 +95,39 @@ fun Above(text: String, modifier: Modifier = Modifier, count: Int? = null) = Row
 fun Muted(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
-/** The round tick. Purely visual: the row around it carries the role and state. */
+/** The round tick. Purely visual: the row around it carries the role and state. Ticking it draws the mark and throws a few sparks. */
 @Composable
 fun Tick(done: Boolean, color: Color) {
-    val scale by animateFloatAsState(if (done) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "tick")
-    Box(Modifier.size(30.dp).border(1.8.dp, if (done) color else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(30.dp).scale(scale).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-            Icon(Lines.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
-        }
+    val scale by animateFloatAsState(if (done) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 480f), label = "tick")
+    val fly = remember { Animatable(1f) }
+    var was by remember { mutableStateOf(done) }
+    val move = mayMove()
+    LaunchedEffect(done) {
+        val now = done && !was
+        was = done
+        if (now && move) { fly.snapTo(0f); fly.animateTo(1f, tween(560, easing = EaseOut)) }
     }
+    Box(contentAlignment = Alignment.Center) {
+        Box(Modifier.size(30.dp).border(1.8.dp, if (done) color else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(30.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+                Icon(Lines.Check, null, Modifier.size(18.dp).drawWithContent { clipRect(right = size.width * (fly.value * 1.6f).coerceAtMost(1f)) { this@drawWithContent.drawContent() } }, tint = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+        Burst({ fly.value }, listOf(color, warm(), MaterialTheme.colorScheme.primary), 18.dp, 34.dp, Modifier.size(30.dp))
+    }
+}
+
+/** A wash of colour that runs along a row from its tick the moment it is done. */
+@Composable
+fun Modifier.sweep(done: Boolean, color: Color, fromEnd: Boolean): Modifier {
+    val run = remember { Animatable(1f) }
+    var was by remember { mutableStateOf(done) }
+    LaunchedEffect(done) {
+        val now = done && !was
+        was = done
+        if (now) { run.snapTo(0f); run.animateTo(1f, tween(650, easing = EaseOut)) }
+    }
+    return drawBehind { if (run.value < 1f) 20.dp.toPx().let { edge -> drawCircle(color, size.width * 1.1f * run.value, Offset(if (fromEnd) size.width - edge else edge, size.height / 2), alpha = 0.30f * (1f - run.value)) } }
 }
 
 /** How long it has been kept up. The flame pops when it grows onto a milestone while you watch. */
@@ -123,13 +148,12 @@ fun Streak(n: Int, unit: String = "d") = Row(verticalAlignment = Alignment.Cente
     Text("$n$unit", color = warm(), style = MaterialTheme.typography.labelMedium)
 }
 
-/** A choice that can be on or off: raised when off, pressed in and ticked when on. */
+/** A choice that can be on or off: glass when off, tinted and ticked when on. */
 @Composable
 fun FilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    val fill by animateColorAsState(if (selected) c.primary.copy(alpha = 0.13f) else c.surface, label = "chip")
     Row(
-        modifier.padding(vertical = 4.dp).then(if (selected) Modifier.clip(MaterialTheme.shapes.medium).background(fill).border(1.2.dp, c.primary, MaterialTheme.shapes.medium) else Modifier.paper(MaterialTheme.shapes.medium, 1.dp, fill))
+        modifier.padding(vertical = 4.dp).then(if (selected) Modifier.clip(MaterialTheme.shapes.medium).background(c.primary.copy(alpha = 0.16f)).border(1.2.dp, c.primary, MaterialTheme.shapes.medium) else Modifier.glass(MaterialTheme.shapes.medium))
             .selectable(selected, role = Role.Checkbox, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 13.dp).animateContentSize(),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -142,6 +166,7 @@ fun FilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> 
 @Composable
 fun Segments(names: List<String>, selected: Int, modifier: Modifier = Modifier, scroll: Boolean = false, onPick: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
+    val raised = if (isDarkNow()) Color(0xFF3A4163) else Color.White
     val places = remember(names) { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val here = places[selected]
     val slide = spring<Float>(dampingRatio = 0.8f, stiffness = 460f)
@@ -153,9 +178,9 @@ fun Segments(names: List<String>, selected: Int, modifier: Modifier = Modifier, 
         Row(
             (if (scroll) Modifier.horizontalScroll(at) else Modifier).padding(4.dp).selectableGroup().drawBehind {
                 if (here == null) return@drawBehind
-                val round = CornerRadius(8.dp.toPx())
+                val round = CornerRadius(12.dp.toPx())
                 drawRoundRect(Color.Black, Offset(x, 1.5.dp.toPx()), Size(wide, size.height), round, alpha = 0.07f)
-                drawRoundRect(c.surface, Offset(x, 0f), Size(wide, size.height), round)
+                drawRoundRect(raised, Offset(x, 0f), Size(wide, size.height), round)
                 drawRoundRect(c.outlineVariant, Offset(x, 0f), Size(wide, size.height), round, style = Stroke(1.dp.toPx()))
             },
         ) {
@@ -196,7 +221,7 @@ fun Arrow() = Icon(Lines.Right, null, Modifier.size(19.dp), tint = MaterialTheme
 /** A quick thing to add with one tap. */
 @Composable
 fun AssistChip(onClick: () -> Unit, label: @Composable () -> Unit, enabled: Boolean = true) = Box(
-    Modifier.padding(vertical = 4.dp).paper(MaterialTheme.shapes.medium, 1.dp).clickable(enabled, role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 14.dp),
+    Modifier.padding(vertical = 4.dp).glass(MaterialTheme.shapes.medium).clickable(enabled, role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 14.dp),
     contentAlignment = Alignment.Center,
 ) { ProvideTextStyle(MaterialTheme.typography.bodyMedium) { label() } }
 
@@ -204,12 +229,12 @@ fun AssistChip(onClick: () -> Unit, label: @Composable () -> Unit, enabled: Bool
 @Composable
 fun Modifier.slice(first: Boolean, last: Boolean): Modifier {
     val c = MaterialTheme.colorScheme
-    val top = if (first) 16.dp else 0.dp
-    val bottom = if (last) 16.dp else 0.dp
+    val top = if (first) 26.dp else 0.dp
+    val bottom = if (last) 26.dp else 0.dp
     return clip(RoundedCornerShape(top, top, bottom, bottom)).background(c.surface).drawWithContent {
         drawContent()
         val line = 1.dp.toPx()
-        val r = 16.dp.toPx()
+        val r = 26.dp.toPx()
         val from = if (first) line / 2 else -r * 2
         val to = if (last) size.height - line / 2 else size.height + r * 2
         drawRoundRect(c.outlineVariant, Offset(line / 2, from), Size(size.width - line, to - from), CornerRadius(r), style = Stroke(line))
