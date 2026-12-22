@@ -2,6 +2,10 @@
 
 package com.dailytracker.nativeapp.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.dailytracker.nativeapp.DailyApp
 import com.dailytracker.nativeapp.core.*
 import com.dailytracker.nativeapp.logic.*
+import com.dailytracker.nativeapp.phone.mayNotify
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -39,7 +45,7 @@ import java.util.Locale
 @Composable
 fun HabitForm(app: DailyApp, habit: Habit?, weekly: Boolean, wso: Int, today: DateKey, sheet: SheetActions) {
     var name by rememberSaveable { mutableStateOf(habit?.name.orEmpty()) }
-    var icon by rememberSaveable { mutableStateOf(habit?.icon ?: "Target") }
+    var icon by rememberSaveable { mutableStateOf(habit?.let { iconFor(it.icon, it.name) } ?: "Target") }
     var iconPicked by rememberSaveable { mutableStateOf(habit != null) }
     var color by rememberSaveable { mutableStateOf(habit?.color ?: "teal") }
     // 0 is a daily habit.
@@ -48,6 +54,9 @@ fun HabitForm(app: DailyApp, habit: Habit?, weekly: Boolean, wso: Int, today: Da
     var counting by rememberSaveable { mutableStateOf(habit?.target != null) }
     var target by rememberSaveable { mutableStateOf(habit?.target?.toString().orEmpty()) }
     var unit by rememberSaveable { mutableStateOf(habit?.unit.orEmpty()) }
+    var reminder by rememberSaveable { mutableStateOf(habit?.row?.str("reminderTime")) }
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (!it) app.say("Notifications are off for Daily, so this reminder stays silent.") }
     var tried by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val goal = parseTarget(target)
@@ -77,6 +86,11 @@ fun HabitForm(app: DailyApp, habit: Habit?, weekly: Boolean, wso: Int, today: Da
         Input("Target", target, 9, "Enter a whole number from 2 to 1,00,000.".takeIf { tried && goal == null }, type = KeyboardType.Number) { target = it }
         Input("Unit (optional)", unit, 24, hint = "For example pages.") { unit = it }
     }
+    SwitchRow("Remind me", reminder != null) { on ->
+        reminder = if (on) "09:00" else null
+        if (on && Build.VERSION.SDK_INT >= 33 && !context.mayNotify()) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    reminder?.let { TimeField("Reminder time", it, Modifier.fillMaxWidth()) { t -> reminder = t } }
     Column {
         Muted("Icon")
         FlowRow {
@@ -101,7 +115,8 @@ fun HabitForm(app: DailyApp, habit: Habit?, weekly: Boolean, wso: Int, today: Da
         tried = true
         if (name.isNotBlank() && (!counting || goal != null)) {
             val input = HabitInput(name, icon, color, perWeek.takeIf { it > 0 }, rest, goal.takeIf { counting }, unit)
-            app.edit { saveHabit(habit?.id, input, today) }
+            val time = reminder
+            app.edit { update("habits", saveHabit(habit?.id, input, today), "reminderTime" to (time ?: Unset)) }
             sheet.close()
         }
     }, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text(if (habit == null) "Add habit" else "Save") }

@@ -20,12 +20,30 @@ fun fmtMinutes(total: Int): String {
     return if (h == 0) "$m m" else if (m == 0) "$h h" else "$h h $m m"
 }
 
-class DayHabit(val habit: Habit, val done: Boolean, val count: Int, val streak: Int, val resting: Boolean)
+/** Reads the saved count, so quick taps build on each other. */
+fun Edit.addWater(date: DateKey, by: Int) {
+    val now = live("waterLogs").firstOrNull { it.str("date") == date }?.int("glasses") ?: 0
+    if (now + by >= 0) upsertForDate("waterLogs", date, "glasses" to now + by)
+}
+
+/** Every card Today can show, in its usual order. The ids are the web app's. */
+val TODAY_CARDS = listOf(
+    "health-mood" to "Mood", "habits" to "Habits", "health-water" to "Water", "tasks-today" to "Tasks", "meds-today" to "Medicines",
+    "steps-today" to "Steps", "health-sleep" to "Sleep", "weight-today" to "Weight", "cycle-today" to "Cycle",
+    "money-spend-today" to "Spending", "journal-today" to "Journal",
+)
+
+class DayHabit(val habit: Habit, val done: Boolean, val count: Int, val streak: Int, val resting: Boolean, val week: List<Boolean>)
 
 /** Everything the Today screen shows for one day, worked out away from the screen so it can be tested. */
 class Day(s: Snapshot, val date: DateKey, zone: ZoneId = ZoneId.systemDefault()) {
     private val hidden = s.settings.hiddenCards
     fun shows(card: String) = card !in hidden
+
+    /** The cards to show: the person's own order first, then the rest in the usual one. */
+    val cards: List<String> = TODAY_CARDS.map { it.first }.filter { shows(it) }.let { all ->
+        s.settings.cardOrder.filter { it in all }.distinct().let { it + (all - it.toSet()) }
+    }
 
     val waterGoal = s.settings.waterGoal
     val paused = pausedOn(s.live("pauses"), date)
@@ -34,7 +52,7 @@ class Day(s: Snapshot, val date: DateKey, zone: ZoneId = ZoneId.systemDefault())
         val wso = s.settings.weekStartsOn
         // A resting habit stays listed, quietly, but out of the count.
         allHabits.filter { it.dueOn(date, wso) || it.restsOn(date) }
-            .map { DayHabit(it, it.doneOn(date), it.countOn(date), it.streak(date, wso), it.restsOn(date)) }
+            .map { DayHabit(it, it.doneOn(date), it.countOn(date), it.streak(date, wso), it.restsOn(date), it.lastDays(date)) }
     }
     val habitsDue = habits.count { !it.resting }
     val habitsDone = habits.count { !it.resting && it.done }
@@ -45,6 +63,14 @@ class Day(s: Snapshot, val date: DateKey, zone: ZoneId = ZoneId.systemDefault())
         val doneAt = t.long("doneAt")
         if (doneAt == null) due != null && due <= date else dateKeyOf(doneAt, zone) == date && (due ?: date) <= date
     }.sortedWith(compareBy<Row> { it.long("doneAt") != null }.thenByDescending { it.int("priority") }.thenBy { it.long("createdAt") })
+
+    val hasDoses = dosesFor(s, date, date, 0).isNotEmpty()
+    val spent = s.on("expenses", date).sumOf { it.amount }
+    val steps: Int? = s.on("stepLogs", date).firstOrNull()?.int("steps")
+    val stepsGoal = s.settings.stepsGoal
+    val weightUnit = s.settings.weightUnit
+    val weighIn: DayWeight? = dailyWeights(s.live("weightLogs")).lastOrNull { it.date <= date }
+    val cycle: Cycle? = if (s.settings.cycleOn) Cycle(s.live("periodLogs"), date) else null
 
     val glasses = s.on("waterLogs", date).firstOrNull()?.int("glasses") ?: 0
     val mood = s.on("moodLogs", date).firstOrNull()

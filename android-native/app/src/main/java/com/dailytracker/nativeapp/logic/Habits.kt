@@ -19,7 +19,7 @@ class Habit(val row: Row, logs: List<Row>, private val pauses: List<Row>) {
     val target: Int? = row.int("target")?.takeIf { it >= 2 }
     val unit: String? = row.str("unit")
     val archived = row.bool("archived") == true
-    private val created = dateKeyOf(row.long("createdAt") ?: 0)
+    val created: DateKey = dateKeyOf(row.long("createdAt") ?: 0)
     /** Times a week for a weekly habit, null for a daily one. */
     val perWeek: Int? = (row["schedule"] as? JsonObject)?.takeIf { it.str("kind") == "weekly" }?.int("timesPerWeek")
     val restDays: Set<Int> =

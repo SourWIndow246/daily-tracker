@@ -13,14 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,41 +40,57 @@ import com.dailytracker.nativeapp.DailyApp
 import com.dailytracker.nativeapp.SyncState
 import com.dailytracker.nativeapp.core.Backup
 import com.dailytracker.nativeapp.core.Snapshot
+import com.dailytracker.nativeapp.core.bool
 import com.dailytracker.nativeapp.core.todayKey
+import com.dailytracker.nativeapp.logic.reminderRows
 import java.io.IOException
 import kotlinx.coroutines.launch
 
 @Composable
-fun MeScreen(app: DailyApp, data: Snapshot) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Me", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        You(app, data)
-        SyncPanel(app)
-        BackupPanel(app)
+fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    val s = data.settings
+    Text("Me", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+    Panel(null) {
+        // What is being typed, until the field is left; otherwise the saved name (an import can change it).
+        var draft by remember { mutableStateOf<String?>(null) }
+        OutlinedTextField(
+            draft ?: s.name,
+            { v -> val text = v.take(80); draft = text; app.edit { setSettings(settings.with("name" to text.trim())) } },
+            Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) draft = null }, label = { Text("First name") }, singleLine = true,
+        )
     }
+    Panel("Your logs") {
+        Line("Tasks", Icons.Outlined.TaskAlt) { open("Tasks") }
+        Line("Money", Icons.Outlined.AccountBalanceWallet) { open("Money") }
+        Line("Journal", Icons.AutoMirrored.Outlined.MenuBook) { open("Journal") }
+        Line("Weight", Icons.Outlined.MonitorWeight) { open("Weight") }
+        Line("Medicines", Icons.Outlined.Medication) { open("Medicines") }
+        if (s.cycleOn) Line("Cycle", Icons.Outlined.CalendarMonth) { open("Cycle") }
+    }
+    Panel("Settings") {
+        Line("Appearance", Icons.Outlined.Palette) { open("Appearance") }
+        Line("Goals and units", Icons.Outlined.TrackChanges) { open("Goals") }
+        val on = reminderRows(s).count { it.bool("enabled") == true }
+        Line("Reminders", Icons.Outlined.Notifications, if (on > 0) "$on on" else null) { open("Reminders") }
+        Line("Steps and Health Connect", Icons.Outlined.MonitorHeart) { open("Steps") }
+        Line("App lock", Icons.Outlined.Lock, if (s.appLock != null) "On" else "Off") { open("Lock") }
+        Line("Sync and account", Icons.Outlined.Sync, app.server.email()) { open("Sync") }
+        Line("Backup and data", Icons.Outlined.Storage) { open("Backup") }
+    }
+    Muted("Daily ${com.dailytracker.nativeapp.BuildConfig.VERSION_NAME}")
 }
 
 @Composable
-private fun You(app: DailyApp, data: Snapshot) = Panel("You") {
-    // What is being typed, until the field is left; otherwise the saved name (an import can change it).
-    var draft by remember { mutableStateOf<String?>(null) }
-    OutlinedTextField(
-        draft ?: data.settings.name,
-        { v -> val text = v.take(80); draft = text; app.edit { setSettings(settings.with("name" to text.trim())) } },
-        Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) draft = null }, label = { Text("First name") }, singleLine = true,
-    )
-    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((id, label) in listOf("system" to "Phone's theme", "light" to "Light", "dark" to "Dark")) {
-            FilterChip(data.settings.theme == id, { app.edit { setSettings(settings.with("theme" to id)) } }, { Text(label) })
-        }
-    }
+private fun Line(label: String, icon: ImageVector, value: String? = null, onClick: () -> Unit) = PressRow(onClick) {
+    Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+    Text(label, Modifier.weight(1f).padding(horizontal = 14.dp))
+    value?.let { Muted(it) }
 }
 
 @Composable
-private fun SyncPanel(app: DailyApp) = Panel("Sync") {
+fun SyncPanel(app: DailyApp) = Panel("Sync") {
     val state by app.sync.collectAsStateWithLifecycle()
     var account by remember { mutableStateOf(app.server.email()) }
     var email by rememberSaveable { mutableStateOf("") }
@@ -130,7 +147,7 @@ private fun SyncPanel(app: DailyApp) = Panel("Sync") {
 }
 
 @Composable
-private fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
+fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
     var found by remember { mutableStateOf<Backup.Parsed?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->

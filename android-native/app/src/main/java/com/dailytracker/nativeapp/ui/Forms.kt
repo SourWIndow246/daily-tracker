@@ -84,7 +84,7 @@ fun NamePicker(label: String, newLabel: String, options: List<String>, value: St
 }
 
 @Composable
-fun DateField(label: String, value: DateKey?, month: String? = null, error: String? = null, onChange: (DateKey) -> Unit) {
+fun DateField(label: String, value: DateKey?, month: String? = null, error: String? = null, from: DateKey? = null, until: DateKey? = null, onChange: (DateKey) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Column {
         Muted(label)
@@ -96,7 +96,7 @@ fun DateField(label: String, value: DateKey?, month: String? = null, error: Stri
         val state = rememberDatePickerState(
             value?.date()?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
             selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = month == null || dateKeyOf(utcTimeMillis, ZoneOffset.UTC).startsWith(month)
+                override fun isSelectableDate(utcTimeMillis: Long) = dateKeyOf(utcTimeMillis, ZoneOffset.UTC).let { (month == null || it.startsWith(month)) && (from == null || it >= from) && (until == null || it <= until) }
             },
         )
         DatePickerDialog(
