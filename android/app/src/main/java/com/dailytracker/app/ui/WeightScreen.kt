@@ -3,9 +3,6 @@ package com.dailytracker.app.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,12 +41,13 @@ fun WeightScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
     val unit = data.settings.weightUnit
     var days by rememberSaveable { mutableIntStateOf(90) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    var importing by rememberSaveable { mutableStateOf(false) }
     val rows = data.live("weightLogs")
     val daily = remember(data) { dailyWeights(rows) }
     val latest = daily.lastOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Weight", onBack = onBack) { Button({ open = "" }) { Text("Log weight") } }
-        if (latest == null) Empty("No weight logged yet", "Log today's weight, or bring your history over with a backup from Me.", "Log weight") { open = "" }
+        ScreenTitle("Weight", onBack = onBack) { Button({ open = "" }) { Label(Lines.Plus, "Log weight") } }
+        if (latest == null) Empty("No weight logged yet", "Log today's weight, or bring your history over from another app.", "Log weight") { open = "" }
         else {
             Panel(null) {
                 Row {
@@ -72,13 +70,15 @@ fun WeightScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
                             Text(weightText(r.num("weightKg") ?: 0.0, unit))
                             Muted(listOfNotNull(r.str("date")?.long(), r.str("time"), r.str("note")).joinToString(" · "))
                         }
-                        Text("Edit", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                        Icon(Lines.Pencil, "Edit", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Muted("Weigh-ins can be changed for two days.")
             }
         }
+        OutlinedButton({ importing = true }, Modifier.fillMaxWidth()) { Label(Lines.Upload, "Import from another app") }
     }
+    if (importing) FormSheet("Import weight", { importing = false }) { WeightImport(app, data, it) }
     open?.let { id ->
         val row = data.all("weightLogs")[id]
         FormSheet(if (row == null) "Log weight" else "Edit weight", { open = null }) { WeightForm(app, data, row, today, it) }
@@ -98,13 +98,13 @@ fun WeightForm(app: DailyApp, data: Snapshot, row: Row?, date: DateKey, sheet: S
     val kg = if (row != null && text.trim() == startText) start else parseWeight(text, unit)
     fun nudge(by: Double) { text.replace(',', '.').toDoubleOrNull()?.let { text = "%.1f".format(java.util.Locale.ROOT, maxOf(0.1, it + by)) } }
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalIconButton({ nudge(-0.1) }) { Icon(Icons.Outlined.Remove, "0.1 $unit less") }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.padding(top = 26.dp)) { RoundButton(Lines.Minus, "0.1 $unit less") { nudge(-0.1) } }
         Box(Modifier.weight(1f)) {
             val limits = if (unit == "lb") "45 and 1102 lb" else "20 and 500 kg"
             Input("Weight ($unit)", text, 8, "Enter a weight between $limits.".takeIf { tried && kg == null }, type = KeyboardType.Decimal) { text = it }
         }
-        FilledTonalIconButton({ nudge(0.1) }) { Icon(Icons.Outlined.Add, "0.1 $unit more") }
+        Box(Modifier.padding(top = 26.dp)) { RoundButton(Lines.Plus, "0.1 $unit more") { nudge(0.1) } }
     }
     DateField("Date", day, until = todayKey(), from = if (row == null) null else todayKey().plusDays(-WEIGHT_EDIT_DAYS)) { day = it }
     Input("Note (optional)", note, 200) { note = it }

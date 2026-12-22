@@ -6,7 +6,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,16 +31,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -51,16 +47,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
@@ -112,8 +108,20 @@ fun MoodCard(app: DailyApp, day: Day) = Panel("How are you today?") {
     }
 }
 
+private const val FEW = 5
+
 @Composable
-fun HabitsCard(app: DailyApp, day: Day) = Panel("Habits", side = if (day.habitsDue > 0) "${day.habitsDone} of ${day.habitsDue}" else null) {
+fun HabitsCard(app: DailyApp, day: Day, collapsed: Boolean, open: (String) -> Unit) = Panel(
+    "Habits", side = if (day.habitsDue > 0) "${day.habitsDone} of ${day.habitsDue} done" else if (day.habits.isNotEmpty()) "Resting today" else null,
+    action = {
+        if (day.habits.size > FEW) TextButton({ app.edit { setSettings(settings.with("habitsCollapsed" to !collapsed)) } }) {
+            Text(if (collapsed) "Show all ${day.habits.size}" else "Show fewer", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val turn by animateFloatAsState(if (collapsed) 0f else 180f, label = "turn")
+            Icon(Lines.Down, null, Modifier.padding(start = 4.dp).size(16.dp).rotate(turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton({ open("Habits") }) { Icon(Lines.Right, "All habits", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    },
+) {
     if (day.paused) Muted("Paused: nothing is due today.")
     else if (day.habits.isEmpty()) {
         Muted(if (day.allHabits.isEmpty()) "No habits yet. Add one here, or import your backup from Me." else "Nothing due.")
@@ -125,69 +133,74 @@ fun HabitsCard(app: DailyApp, day: Day) = Panel("Habits", side = if (day.habitsD
     var before by remember(day.date) { mutableStateOf(all) }
     // Finishing the last one, not merely opening a finished day.
     LaunchedEffect(all) { if (all && !before) app.cheers.value++; before = all }
-    day.habits.forEach { HabitLine(app, day, it) }
+    (if (collapsed) day.habits.take(FEW) else day.habits).forEachIndexed { i, h -> if (i > 0) Hairline(); HabitLine(app, day, h) }
 }
 
 @Composable
 private fun HabitLine(app: DailyApp, day: Day, h: DayHabit) {
     val view = LocalView.current
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val color = categoryColor(h.habit.color, dark)
+    val color = categoryColor(h.habit.color, isDarkNow())
     val target = h.habit.target
     val state = if (h.done) "Done" else if (h.resting) "Rest day" else if (target != null) "${h.count} of $target" else "Not done"
+    val quiet by animateColorAsState(if (h.done || h.resting) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, label = "name")
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
             .combinedClickable(
                 role = Role.Checkbox,
                 onLongClickLabel = if (target != null) "Take a step back" else null,
                 onLongClick = if (target != null) ({ view.tick(); app.edit { tapHabit(h.habit, day.date, back = true) } }) else null,
-            ) { view.tick(success = !h.done); app.edit { tapHabit(h.habit, day.date) } }
+            ) { view.tick(success = !h.done); app.log(h.habit) { tapHabit(h.habit, day.date) } }
             .semantics { stateDescription = state }
-            .heightIn(min = 56.dp).padding(vertical = 6.dp).alpha(if (h.resting) 0.6f else 1f),
+            .heightIn(min = 60.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HabitIcon(h.habit, h.done, Modifier.size(28.dp))
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(h.habit.name, style = MaterialTheme.typography.bodyLarge)
-            val unit = if (h.habit.perWeek == null) "day" else "week"
-            val line = listOfNotNull(
-                target?.let { "${h.count} / $it ${h.habit.unit.orEmpty()}".trim() },
-                "Rest day".takeIf { h.resting },
-                h.streak.takeIf { it > 0 }?.let { "$it $unit streak" },
-            )
-            if (line.isNotEmpty()) Muted(line.joinToString(" · "))
-            if (target == null) WeekDots(h.week, color, Modifier.padding(top = 5.dp))
-            if (target != null) {
-                val p by animateFloatAsState((h.count.toFloat() / target).coerceIn(0f, 1f), label = "count")
-                LinearProgressIndicator({ p }, Modifier.fillMaxWidth(0.8f).padding(top = 4.dp), color = color, trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {})
-            }
+        HabitIcon(h.habit, Modifier.padding(start = 4.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(h.habit.name, color = quiet, fontWeight = FontWeight.Medium)
+            if (target != null) Muted("${h.count} of $target ${h.habit.unit.orEmpty()}".trim())
+            if (h.streak > 0) Streak(h.streak, if (h.habit.perWeek == null) "d" else "w")
         }
-        Spacer(Modifier.width(12.dp))
-        Tick(h.done, color)
+        if (h.resting && !h.done) Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(Lines.Moon, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Muted("Rest day")
+        } else Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            if (target != null && !h.done) {
+                // The ring fills with each step.
+                val p by animateFloatAsState((h.count.toFloat() / target).coerceIn(0f, 1f), label = "count")
+                CircularProgressIndicator({ p }, Modifier.size(38.dp), color, 3.dp, MaterialTheme.colorScheme.outlineVariant, gapSize = 0.dp)
+                Icon(Lines.Plus, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Tick(h.done, color)
+        }
     }
 }
 
 @Composable
-fun TasksCard(app: DailyApp, day: Day) = Panel("Tasks", side = "${day.tasks.count { it.long("doneAt") == null }} to do") {
+fun TasksCard(app: DailyApp, day: Day, open: (String) -> Unit) = Panel(
+    "Tasks", side = "${day.tasks.count { it.long("doneAt") == null }} to do",
+    action = { IconButton({ open("Tasks") }) { Icon(Lines.Right, "All tasks", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
+) {
     val view = LocalView.current
-    day.tasks.forEach { t ->
+    day.tasks.forEachIndexed { i, t ->
+        if (i > 0) Hairline()
         val done = t.long("doneAt") != null
-        val late = !done && t.str("dueDate").orEmpty() < day.date
+        val due = t.str("dueDate").orEmpty()
+        val late = !done && due < day.date
         Row(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
                 .toggleable(done, role = Role.Checkbox) { on ->
                     view.tick(on)
                     app.edit { update("tasks", t.id, "doneAt" to if (on) now else null) }
-                }.heightIn(min = 52.dp).padding(vertical = 4.dp),
+                }.heightIn(min = 56.dp).padding(vertical = 6.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Tick(done, MaterialTheme.colorScheme.primary)
             Column(Modifier.padding(start = 12.dp)) {
                 Text(
-                    t.str("title").orEmpty(), textDecoration = if (done) TextDecoration.LineThrough else null,
+                    t.str("title").orEmpty(), textDecoration = if (done) TextDecoration.LineThrough else null, fontWeight = FontWeight.Medium,
                     color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 )
-                if (late) Text("Late", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                val line = listOfNotNull("Late (due ${due.short()})".takeIf { late }, when (t.int("priority").takeIf { !done }) { 3 -> "High priority"; 1 -> "Low priority"; else -> null })
+                if (line.isNotEmpty()) Text(line.joinToString(" · "), color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -201,11 +214,10 @@ fun TasksCard(app: DailyApp, day: Day) = Panel("Tasks", side = "${day.tasks.coun
 private fun AddLine(label: String, max: Int, onAdd: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     fun add() { val v = text.trim(); if (v.isNotEmpty()) { text = ""; onAdd(v) } }
-    OutlinedTextField(
-        text, { text = it.take(max) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { add() }),
-        trailingIcon = { IconButton(::add, enabled = text.isNotBlank()) { Icon(Icons.Outlined.Add, "Add") } },
+    Field(
+        null, text, { text = it.take(max) }, Modifier.padding(top = 10.dp), placeholder = label,
+        keys = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), actions = KeyboardActions(onDone = { add() }),
+        side = { IconButton(::add, enabled = text.isNotBlank()) { Icon(Lines.Plus, "Add", Modifier.size(20.dp)) } },
     )
 }
 
@@ -216,24 +228,23 @@ fun WaterCard(app: DailyApp, day: Day) = Panel(null) {
         view.tick(by > 0 && day.glasses + by == day.waterGoal)
         app.edit { addWater(day.date, by) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        WaterGlass(day.glasses, day.waterGoal, Modifier.size(78.dp, 98.dp))
-        Column(Modifier.weight(1f).padding(start = 18.dp)) {
-            Text("Water", style = MaterialTheme.typography.titleMedium)
-            Row(verticalAlignment = Alignment.Bottom) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WaterGlass(day.glasses, day.waterGoal, Modifier.size(38.dp, 48.dp))
+        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+            Muted("Water")
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 AnimatedContent(day.glasses, transitionSpec = {
                     val up = if (targetState > initialState) 1 else -1
                     slideInVertically { it * up } togetherWith slideOutVertically { -it * up }
-                }, label = "glasses") { Text("$it", style = MaterialTheme.typography.displaySmall) }
-                Muted(" of ${day.waterGoal} glasses", Modifier.padding(bottom = 6.dp))
-            }
-            Row(Modifier.padding(top = 6.dp)) {
-                FilledTonalIconButton({ change(-1) }, enabled = day.glasses > 0) { Icon(Icons.Outlined.Remove, "Remove a glass") }
-                Spacer(Modifier.width(8.dp))
-                FilledTonalIconButton({ change(1) }) { Icon(Icons.Outlined.Add, "Add a glass") }
+                }, label = "glasses") { Text("$it", style = MaterialTheme.typography.headlineSmall) }
+                Text(" of ${day.waterGoal} glasses", style = MaterialTheme.typography.labelLarge)
             }
         }
+        RoundButton(Lines.Minus, "Remove a glass", day.glasses > 0) { change(-1) }
+        RoundButton(Lines.Plus, "Add a glass") { change(1) }
     }
+    val full by animateFloatAsState((day.glasses.toFloat() / day.waterGoal).coerceIn(0f, 1f), spring(dampingRatio = 0.8f, stiffness = 120f), label = "water")
+    Bar(full, categoryColor("sky", isDarkNow()), Modifier.padding(top = 12.dp))
 }
 
 /** Saves shortly after typing stops, and at once when leaving the day or the app. */
@@ -251,29 +262,31 @@ fun JournalCard(app: DailyApp, day: Day) = Panel("Journal") {
     LaunchedEffect(draft, day.journal, focused) { if (!focused && draft == day.journal) draft = null }
     DisposableEffect(day.date) { onDispose { save() } }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { save() }
-    OutlinedTextField(
-        draft ?: day.journal, { draft = it.take(200_000) },
-        Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }, minLines = 3,
-        placeholder = { Text("Write a line, or a page.") },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-    )
+    Field(null, draft ?: day.journal, { draft = it.take(200_000) }, Modifier.onFocusChanged { focused = it.hasFocus }, placeholder = "Write a line, or a page.", single = false, lines = 3)
 }
 
-/** The habit's thin line icon, quiet until it is done and then in the habit's own colour. */
+/** The habit's thin line icon on a soft disc of its own colour. */
 @Composable
-fun HabitIcon(habit: Habit, done: Boolean, modifier: Modifier = Modifier) {
+fun HabitIcon(habit: Habit, modifier: Modifier = Modifier) {
     val color = categoryColor(habit.color, isDarkNow())
-    val ink by animateColorAsState(if (done) color else MaterialTheme.colorScheme.onSurfaceVariant, tween(260), label = "icon")
-    Icon(HABIT_ICONS.getValue(iconFor(habit.icon, habit.name)), null, modifier, tint = ink)
+    Box(modifier.size(38.dp).clip(CircleShape).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+        Icon(HABIT_ICONS.getValue(iconFor(habit.icon, habit.name)), null, Modifier.size(21.dp), tint = color)
+    }
 }
+
+/** How far along something is. */
+@Composable
+fun Bar(share: Float, color: Color = MaterialTheme.colorScheme.primary, modifier: Modifier = Modifier) = Box(
+    modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clearAndSetSemantics {},
+) { Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0f, 1f)).clip(CircleShape).background(color)) }
 
 /** The last seven days as dots; today is the last one. */
 @Composable
 fun WeekDots(week: List<Boolean>, color: Color, modifier: Modifier = Modifier) = Row(modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-    val off = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+    val off = MaterialTheme.colorScheme.outlineVariant
     week.forEachIndexed { i, on ->
         val shown by animateColorAsState(if (on) color else off, label = "dot")
-        Box(Modifier.size(if (i == week.lastIndex) 9.dp else 7.dp).clip(CircleShape).background(shown))
+        Box(Modifier.size(if (i == week.lastIndex) 8.dp else 7.dp).clip(CircleShape).background(shown))
     }
 }
 
@@ -287,5 +300,5 @@ private fun MoodExtras(app: DailyApp, day: Day, tags: List<String>) = Column(ver
     AddLine("Add a tag", 24) { t -> t.lowercase().let { if (it !in tags) change("tags" to tags + it) } }
     var note by remember(day.date) { mutableStateOf(day.mood?.str("note").orEmpty()) }
     LaunchedEffect(note) { if (note != day.mood?.str("note").orEmpty()) { delay(500); change("note" to noteOf(note)) } }
-    OutlinedTextField(note, { note = it.take(5000) }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+    Field("Note (optional)", note, { note = it.take(5000) }, Modifier.padding(top = 10.dp), single = false)
 }

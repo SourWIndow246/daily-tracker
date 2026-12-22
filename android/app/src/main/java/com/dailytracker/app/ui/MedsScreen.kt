@@ -6,10 +6,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -65,7 +61,7 @@ fun MedsScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
     val (archived, active) = medsOf(data).partition { it.bool("archived") == true }
     val doses = dosesFor(data, today, today, now)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item("title") { ScreenTitle("Medicines", onBack = onBack) { Button({ open = "" }) { Text("Add") } } }
+        item("title") { ScreenTitle("Medicines", onBack = onBack) { Button({ open = "" }) { Label(Lines.Plus, "Add") } } }
         if (active.isEmpty()) item("empty") {
             Empty("Keep track of your doses", "Add a medicine or supplement and the times you take it, then tick each dose off.", "Add medicine") { open = "" }
         }
@@ -74,11 +70,11 @@ fun MedsScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
         items(active, { it.id }) { m ->
             val i = active.indexOf(m)
             val name = m.str("name").orEmpty()
-            if (ordering) Bar(Modifier.animateItem()) {
+            if (ordering) Slip(Modifier.animateItem()) {
                 Text(name, Modifier.weight(1f).padding(start = 16.dp))
                 val ids = active.map { it.id }
-                IconButton({ app.edit { move("medications", ids, i, -1) } }, enabled = i > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Move $name up") }
-                IconButton({ app.edit { move("medications", ids, i, 1) } }, enabled = i < active.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, "Move $name down") }
+                IconButton({ app.edit { move("medications", ids, i, -1) } }, enabled = i > 0) { Icon(Lines.Up, "Move $name up") }
+                IconButton({ app.edit { move("medications", ids, i, 1) } }, enabled = i < active.lastIndex) { Icon(Lines.Down, "Move $name down") }
             } else Panel(null, Modifier.animateItem()) {
                 PressRow({ open = m.id }) {
                     Column(Modifier.weight(1f)) {
@@ -86,7 +82,7 @@ fun MedsScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
                         Muted(m.times.joinToString(", "))
                         m.str("note")?.let { Muted(it) }
                     }
-                    Text("Edit", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    Icon(Lines.Pencil, "Edit", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Strip(medStrip(data, m, today, now))
             }
@@ -94,7 +90,7 @@ fun MedsScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
         if (archived.isNotEmpty()) {
             item("archived") { TextButton({ showArchived = !showArchived }) { Text(if (showArchived) "Hide archived" else "Archived (${archived.size})") } }
             if (showArchived) items(archived, { it.id }) { m ->
-                Bar(Modifier.animateItem()) {
+                Slip(Modifier.animateItem()) {
                     Text(m.str("name").orEmpty(), Modifier.weight(1f).padding(start = 16.dp))
                     TextButton({ app.edit { update("medications", m.id, "archived" to false) } }) { Text("Restore") }
                 }
@@ -135,7 +131,7 @@ private fun MedForm(app: DailyApp, med: Row?, sheet: SheetActions) {
     times.forEachIndexed { i, t ->
         Row(verticalAlignment = Alignment.Bottom) {
             TimeField(if (times.size == 1) "Time each day" else "Dose ${i + 1}", t, Modifier.weight(1f)) { times[i] = it }
-            if (times.size > 1) IconButton({ times.removeAt(i) }) { Icon(Icons.Outlined.Close, "Remove dose ${i + 1}") }
+            if (times.size > 1) IconButton({ times.removeAt(i) }) { Icon(Lines.Close, "Remove dose ${i + 1}") }
         }
     }
     if (times.size < MAX_MED_TIMES) OutlinedButton({ times += nextTimeIdea(times) }) { Text("Add a time") }

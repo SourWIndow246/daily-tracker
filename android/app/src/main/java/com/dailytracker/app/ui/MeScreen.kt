@@ -1,5 +1,16 @@
 package com.dailytracker.app.ui
 
+import com.dailytracker.app.core.str
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
@@ -14,13 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,7 +38,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -49,47 +55,52 @@ import com.dailytracker.app.logic.reminderRows
 import java.io.IOException
 import kotlinx.coroutines.launch
 
+private class Go(val label: String, val icon: ImageVector, val value: String? = null, val to: String = label)
+
 @Composable
-fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-) {
-    val s = data.settings
-    Text("Me", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-    Panel(null) {
-        // What is being typed, until the field is left; otherwise the saved name (an import can change it).
-        var draft by remember { mutableStateOf<String?>(null) }
-        OutlinedTextField(
-            draft ?: s.name,
-            { v -> val text = v.take(80); draft = text; app.edit { setSettings(settings.with("name" to text.trim())) } },
-            Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) draft = null }, label = { Text("First name") }, singleLine = true,
-        )
-    }
-    Panel("Your logs") {
-        Line("Tasks", Icons.Outlined.TaskAlt) { open("Tasks") }
-        Line("Money", Icons.Outlined.AccountBalanceWallet) { open("Money") }
-        Line("Journal", Icons.AutoMirrored.Outlined.MenuBook) { open("Journal") }
-        Line("Weight", Icons.Outlined.MonitorWeight) { open("Weight") }
-        Line("Medicines", Icons.Outlined.Medication) { open("Medicines") }
-        if (s.cycleOn) Line("Cycle", Icons.Outlined.CalendarMonth) { open("Cycle") }
-    }
-    Panel("Settings") {
-        Line("Appearance", Icons.Outlined.Palette) { open("Appearance") }
-        Line("Goals and units", Icons.Outlined.TrackChanges) { open("Goals") }
-        val on = reminderRows(s).count { it.bool("enabled") == true }
-        Line("Reminders", Icons.Outlined.Notifications, if (on > 0) "$on on" else null) { open("Reminders") }
-        Line("Steps and Health Connect", Icons.Outlined.MonitorHeart) { open("Steps") }
-        Line("App lock", Icons.Outlined.Lock, if (s.appLock != null) "On" else "Off") { open("Lock") }
-        Line("Sync and account", Icons.Outlined.Sync, app.server.email()) { open("Sync") }
-        Line("Backup and data", Icons.Outlined.Storage) { open("Backup") }
-    }
-    Muted("Daily ${com.dailytracker.app.BuildConfig.VERSION_NAME}")
+private fun Group(title: String, rows: List<Go>, open: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(title, Modifier.padding(start = 2.dp).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp))
+    Sheaf(rows) { GoRow(it.label, it.icon, it.value) { open(it.to) } }
 }
 
 @Composable
-private fun Line(label: String, icon: ImageVector, value: String? = null, onClick: () -> Unit) = PressRow(onClick) {
-    Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-    Text(label, Modifier.weight(1f).padding(horizontal = 14.dp))
-    value?.let { Muted(it) }
+fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
+) {
+    val s = data.settings
+    val c = MaterialTheme.colorScheme
+    var naming by rememberSaveable { mutableStateOf(false) }
+    val account by app.account.collectAsStateWithLifecycle()
+    Text("Me", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+    Row(Modifier.fillMaxWidth().paper().clickable(onClickLabel = "Change your name", role = Role.Button) { naming = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(46.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+            val letter = s.name.trim().take(1).uppercase()
+            if (letter.isEmpty()) Icon(Lines.User, null, tint = c.onPrimary) else Text(letter, color = c.onPrimary, style = MaterialTheme.typography.titleMedium)
+        }
+        Column(Modifier.weight(1f)) { Text(s.name.ifBlank { "Add your name" }, fontWeight = FontWeight.SemiBold); Muted(account ?: "On this device") }
+        Arrow()
+    }
+    Group("Your logs", listOfNotNull(
+        Go("Tasks", Lines.Tasks), Go("Money", Lines.Wallet), Go("Journal", Lines.Journal), Go("Weight", Lines.Scale), Go("Medicines", Lines.Pill),
+        Go("Cycle", Lines.Calendar).takeIf { s.cycleOn }, Go("Steps and health", Lines.Pulse, to = "Steps"),
+    ), open)
+    val on = reminderRows(s).count { it.bool("enabled") == true }
+    Group("Settings", listOf(
+        Go("Appearance", Lines.Palette, listOf(when (s.theme) { "light" -> "Light"; "dark" -> "Dark"; else -> "System" }, s.accent.replaceFirstChar { it.uppercase() }).joinToString()),
+        Go("Edit Today", Lines.Sliders, to = "Cards"),
+        Go("Goals and units", Lines.Target, "${s.waterGoal} glasses", "Goals"),
+        Go("Weather", Lines.CloudSun, s.weatherLocation?.str("name")?.substringBefore(',') ?: "Off"),
+        Go("Reminders", Lines.Bell, if (on > 0) "$on on" else "Off"),
+        Go("App lock", Lines.Lock, if (s.appLock != null) "On" else "Off", "Lock"),
+        Go("Sync and account", Lines.Cloud, if (account != null) "On" else "Off", "Sync"),
+        Go("Backup and data", Lines.Data, to = "Backup"),
+    ), open)
+    Muted("Daily ${com.dailytracker.app.BuildConfig.VERSION_NAME}", Modifier.align(Alignment.CenterHorizontally))
+    if (naming) FormSheet("Your name", { naming = false }) { sheet ->
+        var name by rememberSaveable { mutableStateOf(s.name) }
+        Input("First name", name, 80, hint = "Used in the greeting on Today.") { name = it }
+        Button({ app.edit { setSettings(settings.with("name" to name.trim())) }; sheet.close() }, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text("Save") }
+    }
 }
 
 @Composable
@@ -122,14 +133,8 @@ fun SyncPanel(app: DailyApp) = Panel("Sync") {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.server.googleUrl()))) }.onFailure { problem = "No browser was found to sign in with." }
         }, Modifier.fillMaxWidth()) { Text("Continue with Google") }
         Muted("Or use a code by email", Modifier.padding(vertical = 8.dp))
-        OutlinedTextField(
-            email, { email = it.trim() }, Modifier.fillMaxWidth(), enabled = !sent, label = { Text("Email") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-        )
-        if (sent) OutlinedTextField(
-            code, { code = it.filter(Char::isDigit).take(10) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Code from the email") },
-            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
+        Field("Email", email, { email = it.trim() }, enabled = !sent, keys = KeyboardOptions(keyboardType = KeyboardType.Email))
+        if (sent) Field("Code from the email", code, { code = it.filter(Char::isDigit).take(10) }, Modifier.padding(top = 10.dp), keys = KeyboardOptions(keyboardType = KeyboardType.Number))
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!sent) Button({ attempt { app.server.sendCode(email); sent = true } }, enabled = !busy && '@' in email) { Text("Email me a code") }
             else {
@@ -212,7 +217,7 @@ fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
 }
 
 /** At most `max` bytes, so a huge file is refused without being loaded. */
-private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+internal fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
     val out = java.io.ByteArrayOutputStream()
     val buffer = ByteArray(64 * 1024)
     while (out.size() < max) {

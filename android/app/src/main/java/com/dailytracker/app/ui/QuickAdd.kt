@@ -5,9 +5,6 @@ package com.dailytracker.app.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,10 +17,10 @@ import com.dailytracker.app.core.*
 import com.dailytracker.app.logic.*
 
 private enum class Quick(val label: String, val icon: ImageVector) {
-    Water("Water +1", Icons.Outlined.WaterDrop), Expense("Spent money", Icons.Outlined.AccountBalanceWallet), Income("Got money", Icons.Outlined.Payments),
-    Task("New task", Icons.Outlined.TaskAlt), Dose("Log a dose", Icons.Outlined.Medication), Weight("Log weight", Icons.Outlined.MonitorWeight),
-    Workout("Log workout", Icons.Outlined.FitnessCenter), Nap("Log nap", Icons.Outlined.Bed), Period("Log period", Icons.Outlined.CalendarMonth),
-    Journal("Journal", Icons.AutoMirrored.Outlined.MenuBook), Focus("Start focus", Icons.Outlined.Timer),
+    Water("Water +1", Lines.Drops), Expense("Spent money", Lines.Wallet), Income("Got money", Lines.Banknote),
+    Task("New task", Lines.Tasks), Dose("Log a dose", Lines.Pill), Weight("Log weight", Lines.Scale),
+    Workout("Log workout", Lines.Dumbbell), Nap("Log nap", Lines.Bed), Period("Log period", Lines.Calendar),
+    Journal("Journal", Lines.Journal), Focus("Start focus", Lines.Timer),
 }
 
 /** The + button: one tap for water, a dose or a focus timer, a short form for the rest. */
@@ -63,7 +60,7 @@ fun QuickAdd(app: DailyApp, data: Snapshot, startWith: String?, onClosed: () -> 
                                 Modifier.weight(1f), enabled = !sheet.closing, shape = MaterialTheme.shapes.large, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             ) {
                                 Column(Modifier.heightIn(min = 84.dp).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-                                    Icon(q.icon, null, tint = MaterialTheme.colorScheme.primary)
+                                    Icon(q.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
                                     Text(q.label, style = MaterialTheme.typography.labelLarge)
                                 }
                             }

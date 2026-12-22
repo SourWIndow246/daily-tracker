@@ -3,6 +3,8 @@
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional "Use my location" for the weather on Today: approximate only, asked on first use. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Reminders: asked for when the first one is turned on. Exact alarms are the person's own choice. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -75,16 +77,23 @@
         </receiver>
         <receiver android:name=".widget.DailyWidgetProvider" android:exported="true" android:label="@string/widget_day">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/day_widget" />
         </receiver>
         <receiver android:name=".widget.WaterWidgetProvider" android:exported="true" android:label="@string/widget_water">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/small_widget" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/water_widget" />
         </receiver>
         <receiver android:name=".widget.SpentWidgetProvider" android:exported="true" android:label="@string/widget_spent">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/small_widget" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/spent_widget" />
         </receiver>
+        <activity android:name=".widget.DailyConfigActivity" android:exported="true" android:theme="@style/AppTheme" android:excludeFromRecents="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
+        <!-- Only the recap picture being shared, and only to the app it is shared with. -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
+        </provider>
         <receiver android:name=".phone.WidgetTaps" android:exported="false" />
     </application>
 </manifest>

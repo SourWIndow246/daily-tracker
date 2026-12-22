@@ -14,6 +14,7 @@ class Settings private constructor(val raw: JsonObject) {
     val sleepGoalHours: Double get() = raw.num("sleepGoalHours")?.takeIf { it in 1.0..24.0 } ?: 8.0
     val weightUnit: String get() = if (raw.str("weightUnit") == "lb") "lb" else "kg"
     val goalWeightKg: Double? get() = raw.num("goalWeightKg")
+    val habitsCollapsed: Boolean get() = raw.bool("habitsCollapsed") ?: false
     val stepsGoal: Int get() = raw.int("stepsGoal")?.takeIf { it in 100..200_000 } ?: 10_000
 
     /** An explicit choice wins, otherwise on for women. */
@@ -24,6 +25,7 @@ class Settings private constructor(val raw: JsonObject) {
     val medicineReminders: Boolean get() = raw.bool("medicineReminders") ?: true
     val skipIfLogged: Boolean get() = raw.bool("skipIfLogged") ?: true
     val appLock: JsonObject? get() = raw["appLock"] as? JsonObject
+    val weatherLocation: JsonObject? get() = raw["weatherLocation"] as? JsonObject
     private fun cards(key: String): List<String>? =
         ((raw["todayCards"] as? JsonObject)?.get(key) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }
 

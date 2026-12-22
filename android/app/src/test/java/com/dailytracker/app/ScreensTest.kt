@@ -197,4 +197,19 @@ class ScreensTest {
         assertTrue(clearable(t, 1001 + month))
         assertFalse(clearable(t.with("doneAt" to null), Long.MAX_VALUE))
     }
+
+    @Test fun `cards keep the chosen order and new ones follow`() {
+        val all = TODAY_CARDS.map { it.first }
+        assertEquals(all, orderedCards(emptyList()))
+        assertEquals(listOf("journal-today", "habits") + (all - setOf("journal-today", "habits")), orderedCards(listOf("journal-today", "gone", "habits", "habits")))
+    }
+
+    @Test fun `moving a card passes the ones that are not listed`() {
+        val all = listOf("a", "b", "hidden", "c")
+        val seen = listOf("a", "b", "c")
+        assertEquals(listOf("b", "a", "hidden", "c"), movedCard(all, seen, "b", -1))
+        assertEquals(listOf("a", "c", "hidden", "b"), movedCard(all, seen, "b", 1))
+        assertEquals(all, movedCard(all, seen, "a", -1))
+        assertEquals(all, movedCard(all, seen, "c", 1))
+    }
 }

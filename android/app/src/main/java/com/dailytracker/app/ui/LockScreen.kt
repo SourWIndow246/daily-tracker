@@ -1,5 +1,6 @@
 package com.dailytracker.app.ui
 
+import androidx.compose.foundation.background
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
@@ -38,10 +39,9 @@ fun ComponentActivity.askBiometric(onOk: () -> Unit) {
 }
 
 @Composable
-fun PinInput(label: String, value: String, error: String?, enabled: Boolean = true, onDone: () -> Unit, onChange: (String) -> Unit) = OutlinedTextField(
-    value, { onChange(it.filter(Char::isDigit).take(6)) }, Modifier.fillMaxWidth(), enabled, label = { Text(label) }, singleLine = true, isError = error != null,
-    supportingText = error?.let { { Text(it) } }, visualTransformation = PasswordVisualTransformation(),
-    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onDone() }),
+fun PinInput(label: String, value: String, error: String?, enabled: Boolean = true, onDone: () -> Unit, onChange: (String) -> Unit) = Field(
+    label, value, { onChange(it.filter(Char::isDigit).take(6)) }, enabled = enabled, error = error, look = PasswordVisualTransformation(),
+    keys = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done), actions = KeyboardActions(onDone = { onDone() }),
 )
 
 @Composable
@@ -66,12 +66,14 @@ fun LockScreen(activity: ComponentActivity, app: DailyApp, lock: Row) {
     }
     val finger = lock.bool("biometric") == true && activity.hasBiometric()
     LaunchedEffect(Unit) { if (finger) activity.askBiometric(::open) }
-    Backdrop {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+            Icon(Lines.Lock, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
             Text("Enter your PIN", style = MaterialTheme.typography.headlineMedium)
             val left = 5 - (lock.int("failed") ?: 0) % 5
             val message = if (wait > 0) "Too many tries. Wait ${clock(wait)}." else if (wrong) "That PIN is not right. $left ${if (left == 1) "try" else "tries"} left before a wait." else null
-            PinInput("PIN", pin, message, wait == 0L && !checking, ::check) { pin = it; wrong = false }
+            // Left on during the check: a field that is switched off loses the keyboard, and the next try would need a tap first.
+            PinInput("PIN", pin, message, wait == 0L, ::check) { if (!checking) { pin = it; wrong = false } }
             Button(::check, Modifier.fillMaxWidth(), enabled = validPin(pin) && wait == 0L && !checking) { Text(if (checking) "Checking…" else "Unlock") }
             if (finger) TextButton({ activity.askBiometric(::open) }) { Text("Use fingerprint or face") }
             Muted("Forgot it? Clearing the app's storage in your phone's settings removes the PIN and everything stored here.")

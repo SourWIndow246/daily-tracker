@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,7 +40,7 @@ fun CycleScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
     val c = remember(data, today) { Cycle(rows, today) }
     var logging by rememberSaveable { mutableStateOf<DateKey?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Cycle", onBack = onBack) { Button({ logging = today }) { Text("Log today") } }
+        ScreenTitle("Cycle", onBack = onBack) { Button({ logging = today }) { Label(Lines.Plus, "Log today") } }
         val next = c.next
         if (c.day != null && next != null) Panel("Day ${c.day} of your cycle") {
             Text("${c.phrase} (${next.plusDays(-c.spread).short()} to ${next.plusDays(c.spread).short()})")
@@ -78,9 +75,9 @@ private fun Calendar(logged: Map<DateKey, Row>, c: Cycle, today: DateKey, wso: I
     val ym = YearMonth.parse(month)
     val start = ym.atDay(1).key().weekStart(wso)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ month = plusMonths(month, -1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous month") }
+        IconButton({ month = plusMonths(month, -1) }) { Icon(Lines.Left, "Previous month") }
         Text(monthName(month), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-        IconButton({ month = plusMonths(month, 1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next month") }
+        IconButton({ month = plusMonths(month, 1) }) { Icon(Lines.Right, "Next month") }
     }
     Row {
         for (i in 0..6) {

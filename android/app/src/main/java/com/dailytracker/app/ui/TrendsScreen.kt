@@ -2,7 +2,19 @@
 
 package com.dailytracker.app.ui
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -15,9 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -42,13 +52,13 @@ private fun one(n: Double) = "%.1f".format(Locale.ROOT, n)
 private fun percent(n: Double) = "${Math.round(n * 100)}%"
 
 /** Both periods, worked out off the main thread before anything is shown, so nothing jumps. */
-private class Ready(val now: Trends, val before: Trends, val streaks: List<Pair<Habit, Int>>, val scores: Map<DateKey, Double?>, val best: Int?) {
+private class Ready(val now: Trends, val before: Trends, val streaks: List<Pair<Habit, Int>>, val scores: Map<DateKey, Double?>, val best: Int?, val recap: Pair<String, Int>?) {
     val review = now.review()
     val habits = now.habits to before.habits
 }
 
 @Composable
-fun TrendsScreen(app: DailyApp, data: Snapshot) {
+fun TrendsScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
     val today = todayKey()
     var view by rememberSaveable { mutableStateOf(View.Overview) }
     var span by rememberSaveable { mutableIntStateOf(30) }
@@ -56,17 +66,15 @@ fun TrendsScreen(app: DailyApp, data: Snapshot) {
     val ready by produceState<Ready?>(null, data, span, today) {
         value = withContext(Dispatchers.Default) {
             val now = Trends(data, today.plusDays(1 - span), today)
-            val year = Trends(data, today.weekStart(data.settings.weekStartsOn).plusDays(-17 * 7), today)
-            Ready(now, now.before(), topStreaks(data, today), year.days.associateWith(year::score), now.bestWeekday())
+            val year = Trends(data, today.weekStart(data.settings.weekStartsOn).plusDays(-52 * 7), today)
+            Ready(now, now.before(), topStreaks(data, today), year.days.associateWith(year::score), now.bestWeekday(), recapMonth(data, today)?.let { it to daysLogged(data, it) })
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
-            ScreenTitle("Trends", "How your days add up") { if (view == View.Workouts) Button({ workout = "" }) { Text("Log workout") } }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+            ScreenTitle("Trends", "How your days add up") { if (view == View.Workouts) Button({ workout = "" }) { Label(Lines.Plus, "Log workout") } }
         }
-        ScrollableTabRow(view.ordinal, containerColor = Color.Transparent, edgePadding = 16.dp) {
-            View.entries.forEach { v -> Tab(view == v, { view = v }, text = { Text(v.name) }) }
-        }
+        Segments(View.entries.map { it.name }, view.ordinal, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp), scroll = true) { view = View.entries[it] }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SPANS.forEach { (n, label) -> FilterChip(span == n, { span = n }, { Text(label) }) }
         }
@@ -74,7 +82,7 @@ fun TrendsScreen(app: DailyApp, data: Snapshot) {
         AnimatedContent(view, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "view") { v ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (r != null) when (v) {
-                    View.Overview -> Overview(r, data)
+                    View.Overview -> Overview(r, data, today, open)
                     View.Mood -> MoodView(r.now)
                     View.Sleep -> SleepView(r.now, data.settings)
                     View.Water -> WaterView(r.now, data, today)
@@ -100,7 +108,7 @@ private fun Compared(label: String, now: Double?, before: Double?, show: (Double
 }
 
 @Composable
-private fun Overview(r: Ready, data: Snapshot) {
+private fun Overview(r: Ready, data: Snapshot, today: DateKey, open: (String) -> Unit) {
     val now = r.now
     val was = r.before
     Panel(null) {
@@ -117,38 +125,96 @@ private fun Overview(r: Ready, data: Snapshot) {
         }
     }
     Panel("In short") { r.review.forEach { Text(it, Modifier.padding(vertical = 3.dp)) } }
-    Panel("Your days") { DayGrid(r.scores) }
+    r.recap?.let { (month, n) -> RecapCard(month, "$n days logged. See how it went.", open) }
+    AffectsCard(data, today)
+    Panel("Your year", side = "Each dot is a day. ${if (isDarkNow()) "Brighter" else "Darker"} means a fuller day.") { DayGrid(r.scores) }
     if (r.streaks.isNotEmpty()) Panel("Longest streaks") {
         r.streaks.forEach { (h, n) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Text(h.name, Modifier.weight(1f))
-                Muted("$n ${if (h.perWeek == null) "day" else "week"}${if (n == 1) "" else "s"}")
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HabitIcon(h)
+                Text(h.name, Modifier.weight(1f), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                Streak(n, "${if (h.perWeek == null) " day" else " week"}${if (n == 1) "" else "s"}")
             }
         }
     }
     r.best?.let { Panel("Best day of the week") { Text("${DayOfWeek.of(if (it == 0) 7 else it).getDisplayName(TextStyle.FULL, Locale.UK)}s go best for you in this period.") } }
 }
 
-/** Eighteen weeks of days, darker for a fuller day. Touch one to read it. */
+/** Patterns across the last 90 days in plain words. Touch one for its numbers. */
+@Composable
+private fun AffectsCard(data: Snapshot, today: DateKey) {
+    val result by produceState<Affects?>(null, data, today) { value = withContext(Dispatchers.Default) { affectsOf(data, today.plusDays(1 - AFFECTS_DAYS), today) } }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    Panel("What affects what", side = "Patterns in your own days") {
+        val r = result
+        if (r == null) Spacer(Modifier.height(96.dp))
+        else if (r.trackedDays < AFFECTS_NEEDED) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Not enough data yet", fontWeight = FontWeight.Medium)
+            Muted("Log $AFFECTS_NEEDED days to unlock what affects what.")
+            Bar(r.trackedDays.toFloat() / AFFECTS_NEEDED)
+            Muted("${r.trackedDays} of $AFFECTS_NEEDED days")
+        } else if (r.findings.isEmpty()) {
+            Text("Nothing stands out yet", fontWeight = FontWeight.Medium)
+            Muted("Your days look pretty steady. As you log more, clear patterns will show up here.")
+        } else {
+            r.findings.forEachIndexed { i, f ->
+                if (i > 0) Hairline()
+                val on = opened == f.id
+                val turn by animateFloatAsState(if (on) 180f else 0f, label = "turn")
+                PressRow({ opened = if (on) null else f.id }, Modifier.semantics { stateDescription = if (on) "Numbers shown" else "Numbers hidden" }) {
+                    Text(f.sentence, Modifier.weight(1f).padding(vertical = 10.dp))
+                    Icon(Lines.Down, null, Modifier.padding(start = 8.dp).size(17.dp).rotate(turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                AnimatedVisibility(on) {
+                    Row(Modifier.padding(bottom = 12.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (g in listOf(f.yes, f.no)) Column(Modifier.weight(1f).fillMaxHeight().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp)) {
+                            Muted(g.label)
+                            Text(g.text, fontWeight = FontWeight.Medium)
+                            Muted("${g.n} ${if (g.n == 1) "day" else "days"}")
+                        }
+                    }
+                }
+            }
+            Muted("How this is worked out. $AFFECTS_EXPLAINED", Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+/** A year of days as dots, darker for a fuller day. Touch one to read it; the newest are on the right. */
 @Composable
 private fun DayGrid(scores: Map<DateKey, Double?>) {
     val days = scores.keys.toList()
     var picked by remember { mutableStateOf<DateKey?>(null) }
     val color = MaterialTheme.colorScheme.primary
     val empty = MaterialTheme.colorScheme.surfaceVariant
-    Muted(picked?.let { d -> "${d.long()}: ${scores[d]?.let(::percent) ?: "nothing logged"}" } ?: "Darker means a fuller day. Touch one to read it.", Modifier.padding(bottom = 8.dp))
+    val ring = MaterialTheme.colorScheme.onSurface
+    val ink = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val writer = rememberTextMeasurer()
+    val cell = 15.dp
+    val top = 20.dp
+    val weeks = (days.size + 6) / 7
+    val at = rememberScrollState(Int.MAX_VALUE)
+    val logged = scores.count { it.value != null }
     Canvas(
-        Modifier.fillMaxWidth().aspectRatio(18f / 7f).semantics { contentDescription = "${scores.count { it.value != null }} of ${days.size} days have something logged" }
-            .pointerInput(days) { detectTapGestures { p -> val cell = size.width / 18f; picked = days.getOrNull((p.x / cell).toInt() * 7 + (p.y / cell).toInt()) } },
+        Modifier.fillMaxWidth().horizontalScroll(at).size(cell * weeks, top + cell * 7).semantics { contentDescription = "$logged of ${days.size} days have something logged" }
+            .pointerInput(days) { detectTapGestures { p -> val c = cell.toPx(); val row = ((p.y - top.toPx()) / c).toInt(); if (row in 0..6) picked = days.getOrNull((p.x / c).toInt() * 7 + row) } },
     ) {
-        val cell = size.width / 18
-        val box = Size(cell * 0.86f, cell * 0.86f)
+        val c = cell.toPx()
+        val r = c * 0.42f
+        var last = ""
         days.forEachIndexed { i, d ->
-            val at = Offset(i / 7 * cell, i % 7 * cell)
-            drawRoundRect(empty, at, box, CornerRadius(cell * 0.2f))
-            scores[d]?.let { drawRoundRect(color, at, box, CornerRadius(cell * 0.2f), alpha = 0.15f + 0.85f * it.toFloat()) }
+            val middle = Offset(i / 7 * c + c / 2, top.toPx() + i % 7 * c + c / 2)
+            if (i % 7 == 0 && d.month != last) {
+                // Not where the word would run off the end.
+                if (last.isNotEmpty() && i / 7 < weeks - 2) drawText(writer, d.date().month.getDisplayName(TextStyle.SHORT, Locale.UK), Offset(i / 7 * c, 0f), ink)
+                last = d.month
+            }
+            drawCircle(empty, r, middle)
+            scores[d]?.let { drawCircle(color, r, middle, alpha = 0.2f + 0.8f * it.toFloat()) }
+            if (d == picked) drawCircle(ring, r + 1.dp.toPx(), middle, style = Stroke(1.5.dp.toPx()))
         }
     }
+    Muted(picked?.let { d -> "${d.long()}: ${scores[d]?.let(::percent) ?: "nothing logged"}" } ?: "$logged days with something logged.", Modifier.padding(top = 10.dp))
 }
 
 @Composable
@@ -212,6 +278,7 @@ private fun WorkoutsView(t: Trends, s: Settings, onOpen: (String) -> Unit) {
                     Text("${w.str("type")}, ${w.int("minutes")} min")
                     Muted(listOfNotNull(w.str("date")?.long(), INTENSITIES.firstOrNull { it.first == w.int("intensity") }?.second, w.str("note")).joinToString(" · "))
                 }
+                Arrow()
             }
         }
     }

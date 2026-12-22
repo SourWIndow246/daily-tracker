@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp" android:gravity="center_vertical">
+    <ImageView android:id="@+id/icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="11dp" android:contentDescription="@null" />
+    <TextView android:id="@+id/text" style="@style/WidgetText" android:layout_width="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/side" style="@style/WidgetText" android:layout_width="wrap_content" android:paddingStart="8dp" android:paddingEnd="6dp" android:textColor="@color/widget_quiet" />
+    <TextView android:id="@+id/add" android:layout_width="40dp" android:layout_height="36dp" android:layout_marginStart="4dp" android:background="@drawable/widget_button"
+        android:contentDescription="Add a glass of water" android:gravity="center" android:text="+" android:textColor="@color/widget_accent" android:textSize="20sp" android:visibility="gone" />
+</LinearLayout>
