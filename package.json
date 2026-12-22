@@ -1,7 +1,7 @@
 {
   "name": "daily-tracker",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,8 +14,7 @@
     "test": "vitest",
     "coverage": "vitest run --coverage",
     "e2e": "playwright test",
-    "deploy": "npm run build && npx --yes wrangler@4 pages deploy dist --project-name daily-tracker --branch main",
-    "cap:sync": "npm run build && npx cap sync android"
+    "deploy": "npm run build && npx --yes wrangler@4 pages deploy dist --project-name daily-tracker --branch main"
   },
   "dependencies": {
     "@capacitor-community/privacy-screen": "8.0.0",

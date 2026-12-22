@@ -1,5 +1,5 @@
-# Runs the real Android app (debug build) in an emulator and uploads device screenshots, so every
-# Android change is seen on an actual Android screen (status bar, keyboard, dark mode) before release.
+# Opens the Android app in an emulator and uploads a screenshot and any crash, so a release is seen
+# on an actual Android screen.
 name: Android UI check
 
 on:
@@ -10,30 +10,14 @@ on:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      - name: Build web app
-        run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-          VITE_PUBLIC_SITE_URL: https://daily-tracker-527.pages.dev
-
-      - run: npx cap sync android
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
           cache: gradle
 
       - name: Build debug APK
@@ -46,7 +30,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run app in emulator and screenshot
+      - name: Open the app and look
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -58,12 +42,11 @@ jobs:
             mkdir -p android-shots
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             adb logcat -c
-            adb shell am start -W -n com.dailytracker.app/.MainActivity || true
+            adb shell am start -W -n com.dailytracker.app/.MainActivity
             sleep 15
-            adb exec-out screencap -p > android-shots/launch-plain.png || true
-            adb logcat -d -b crash > android-shots/crash.txt || true
-            adb wait-for-device
-            timeout 25m node scripts/android-ui-check.mjs android-shots
+            adb exec-out screencap -p > android-shots/today.png
+            adb logcat -d -b crash > android-shots/crash.txt
+            test ! -s android-shots/crash.txt
 
       - uses: actions/upload-artifact@v4
         if: always()

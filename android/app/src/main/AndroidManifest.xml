@@ -1,197 +1,90 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
-    <uses-feature android:name="android.hardware.sensor.stepdetector" android:required="false" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Reminders: asked for when the first one is turned on. Exact alarms are the person's own choice. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Counting steps with the phone, off until switched on. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <!-- Health Connect, read only. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <queries><package android:name="com.google.android.apps.healthdata" /></queries>
 
+    <!-- No cloud backup: the database and the sign-in session stay on this phone. -->
     <application
-        android:allowBackup="true"
+        android:name=".DailyApp"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
-
-        <service android:name=".steps.PhoneStepService" android:foregroundServiceType="health"
-            android:exported="false" />
-
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
-            android:label="@string/title_activity_main"
-            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:exported="true"
             android:launchMode="singleTask"
-            android:exported="true">
-
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
-            <!-- Google sign-in comes back here from the browser tab (src/app/AuthCallbackEvents.tsx).
-                 Only the auth-callback host: other dailytracker:// links stay app-internal. -->
+            <!-- Google sign-in comes back here from the browser. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dailytracker" android:host="auth-callback" />
             </intent-filter>
-
-            <!-- Long-press shortcuts: Check in, Log water, Add task, Log weight. -->
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
-
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Home-screen widgets: Habits (the original "Today" widget, kept under its old class name so
-             placed widgets keep working), the configurable Daily widget, Water and Spent today. Each provider
-             must be exported for the launcher and the system. Their taps go to the receiver below, which is
-             not exported (own PendingIntents only). -->
-        <receiver
-            android:name=".widget.TodayWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/today_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.DailyWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_daily_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/daily_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.WaterWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_water_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/water_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.SpentWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_spent_picker_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/spent_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.WidgetActionReceiver"
-            android:exported="false" />
-
-        <!-- Opened by the launcher when the Daily widget is placed or reconfigured: choose its sections. -->
-        <activity
-            android:name=".widget.DailyConfigActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:exported="true"
-            android:label="@string/widget_config_title"
-            android:theme="@style/AppTheme.NoActionBar">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths"></meta-data>
-        </provider>
-
-        <!--
-          Health Connect (Me, Health Connect): it opens this screen from "Why does this app want my
-          data?" on Android 13 and older. Android 14 and newer use the VIEW_PERMISSION_USAGE alias.
-        -->
-        <activity
-            android:name=".healthconnect.HealthPermissionsRationaleActivity"
-            android:exported="true"
-            android:theme="@style/AppTheme.NoActionBar">
-            <intent-filter>
-                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
-            </intent-filter>
+        <!-- "Why does this app want my data?" from Health Connect: Android 13 and older, then newer. -->
+        <activity android:name=".phone.WhyHealthActivity" android:exported="true">
+            <intent-filter><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent-filter>
         </activity>
         <activity-alias
-            android:name="ViewPermissionUsageActivity"
-            android:exported="true"
-            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
-            android:targetActivity=".healthconnect.HealthPermissionsRationaleActivity">
+            android:name="WhyHealth" android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE" android:targetActivity=".phone.WhyHealthActivity">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
 
-        <!-- Reminder notifications: monochrome status-bar icon and brand tint. -->
-        <meta-data
-            android:name="com.capacitorjs.plugins.localnotifications.small_icon"
-            android:resource="@drawable/ic_stat_reminder" />
-        <meta-data
-            android:name="com.capacitorjs.plugins.localnotifications.icon_color"
-            android:resource="@color/accent" />
+        <receiver android:name=".phone.AlarmReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".phone.StepService" android:exported="false" android:foregroundServiceType="health" />
+        <!-- These names must never change: widgets already on a home screen are tied to them. -->
+        <receiver android:name=".widget.TodayWidgetProvider" android:exported="true" android:label="@string/widget_today">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget" />
+        </receiver>
+        <receiver android:name=".widget.DailyWidgetProvider" android:exported="true" android:label="@string/widget_day">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget" />
+        </receiver>
+        <receiver android:name=".widget.WaterWidgetProvider" android:exported="true" android:label="@string/widget_water">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/small_widget" />
+        </receiver>
+        <receiver android:name=".widget.SpentWidgetProvider" android:exported="true" android:label="@string/widget_spent">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/small_widget" />
+        </receiver>
+        <receiver android:name=".phone.WidgetTaps" android:exported="false" />
     </application>
-
-    <!-- Permissions -->
-
-    <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Optional "Use my location" for the Today weather: approximate location only, asked on first use. -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Android 13+: asked at runtime the first time a reminder is turned on. -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-    <!--
-      Reminders can fire on the exact minute once the user allows "Alarms & reminders" from the
-      Reminders card (SCHEDULE_EXACT_ALARM, user-granted special access, off by default on Android 14+).
-      Until then they are inexact. USE_EXACT_ALARM is for alarm-clock apps only, so it stays removed.
-    -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
-
-    <!--
-      Health Connect, read only: steps, sleep and weight, each asked in Health Connect's own screen
-      and switched on by the person in Me, Health Connect. Nothing is written back.
-    -->
-    <uses-permission android:name="android.permission.health.READ_STEPS" />
-    <uses-permission android:name="android.permission.health.READ_SLEEP" />
-    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
-    <!--
-      The Health Connect client library needs Android 8 (API 26) while the app still supports
-      Android 7. The plugin checks the Android version before it touches the library.
-    -->
-    <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
-    <!-- Package visibility: lets the app see whether Health Connect is installed (Android 11+). -->
-    <queries>
-        <package android:name="com.google.android.apps.healthdata" />
-    </queries>
 </manifest>
