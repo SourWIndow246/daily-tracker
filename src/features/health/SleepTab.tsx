@@ -13,6 +13,7 @@ import { SLEEP_QUALITY_LABELS } from './constants'
 import { SleepEdit } from './EditSheets'
 import { avgSleep, sleepDebt } from './health.logic'
 import { HistoryList } from './HistoryList'
+import { fmtMinutes, napMinutesByDate, withNaps } from './naps.logic'
 import { StatNumber } from './StatNumber'
 import { useDeleteWithUndo } from './useDeleteWithUndo'
 import { byDateAsc, dayLabel, useLastDays } from './range'
@@ -23,6 +24,7 @@ export function SleepTab({ days }: { days: number }) {
   const { from, to } = useLastDays(days)
   const { sleepGoalHours } = useSettings()
   const rows = useRowsInRange('sleepLogs', from, to)
+  const naps = useRowsInRange('naps', from, to)
   const [editing, setEditing] = useState<SleepLog | null>(null)
   const del = useDeleteWithUndo('sleepLogs', (r) =>
     upsertForDate('sleepLogs', r.date, {
@@ -33,7 +35,7 @@ export function SleepTab({ days }: { days: number }) {
       quality: r.quality,
     }),
   )
-  if (rows === undefined) return <Skeleton className="h-64 w-full" />
+  if (rows === undefined || naps === undefined) return <Skeleton className="h-64 w-full" />
   if (rows.length === 0)
     return (
       <EmptyState
@@ -50,9 +52,13 @@ export function SleepTab({ days }: { days: number }) {
         }
       />
     )
-  const sorted = byDateAsc(rows)
-  const avg = avgSleep(rows) ?? 0
-  const debt = sleepDebt(rows, sleepGoalHours)
+  // Totals count naps; `rows` stays the stored nights, because editing and undo write those back.
+  const totals = withNaps(rows, naps)
+  const napMinutes = napMinutesByDate(naps)
+  const sorted = byDateAsc(totals)
+  const avg = avgSleep(totals) ?? 0
+  const debt = sleepDebt(totals, sleepGoalHours)
+  const per = naps.length > 0 ? 'a day, naps included,' : 'a night'
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -70,7 +76,7 @@ export function SleepTab({ days }: { days: number }) {
           />
         </div>
         <ChartFigure
-          summary={`You averaged ${h(avg)} a night against a ${h(sleepGoalHours)} goal, ${h(debt)} short in total.`}
+          summary={`You averaged ${h(avg)} ${per} against a ${h(sleepGoalHours)} goal, ${h(debt)} short in total.`}
           tableLabel="Hours slept by night"
           columns={['Night', 'Hours']}
           rows={sorted.map((r) => [dayLabel(r.date), r.hours])}
@@ -87,9 +93,10 @@ export function SleepTab({ days }: { days: number }) {
       </Card>
       <HistoryList
         rows={rows}
-        summary={(r) =>
-          `${h(r.hours)}, ${r.bedTime} to ${r.wakeTime}, ${SLEEP_QUALITY_LABELS[r.quality - 1]?.toLowerCase()}`
-        }
+        summary={(r) => {
+          const nap = napMinutes.get(r.date)
+          return `${h(r.hours)}, ${r.bedTime} to ${r.wakeTime}, ${SLEEP_QUALITY_LABELS[r.quality - 1]?.toLowerCase()}${nap ? `, + ${fmtMinutes(nap)} napping` : ''}`
+        }}
         onEdit={setEditing}
       />
       {editing && <SleepEdit row={editing} onClose={() => setEditing(null)} onDelete={del} />}

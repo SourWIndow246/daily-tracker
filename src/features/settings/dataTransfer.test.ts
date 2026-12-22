@@ -84,6 +84,7 @@ describe('export', () => {
         'pauses',
         'recurringExpenses',
         'incomes',
+        'naps',
         'stepLogs',
         'habitLogs',
         'habits',
@@ -103,6 +104,16 @@ describe('export', () => {
     expect(row).not.toHaveProperty('userId')
     // Soft-deleted rows travel too, so a deletion survives a restore.
     expect(file.tables.tasks.some((t) => t.deletedAt !== null)).toBe(true)
+  })
+
+  it('exports naps and restores them on import', async () => {
+    await create('naps', { date: '2026-02-03', minutes: 40 })
+    const file = await buildExport()
+    await wipeLocalData()
+    const parsed = parseImport(JSON.stringify(file))
+    if (!parsed.ok) throw new Error(parsed.message)
+    await applyImport(parsed.file)
+    expect(await db.naps.toArray()).toMatchObject([{ date: '2026-02-03', minutes: 40 }])
   })
 
   it('exports incomes and restores them on import', async () => {

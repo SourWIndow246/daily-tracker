@@ -70,6 +70,11 @@ export interface SleepLog extends BaseRow {
   source?: SleepSource
 }
 export type SleepSource = 'manual' | 'health-connect'
+/** Daytime sleep. Several per day are allowed; their minutes count toward that day's sleep total. */
+export interface Nap extends BaseRow {
+  date: DateKey
+  minutes: number
+}
 export interface WaterLog extends BaseRow {
   date: DateKey
   glasses: number
@@ -228,6 +233,7 @@ export type TableName =
   | 'focusSessions'
   | 'recurringExpenses'
   | 'incomes'
+  | 'naps'
 
 /** A daily local notification. Device-local: never synced or exported. */
 export interface Reminder {
@@ -355,6 +361,7 @@ export interface RowMap {
   focusSessions: FocusSession
   recurringExpenses: RecurringExpense
   incomes: Income
+  naps: Nap
 }
 
 /** The stored row type for a table. */
@@ -378,6 +385,7 @@ export type DatedTable =
   | 'medLogs'
   | 'focusSessions'
   | 'incomes'
+  | 'naps'
 /** Tables with exactly one live row per day. */
 export type DailyTable =
   'moodLogs' | 'sleepLogs' | 'waterLogs' | 'journal' | 'periodLogs' | 'stepLogs'
@@ -404,4 +412,5 @@ export const TABLE_NAMES = [
   'focusSessions',
   'recurringExpenses',
   'incomes',
+  'naps',
 ] as const satisfies readonly TableName[]

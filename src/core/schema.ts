@@ -198,6 +198,7 @@ export const newRowSchemas = {
     source: nonEmpty.max(80),
     note: note.optional(),
   }),
+  naps: z.object({ date: dateKeySchema, minutes: z.number().int().min(1).max(720) }),
 } satisfies { [T in TableName]: z.ZodType<NewRow<T>> }
 
 // ---- Full row schemas (use on imports and rows pulled from the server) ----
@@ -232,6 +233,7 @@ export const rowSchemas = {
   focusSessions: baseRowSchema.extend(newRowSchemas.focusSessions.shape),
   recurringExpenses: baseRowSchema.extend(newRowSchemas.recurringExpenses.shape),
   incomes: baseRowSchema.extend(newRowSchemas.incomes.shape),
+  naps: baseRowSchema.extend(newRowSchemas.naps.shape),
 } satisfies { [T in TableName]: z.ZodType<RowOf<T>> }
 
 // ---- Reminders (device-local, part of settings) ----

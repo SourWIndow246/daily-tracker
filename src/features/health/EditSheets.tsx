@@ -1,12 +1,14 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { success } from '@/core/haptics'
-import { update, upsertForDate, useRows } from '@/core/repo'
+import { update, upsertForDate, useRows, useRowsInRange } from '@/core/repo'
 import { useSettings } from '@/core/settings'
 import type { MoodLog, SleepLog, WaterLog, Workout } from '@/core/types'
 import { Button } from '@/ui/Button'
 import { NumberStepper } from '@/ui/NumberStepper'
+import { CAN_ANIMATE } from '@/ui/motionTokens'
 import { Sheet } from '@/ui/Sheet'
 import { MoodFields, type MoodDraft } from './MoodFields'
+import { NapSection } from './NapSection'
 import { SleepFields, type SleepDraft } from './SleepFields'
 import { WorkoutFields } from './WorkoutFields'
 import { toMoodInput, toSleepInput } from './inputs'
@@ -22,8 +24,18 @@ interface ShellProps {
   children: ReactNode
 }
 
-function EditShell({ title, onClose, onSubmit, onDelete, children }: ShellProps) {
+/** Just past the sheet's 200ms exit. */
+const EXIT_MS = 220
+
+function EditShell({ title, onClose: unmount, onSubmit, onDelete, children }: ShellProps) {
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(true)
+  // Callers unmount this component on close, so let the sheet leave first.
+  const onClose = () => {
+    setOpen(false)
+    if (CAN_ANIMATE) setTimeout(unmount, EXIT_MS)
+    else unmount()
+  }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
@@ -35,7 +47,7 @@ function EditShell({ title, onClose, onSubmit, onDelete, children }: ShellProps)
     }
   }
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={title}>
+    <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={title}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         {children}
         <Button type="submit" block disabled={busy}>
@@ -107,6 +119,7 @@ export function SleepEdit({
   onDelete: (row: SleepLog) => void
 }) {
   const { sleepGoalHours } = useSettings()
+  const naps = useRowsInRange('naps', row.date, row.date) ?? []
   const [draft, setDraft] = useState<SleepDraft>({
     bedTime: row.bedTime,
     wakeTime: row.wakeTime,
@@ -127,7 +140,13 @@ export function SleepEdit({
         return true
       }}
     >
-      <SleepFields value={draft} onChange={setDraft} goalHours={sleepGoalHours} />
+      <SleepFields
+        value={draft}
+        onChange={setDraft}
+        goalHours={sleepGoalHours}
+        napMinutes={naps.reduce((sum, n) => sum + n.minutes, 0)}
+      />
+      <NapSection date={row.date} naps={naps} />
     </EditShell>
   )
 }

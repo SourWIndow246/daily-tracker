@@ -80,5 +80,6 @@ psql -v ON_ERROR_STOP=1 "$(supabase status -o env | grep DB_URL | cut -d= -f2- |
 | focusSessions     | `focus_sessions`     |
 | recurringExpenses | `recurring_expenses` |
 | incomes           | `incomes`            |
+| naps              | `naps`               |
 
 Column names are snake_case versions of the app's field names (`createdAt` becomes `created_at`); `order` is stored as `sort_order` and a pause's `from` as `from_date`, because both are reserved words. Money is stored in paise (integer minor units), always INR.

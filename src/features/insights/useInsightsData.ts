@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useRows, useRowsInRange } from '@/core/repo'
 import type { DateKey } from '@/core/types'
+import { useSleepTotals } from '@/features/health/useSleepTotals'
 import type { InsightData } from './insights.logic'
 
 /**
@@ -12,7 +13,7 @@ export function useInsightsData(from: DateKey, to: DateKey): InsightData | undef
   const pauses = useRows('pauses')
   const habitLogs = useRowsInRange('habitLogs', from, to)
   const moodLogs = useRowsInRange('moodLogs', from, to)
-  const sleepLogs = useRowsInRange('sleepLogs', from, to)
+  const sleepLogs = useSleepTotals(from, to)
   const waterLogs = useRowsInRange('waterLogs', from, to)
   const workouts = useRowsInRange('workouts', from, to)
   const expenses = useRowsInRange('expenses', from, to)

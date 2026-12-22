@@ -7,12 +7,13 @@ import { Skeleton } from '@/ui/Skeleton'
 import { ChartFigure, ScatterLazy } from './ChartFigure'
 import { MIN_TREND_DAYS } from './constants'
 import { UnlockProgress } from './UnlockProgress'
+import { useSleepTotals } from './useSleepTotals'
 
 type Range = { range: { from: DateKey; to: DateKey } }
 
 /** Hours slept against mood. Lives in the Sleep view of Trends. */
 export function SleepVsMoodCard({ range }: Range) {
-  const sleep = useRowsInRange('sleepLogs', range.from, range.to)
+  const sleep = useSleepTotals(range.from, range.to)
   const mood = useRowsInRange('moodLogs', range.from, range.to)
   const points = useMemo(() => {
     const moodByDate = new Map((mood ?? []).map((m) => [m.date, m.mood]))

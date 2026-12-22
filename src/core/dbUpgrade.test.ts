@@ -41,7 +41,7 @@ describe('database upgrade v4 to v5', () => {
 
     const upgraded = new TrackerDB()
     await upgraded.open()
-    expect(upgraded.verno).toBe(6)
+    expect(upgraded.verno).toBe(7)
     const names = upgraded.tables.map((t) => t.name)
     for (const t of [
       'pauses',
@@ -51,6 +51,7 @@ describe('database upgrade v4 to v5', () => {
       'focusSessions',
       'recurringExpenses',
       'incomes',
+      'naps',
     ]) {
       expect(names).toContain(t)
     }

@@ -1,9 +1,10 @@
 import { createElement } from 'react'
 import { Navigate } from 'react-router'
-import { Droplets, Dumbbell, HeartPulse, Smile } from 'lucide-react'
+import { BedSingle, Droplets, Dumbbell, HeartPulse, Smile } from 'lucide-react'
 import type { FeatureModule } from '@/app/feature'
 import { MoodQuickAdd } from './MoodQuickAdd'
 import { MoodWidget } from './MoodWidget'
+import { NapQuickAdd } from './NapQuickAdd'
 import { SleepWidget } from './SleepWidget'
 import { WaterWidget } from './WaterWidget'
 import { WorkoutQuickAdd } from './WorkoutQuickAdd'
@@ -28,5 +29,6 @@ export const module: FeatureModule = {
     { id: 'health-water', label: 'Water +1', icon: Droplets, run: quickAddWater },
     { id: 'health-mood', label: 'Log mood', icon: Smile, Component: MoodQuickAdd },
     { id: 'health-workout', label: 'Log workout', icon: Dumbbell, Component: WorkoutQuickAdd },
+    { id: 'health-nap', label: 'Log nap', icon: BedSingle, Component: NapQuickAdd },
   ],
 }

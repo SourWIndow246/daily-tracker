@@ -5,6 +5,7 @@ import { Scale, type ScaleValue } from '@/ui/Scale'
 import { TextInput } from '@/ui/TextInput'
 import { SLEEP_QUALITY_LABELS } from './constants'
 import { goalSummary } from './health.logic'
+import { fmtMinutes } from './naps.logic'
 
 export interface SleepDraft {
   bedTime: string
@@ -20,9 +21,17 @@ interface Props {
   goalHours: number
   /** Only true for saved data. Suggested times never get a goal verdict. */
   confirmed?: boolean
+  /** The day's naps, counted toward the goal. */
+  napMinutes?: number
 }
 
-export function SleepFields({ value, onChange, goalHours, confirmed = true }: Props) {
+export function SleepFields({
+  value,
+  onChange,
+  goalHours,
+  confirmed = true,
+  napMinutes = 0,
+}: Props) {
   const valid = /^\d{2}:\d{2}$/.test(value.bedTime) && /^\d{2}:\d{2}$/.test(value.wakeTime)
   const hours = valid ? hoursBetween(value.bedTime, value.wakeTime) : null
   return (
@@ -56,7 +65,10 @@ export function SleepFields({ value, onChange, goalHours, confirmed = true }: Pr
           <>
             <span className="tabular font-display text-2xl font-semibold">{fmtHours(hours)}</span>
             <span className="ml-2 text-ink-muted">
-              {confirmed ? goalSummary(hours, goalHours) : 'Adjust the times if they are off.'}
+              {napMinutes > 0 && `+ ${fmtMinutes(napMinutes)} napping. `}
+              {confirmed
+                ? goalSummary(hours + napMinutes / 60, goalHours)
+                : 'Adjust the times if they are off.'}
             </span>
           </>
         )}
