@@ -35,7 +35,8 @@ const USER_KEY = 'sync.userId'
  * row another device wrote to an earlier table while later tables were still being pulled. Ignored
  * (and rebuilt) whenever `lastPulledAt` is 0, which is how sign-in, wipe and import reset sync.
  */
-const CURSORS_KEY = 'sync.cursors'
+// v2: earlier versions could skip the first rows of a table that was new to them, so everything is read once more.
+const CURSORS_KEY = 'sync.cursors.v2'
 /**
  * Pull this far behind the cursor. Server cursors are wall-clock stamps taken inside a transaction, so
  * two transactions can commit out of order; re-reading a short window makes that harmless (merging is
@@ -78,7 +79,7 @@ export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
   let invalid = 0
 
   for (const table of TABLE_NAMES) {
-    const from = stored[table] ?? since
+    const from = stored[table] ?? 0
     const res = await adapter.pull(table, Math.max(0, from - CURSOR_OVERLAP_MS))
     // Every table gets its own entry, so none falls back to the shared cursor once it has moved.
     const next = isPlausibleCursor(res.cursor) ? Math.max(from, res.cursor) : from

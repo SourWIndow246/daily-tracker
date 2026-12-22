@@ -19,3 +19,10 @@ test-results
 # Brag video renders (large media, kept local)
 brag-output*/
 review-shots/
+
+# Signing keys live outside the repo (see README)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.aab
