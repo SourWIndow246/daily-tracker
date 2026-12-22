@@ -49,15 +49,15 @@ class DailyApp : Application() {
     val weather by lazy { WeatherFeed(this) }
     val sync = MutableStateFlow<SyncState>(SyncState.Idle)
 
-    /** Counts up when the day's last habit is ticked. */
-    val cheers = MutableStateFlow(0)
+    /** Kept here, not on the screen, so finishing the day from another screen or far down the page still counts. */
+    val dayMoment = DayMoment()
     var arrived = false
 
     /** The medal dropping in right now, for a streak of 30 or more. */
     val medal = MutableStateFlow<Medal?>(null)
     private val celebrated = HashSet<String>()
 
-    /** Logs a habit and cheers when that carries its streak onto a milestone; once a day for each. */
+    /** Logs a habit and says so when that carries its streak onto a milestone; once a day for each. */
     fun log(habit: Habit, block: Edit.() -> Unit) {
         fun streak(): Int? = store.snapshot.value?.let { s -> habitsOf(s).firstOrNull { it.id == habit.id }?.streak(todayKey(), s.settings.weekStartsOn) }
         scope.launch {
@@ -66,7 +66,6 @@ class DailyApp : Application() {
             val n = milestone(before, streak() ?: return@launch) ?: return@launch
             if (!celebrated.add("${habit.id} $n ${todayKey()}")) return@launch
             say("${habit.name}: $n-${if (habit.perWeek == null) "day" else "week"} streak")
-            cheers.value++
             if (n >= 30) medal.value = Medal(n)
         }
     }

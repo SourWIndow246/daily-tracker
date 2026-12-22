@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -98,6 +100,15 @@ fun TodayScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
     LaunchedEffect(Unit) { while (true) { app.weather.refresh(app.ready().settings.weatherLocation); delay(5 * 60_000) } }
     val day = dayOf(data, date)
     val latest by rememberUpdatedState(day)
+    var party by remember { mutableStateOf(false) }
+    val full = (day?.progress ?: 0f) >= 1f
+    LaunchedEffect(day?.date, full, today) {
+        if (day != null && day.date == today && app.dayMoment.seen(today, full)) {
+            view.tick(true)
+            app.say("Day complete. Nicely done.")
+            party = true
+        }
+    }
     val offered by produceState<String?>(null, data, today) { value = withContext(Dispatchers.Default) { recapOffer(data, today) } }
     val weather by app.weather.now.collectAsStateWithLifecycle()
     val offer by app.weather.offer.collectAsStateWithLifecycle()
@@ -131,11 +142,9 @@ fun TodayScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
             list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item("island") {
-                val dark = isDarkNow()
-                val flowers = day?.habits.orEmpty().filter { !it.resting }.take(9).map { Flower(it.habit.id, categoryColor(it.habit.color, true).let { c -> if (dark) c else androidx.compose.ui.graphics.lerp(c, Color.White, 0.12f) }, it.done) }
-                Island(date, date == today, weather, data.settings.weatherLocation?.str("name").orEmpty(), offer && data.settings.weatherLocation == null, flowers, { open("Weather") }) { app.weather.dismiss() }
+                Island(date, date == today, weather, data.settings.weatherLocation?.str("name").orEmpty(), offer && data.settings.weatherLocation == null, { open("Weather") }) { app.weather.dismiss() }
             }
-            item("greeting") { Greeting(day, data.settings.name, date, date == today) { checklist = true } }
+            item("greeting") { Greeting(day, data.settings.name, date, date == today, party, { party = false }) { checklist = true } }
             item("days") { DayStrip(date, today, ::go) }
             if (date == today && offered != null) item("recap") { RecapCard(offered!!, "Last month in a few slides", open) }
             items(cards, { it }) { card ->
@@ -172,14 +181,24 @@ fun TodayScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
 }
 
 @Composable
-private fun Greeting(day: Day?, name: String, date: DateKey, isToday: Boolean, onRing: () -> Unit) = Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+private fun Greeting(day: Day?, name: String, date: DateKey, isToday: Boolean, celebrate: Boolean, onCelebrated: () -> Unit, onRing: () -> Unit) = Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The last thing for today was done. When the ring is off screen then, it plays as soon as it is back.
+    val party = remember { Animatable(1f) }
+    val move = mayMove()
+    LaunchedEffect(celebrate) {
+        if (!celebrate) return@LaunchedEffect
+        if (move) { party.snapTo(0f); party.animateTo(1f, tween(900, easing = LinearEasing)) }
+        onCelebrated()
+    }
+    val rise = { ((party.value - 0.5f) / 0.28f).coerceIn(0f, 1f) }
+    Column(Modifier.weight(1f).padding(end = 12.dp).graphicsLayer { if (party.value < 1f) { translationY = (1f - rise()) * 4.dp.toPx(); alpha = 0.4f + 0.6f * rise() } }) {
         Text(greeting(LocalTime.now().hour, name), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         Muted(if (isToday) day?.progressLine ?: " " else "${date.date().format(FULL)} (past day)")
     }
     val percent = "${Math.round((day?.progress ?: 0f) * 100)}%"
+    Box(contentAlignment = Alignment.Center) {
     Box(
-        Modifier.size(66.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRing).clearAndSetSemantics { contentDescription = "$percent of the day done. Show checklist"; onClick { onRing(); true } },
+        Modifier.graphicsLayer { scaleX = 1f + 0.1f * kotlin.math.sin((party.value / 0.5f).coerceIn(0f, 1f) * Math.PI).toFloat(); scaleY = scaleX }.size(66.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRing).clearAndSetSemantics { contentDescription = "$percent of the day done. Show checklist"; onClick { onRing(); true } },
         contentAlignment = Alignment.Center,
     ) {
         val accent = MaterialTheme.colorScheme.primary
@@ -200,6 +219,14 @@ private fun Greeting(day: Day?, name: String, date: DateKey, isToday: Boolean, o
             }
         }
         Text(percent, style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp))
+        // A shine across the ring.
+        if (party.value < 1f) Canvas(Modifier.matchParentSize()) {
+            val t = ((party.value - 0.22f) / 0.55f).coerceIn(0f, 1f)
+            val x = size.width * (2.4f * t - 1.2f)
+            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.7f), Color.Transparent), Offset(x, 0f), Offset(x + size.width, size.height * 0.25f)), alpha = kotlin.math.sin(t * Math.PI).toFloat())
+        }
+    }
+        Burst({ ((party.value - 0.1f) / 0.6f).coerceIn(0f, 1f) }, listOf(MaterialTheme.colorScheme.primary, categoryColor("emerald", isDarkNow())), 34.dp, 54.dp, Modifier.size(66.dp))
     }
 }
 

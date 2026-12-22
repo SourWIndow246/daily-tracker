@@ -120,7 +120,6 @@ class MainActivity : ComponentActivity() {
         var recap by rememberSaveable { mutableStateOf<String?>(null) }
         val timer by app.focus.collectAsStateWithLifecycle()
         val ended by app.focusEnded.collectAsStateWithLifecycle()
-        val cheers by app.cheers.collectAsStateWithLifecycle()
         val going by wanted.collectAsStateWithLifecycle()
         val screens = rememberSaveableStateHolder()
         val snackbar = remember { SnackbarHostState() }
@@ -172,7 +171,6 @@ class MainActivity : ComponentActivity() {
             }
             RecapOverlay(app, data, recap) { recap = null }
             if (recap != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
-            Confetti(cheers)
             val medal by app.medal.collectAsStateWithLifecycle()
             MedalDrop(medal) { app.medal.value = null }
             FocusOverlay(app, data, focusing, timer, ended) { focusing = false }
@@ -239,7 +237,7 @@ class MainActivity : ComponentActivity() {
             "Trends" -> TrendsScreen(app, data, open)
             "Me" -> MeScreen(app, data, open)
             "Tasks" -> TasksScreen(app, data, back) { open("Focus") }
-            "Money" -> MoneyScreen(app, data, back)
+            "Money" -> MoneyScreen(app, data, open, back)
             "Journal" -> JournalScreen(app, data, back)
             "Weight" -> WeightScreen(app, data, back)
             "Medicines" -> MedsScreen(app, data, back)

@@ -9,7 +9,13 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import com.dailytracker.app.logic.milestone
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -99,10 +105,21 @@ fun Tick(done: Boolean, color: Color) {
     }
 }
 
-/** How long it has been kept up. */
+/** How long it has been kept up. The flame pops when it grows onto a milestone while you watch. */
 @Composable
 fun Streak(n: Int, unit: String = "d") = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-    Icon(Lines.Flame, null, Modifier.size(15.dp), tint = warm())
+    val pop = remember { Animatable(1f) }
+    var seen by remember { mutableIntStateOf(n) }
+    val move = mayMove()
+    LaunchedEffect(n) {
+        val grew = milestone(seen, n) != null
+        seen = n
+        if (grew && move) { pop.snapTo(0f); pop.animateTo(1f, tween(520, easing = EaseOut)) }
+    }
+    Box(contentAlignment = Alignment.Center) {
+        Icon(Lines.Flame, null, Modifier.size(15.dp).graphicsLayer { scaleX = 1f + 0.35f * sin(pop.value * PI).toFloat(); scaleY = scaleX }, tint = warm())
+        Burst({ pop.value }, listOf(warm(), MaterialTheme.colorScheme.primary), 16.dp, 30.dp, Modifier.size(15.dp))
+    }
     Text("$n$unit", color = warm(), style = MaterialTheme.typography.labelMedium)
 }
 
@@ -175,15 +192,6 @@ fun GoRow(label: String, icon: ImageVector? = null, value: String? = null, under
 
 @Composable
 fun Arrow() = Icon(Lines.Right, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-
-/** One choice out of five, each with its word. */
-@Composable
-fun FivePicker(label: String, names: List<String>, value: Int?, onPick: (Int) -> Unit) = Column {
-    Muted(label, Modifier.padding(bottom = 4.dp))
-    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        names.forEachIndexed { i, name -> FilterChip(value == i + 1, { onPick(i + 1) }, { Text(name) }) }
-    }
-}
 
 /** A quick thing to add with one tap. */
 @Composable

@@ -97,10 +97,13 @@ fun MoodCard(app: DailyApp, day: Day) = Panel("How are you today?") {
         if (had) upsertForDate("moodLogs", day.date, "mood" to m, "energy" to e)
         else upsertForDate("moodLogs", day.date, "mood" to m, "energy" to e, "tags" to emptyList<String>())
     }
-    WeatherPicker("Mood", MOODS, mood) { view.tick(); mood = it; if (energy != null) save(it, energy) }
+    Scale("Mood", MOODS, mood, icons = WEATHER) { view.tick(); mood = it; if (energy != null) save(it, energy) }
     AnimatedVisibility(mood != null) {
         Column(Modifier.padding(top = 12.dp)) {
-            MarkSlider("Energy", ENERGIES, energy) { e -> view.tick(true); mood?.let { save(it, e) } }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Muted("Energy", Modifier.width(62.dp))
+                Scale("Energy", ENERGIES, energy, Modifier.weight(1f)) { e -> view.tick(true); mood?.let { save(it, e) } }
+            }
             if (energy == null) Muted("Set your energy to save.", Modifier.padding(top = 6.dp))
             else TextButton({ more = !more }) { Text(if (more) "Hide tags and note" else "Add tags or a note") }
             AnimatedVisibility(more && energy != null) { MoodExtras(app, day, tags) }
@@ -129,10 +132,6 @@ fun HabitsCard(app: DailyApp, day: Day, collapsed: Boolean, open: (String) -> Un
             app.edit { saveHabit(null, HabitInput(name, suggestIcon(name) ?: "Target", "teal", null, emptyList(), null, ""), day.date) }
         }
     }
-    val all = day.habitsDue > 0 && day.habitsDone == day.habitsDue
-    var before by remember(day.date) { mutableStateOf(all) }
-    // Finishing the last one, not merely opening a finished day.
-    LaunchedEffect(all) { if (all && !before) app.cheers.value++; before = all }
     (if (collapsed) day.habits.take(FEW) else day.habits).forEachIndexed { i, h -> if (i > 0) Hairline(); HabitLine(app, day, h) }
 }
 
@@ -229,8 +228,8 @@ fun WaterCard(app: DailyApp, day: Day) = Panel(null) {
         app.edit { addWater(day.date, by) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WaterGlass(day.glasses, day.waterGoal, Modifier.size(38.dp, 48.dp))
-        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+        Icon(Lines.Drops, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Muted("Water")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AnimatedContent(day.glasses, transitionSpec = {
