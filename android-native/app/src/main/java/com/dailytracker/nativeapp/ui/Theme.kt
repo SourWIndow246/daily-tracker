@@ -33,6 +33,9 @@ private val DARK = mapOf(
 @Composable
 fun isDark(s: Settings) = when (s.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
 
+/** Colours offered for a habit, in the web app's order. */
+val HABIT_COLORS: List<String> = LIGHT.keys.toList()
+
 fun categoryColor(name: String, dark: Boolean): Color =
     (if (dark) DARK else LIGHT).let { Color(it[name] ?: it.getValue("teal")) }
 

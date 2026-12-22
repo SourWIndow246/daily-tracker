@@ -12,13 +12,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -29,12 +34,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailytracker.nativeapp.ui.DailyTheme
+import com.dailytracker.nativeapp.ui.HabitsScreen
 import com.dailytracker.nativeapp.ui.MeScreen
+import com.dailytracker.nativeapp.ui.MoneyScreen
+import com.dailytracker.nativeapp.ui.TasksScreen
 import com.dailytracker.nativeapp.ui.TodayScreen
 import com.dailytracker.nativeapp.ui.isDark
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.receiveAsFlow
+
+enum class Tab(val icon: ImageVector) {
+    Today(Icons.Outlined.WbSunny), Habits(Icons.Outlined.Repeat), Tasks(Icons.Outlined.TaskAlt),
+    Money(Icons.Outlined.AccountBalanceWallet), Me(Icons.Outlined.AccountCircle),
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,24 +66,37 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(bars, bars)
             }
             DailyTheme(data.settings) {
-                var tab by rememberSaveable { mutableStateOf("today") }
+                var tab by rememberSaveable { mutableStateOf(Tab.Today) }
                 val screens = rememberSaveableStateHolder()
                 val snackbar = remember { SnackbarHostState() }
-                LaunchedEffect(Unit) { for (m in app.messages) snackbar.showSnackbar(m) }
-                BackHandler(tab != "today") { tab = "today" }
+                LaunchedEffect(Unit) {
+                    // A newer message replaces the one showing.
+                    app.messages.receiveAsFlow().collectLatest { m ->
+                        val pressed = snackbar.showSnackbar(m.text, if (m.undo == null) null else "Undo", duration = if (m.undo == null) SnackbarDuration.Short else SnackbarDuration.Long)
+                        if (pressed == SnackbarResult.ActionPerformed) m.undo?.let(app::edit)
+                    }
+                }
+                BackHandler(tab != Tab.Today) { tab = Tab.Today }
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     snackbarHost = { SnackbarHost(snackbar) },
                     bottomBar = {
                         NavigationBar {
-                            NavigationBarItem(tab == "today", { tab = "today" }, { Icon(Icons.Outlined.WbSunny, null) }, label = { Text("Today") })
-                            NavigationBarItem(tab == "me", { tab = "me" }, { Icon(Icons.Outlined.AccountCircle, null) }, label = { Text("Me") })
+                            for (t in Tab.entries) NavigationBarItem(tab == t, { tab = t }, { Icon(t.icon, null) }, label = { Text(t.name) })
                         }
                     },
                 ) { inner ->
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(inner)) {
                         Crossfade(tab, label = "tab") { t ->
-                            screens.SaveableStateProvider(t) { if (t == "today") TodayScreen(app, data) else MeScreen(app, data) }
+                            screens.SaveableStateProvider(t) { 
+                                when (t) {
+                                    Tab.Today -> TodayScreen(app, data)
+                                    Tab.Habits -> HabitsScreen(app, data)
+                                    Tab.Tasks -> TasksScreen(app, data)
+                                    Tab.Money -> MoneyScreen(app, data)
+                                    Tab.Me -> MeScreen(app, data)
+                                }
+                            }
                         }
                     }
                 }
@@ -77,6 +106,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        (application as DailyApp).syncSoon(0)
+        (application as DailyApp).run { syncSoon(0); postRecurring() }
     }
 }

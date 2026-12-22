@@ -41,8 +41,15 @@ fun json(v: Any?): JsonElement = when (v) {
     else -> error("Not a JSON value: ${v::class}")
 }
 
-fun rowOf(vararg fields: Pair<String, Any?>): Row = JsonObject(fields.associate { (k, v) -> k to json(v) })
-fun Row.with(vararg fields: Pair<String, Any?>): Row = JsonObject(this + fields.associate { (k, v) -> k to json(v) })
+fun rowOf(vararg fields: Pair<String, Any?>): Row = JsonObject(emptyMap()).with(*fields)
+
+/** Written to an optional field to clear it: optional fields are absent when empty, never null. */
+object Unset
+
+fun Row.with(vararg fields: Pair<String, Any?>): Row {
+    val (cleared, set) = fields.partition { it.second === Unset }
+    return JsonObject(this - cleared.map { it.first }.toSet() + set.associate { (k, v) -> k to json(v) })
+}
 
 private val random = SecureRandom()
 

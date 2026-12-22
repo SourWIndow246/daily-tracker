@@ -62,13 +62,14 @@ import com.dailytracker.nativeapp.DailyApp
 import com.dailytracker.nativeapp.core.id
 import com.dailytracker.nativeapp.core.int
 import com.dailytracker.nativeapp.core.long
-import com.dailytracker.nativeapp.core.num
-import com.dailytracker.nativeapp.core.rowOf
 import com.dailytracker.nativeapp.core.str
 import com.dailytracker.nativeapp.logic.Day
 import com.dailytracker.nativeapp.logic.DayHabit
 import com.dailytracker.nativeapp.logic.ENERGIES
+import com.dailytracker.nativeapp.logic.HabitInput
 import com.dailytracker.nativeapp.logic.MOODS
+import com.dailytracker.nativeapp.logic.saveHabit
+import com.dailytracker.nativeapp.logic.suggestIcon
 import com.dailytracker.nativeapp.logic.tapHabit
 import kotlinx.coroutines.delay
 
@@ -98,12 +99,7 @@ fun HabitsCard(app: DailyApp, day: Day) = Panel("Habits", side = if (day.habitsD
     else if (day.habits.isEmpty()) {
         Muted(if (day.allHabits.isEmpty()) "No habits yet. Add one here, or import your backup from Me." else "Nothing due.")
         if (day.allHabits.isEmpty()) AddLine("Add a daily habit", 80) { name ->
-            app.edit {
-                create(
-                    "habits", "name" to name, "icon" to "Repeat", "color" to "teal", "schedule" to rowOf("kind" to "daily"),
-                    "archived" to false, "order" to (live("habits").maxOfOrNull { it.num("order") ?: 0.0 } ?: -1.0) + 1,
-                )
-            }
+            app.edit { saveHabit(null, HabitInput(name, suggestIcon(name) ?: "Target", "teal", null, emptyList(), null, ""), day.date) }
         }
     }
     day.habits.forEach { HabitLine(app, day, it) }

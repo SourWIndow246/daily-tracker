@@ -14,6 +14,7 @@ import kotlin.math.pow
 class Habit(val row: Row, logs: List<Row>, private val pauses: List<Row>) {
     val id = row.id
     val name = row.str("name").orEmpty()
+    val icon = row.str("icon").orEmpty()
     val color = row.str("color") ?: "teal"
     val target: Int? = row.int("target")?.takeIf { it >= 2 }
     val unit: String? = row.str("unit")
@@ -21,7 +22,7 @@ class Habit(val row: Row, logs: List<Row>, private val pauses: List<Row>) {
     private val created = dateKeyOf(row.long("createdAt") ?: 0)
     /** Times a week for a weekly habit, null for a daily one. */
     val perWeek: Int? = (row["schedule"] as? JsonObject)?.takeIf { it.str("kind") == "weekly" }?.int("timesPerWeek")
-    private val restDays =
+    val restDays: Set<Int> =
         if (perWeek != null) emptySet()
         else (row["restDays"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }.toSet()
     private val done = logs.filter { it.bool("done") == true }.mapNotNull { it.str("date") }.toSortedSet()
@@ -37,7 +38,7 @@ class Habit(val row: Row, logs: List<Row>, private val pauses: List<Row>) {
     fun restsOn(date: DateKey) = !doneOn(date) && (date in skipped || date.weekday() in restDays)
 
     /** Neither done nor missed. Doing it anyway always counts. */
-    private fun neutral(date: DateKey) = !doneOn(date) && (restsOn(date) || pausedOn(pauses, date))
+    fun neutral(date: DateKey) = !doneOn(date) && (restsOn(date) || pausedOn(pauses, date))
 
     /** The week's target, scaled down to its active days; 0 means nothing is expected. */
     private fun weekTarget(week: DateKey): Int {
@@ -78,7 +79,53 @@ class Habit(val row: Row, logs: List<Row>, private val pauses: List<Row>) {
         }
         return n
     }
+
+    /** The longest run ever. Rest and paused days (or weeks) bridge it. */
+    fun best(weekStartsOn: Int): Int {
+        val step = if (perWeek == null) 1 else 7
+        val hits = if (perWeek == null) done.toList() else done.map { it.weekStart(weekStartsOn) }.distinct()
+            .filter { w -> weekTarget(w).let { it > 0 && doneInWeek(w) >= it } }
+        var best = 0
+        var run = 0
+        var before: DateKey? = null
+        for (d in hits) {
+            val bridged = before != null && generateSequence(before.plusDays(step)) { it.plusDays(step) }.takeWhile { it < d }
+                .all { if (perWeek == null) neutral(it) else weekTarget(it) == 0 }
+            run = if (bridged) run + 1 else 1
+            best = maxOf(best, run)
+            before = d
+        }
+        return best
+    }
+
+    /** Share (0..1) of what was expected that got done. Days before the habit, and rest, are left out. */
+    fun rate(from: DateKey, to: DateKey, weekStartsOn: Int): Double {
+        val days = daysFrom(maxOf(from, created), to)
+        if (perWeek == null) {
+            val expected = days.filter { !neutral(it) }
+            return if (expected.isEmpty()) 0.0 else expected.count(::doneOn).toDouble() / expected.size
+        }
+        val weeks = days.groupBy { it.weekStart(weekStartsOn) }
+        val expected = weeks.keys.sumOf { weekTarget(it) }
+        return if (expected == 0) 0.0 else weeks.entries.sumOf { (w, d) -> minOf(d.count(::doneOn), weekTarget(w)) }.toDouble() / expected
+    }
+
+    /** Days done this week, and how many it asks for (0 when the whole week is paused). */
+    fun weekProgress(date: DateKey, weekStartsOn: Int): Pair<Int, Int> =
+        date.weekStart(weekStartsOn).let { doneInWeek(it) to weekTarget(it) }
+
+    /** Mean count per day over the last 30 days; days with nothing logged count as 0. */
+    fun average(today: DateKey): Double {
+        val days = daysFrom(maxOf(today.plusDays(-29), created), today).filter { !neutral(it) || countOn(it) > 0 }
+        return if (days.isEmpty()) 0.0 else days.sumOf { countOn(it).toDouble() } / days.size
+    }
+
+    /** The day with the highest count, the latest one on a tie. */
+    fun bestDay(): Pair<DateKey, Int>? =
+        counts.entries.filter { it.value > 0 }.maxWithOrNull(compareBy({ it.value }, { it.key }))?.let { it.key.orEmpty() to it.value }
 }
+
+private fun daysFrom(from: DateKey, to: DateKey): List<DateKey> = generateSequence(from) { it.plusDays(1) }.takeWhile { it <= to }.toList()
 
 fun pausedOn(pauses: List<Row>, date: DateKey): Boolean =
     pauses.any { p -> date >= p.str("from").orEmpty() && p.str("until").let { it == null || date <= it } }
@@ -98,17 +145,12 @@ fun habitsOf(s: Snapshot): List<Habit> {
 
 /** Tap: a plain habit flips; a counted one goes up a step (`back`: down a step). */
 fun Edit.tapHabit(habit: Habit, date: DateKey, back: Boolean = false) {
-    val logs = live("habitLogs").filter { it.str("habitId") == habit.id && it.str("date") == date }
+    val logs = logsOn(habit.id, date)
     val target = habit.target
-    val fields: Array<Pair<String, Any?>> = if (target == null) {
-        arrayOf("done" to logs.none { it.bool("done") == true })
-    } else {
+    if (target != null) {
+        // Read here, not from the screen, so quick taps build on each other.
         val now = logs.maxOfOrNull { it.int("count") ?: if (it.bool("done") == true) target else 0 } ?: 0
-        val next = (now + if (back) -stepFor(target) else stepFor(target)).coerceIn(0, 1_000_000)
-        arrayOf("count" to next, "done" to (next >= target))
-    }
-    // Doing it ends a rest day; one log per habit and day.
-    val patch = if (fields.any { it == ("done" to true) }) fields + ("skipped" to false) else fields
-    if (logs.isEmpty()) create("habitLogs", "habitId" to habit.id, "date" to date, *patch)
-    else logs.forEach { update("habitLogs", it.id, *patch) }
+        setHabitCount(habit, date, now + if (back) -stepFor(target) else stepFor(target))
+    } else if (logs.any { it.bool("done") == true }) logHabit(habit.id, date, "done" to false)
+    else logHabit(habit.id, date, "done" to true, "skipped" to false)
 }
