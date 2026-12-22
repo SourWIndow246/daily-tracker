@@ -2,12 +2,28 @@
 
 package com.dailytracker.app.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,33 +56,65 @@ fun FormSheet(title: String, onClosed: () -> Unit, content: @Composable ColumnSc
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
-    ModalBottomSheet(onClosed, sheetState = state) {
+    val close = {
+        closing = true
+        scope.launch { state.hide() }.invokeOnCompletion { onClosed() }
+        Unit
+    }
+    ModalBottomSheet(onClosed, sheetState = state, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape)) }) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            content(SheetActions(closing) {
-                closing = true
-                scope.launch { state.hide() }.invokeOnCompletion { onClosed() }
-            })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                IconButton(close) { Icon(Lines.Close, "Close", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            content(SheetActions(closing, close))
         }
     }
+}
+
+/** A text box with its name above it. */
+@Composable
+fun Field(
+    label: String?, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, error: String? = null, hint: String? = null, placeholder: String? = null,
+    single: Boolean = true, lines: Int = 1, keys: KeyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), actions: KeyboardActions = KeyboardActions.Default,
+    look: VisualTransformation = VisualTransformation.None, side: (@Composable () -> Unit)? = null,
+) = Column(modifier) {
+    val c = MaterialTheme.colorScheme
+    var focused by remember { mutableStateOf(false) }
+    if (label != null) Text(label, Modifier.padding(bottom = 6.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+    val edge by animateColorAsState(if (error != null) c.error else if (focused) c.primary else c.outline.copy(alpha = 0.75f), label = "edge")
+    BasicTextField(
+        value, onChange, Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { (label ?: placeholder)?.let { contentDescription = it }; error?.let { error(it) } },
+        enabled, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), singleLine = single, minLines = lines, keyboardOptions = keys, keyboardActions = actions,
+        visualTransformation = look, cursorBrush = SolidColor(c.primary),
+    ) { inner ->
+        Row(
+            Modifier.heightIn(min = 46.dp).background(c.surface, MaterialTheme.shapes.medium).border(if (focused) 1.8.dp else 1.dp, edge, MaterialTheme.shapes.medium).padding(start = 13.dp, end = if (side == null) 13.dp else 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f).padding(vertical = 11.dp)) {
+                if (value.isEmpty() && placeholder != null) Text(placeholder, Modifier.clearAndSetSemantics {}, color = c.onSurfaceVariant)
+                inner()
+            }
+            side?.invoke()
+        }
+    }
+    (error ?: hint)?.let { Text(it, Modifier.padding(top = 5.dp), color = if (error != null) c.error else c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
 }
 
 @Composable
 fun Input(
     label: String, value: String, max: Int, error: String? = null, hint: String? = null,
     type: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit,
-) = OutlinedTextField(
-    value, { if (it.length <= max) onChange(it) }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, isError = error != null,
-    supportingText = (error ?: hint)?.let { { Text(it) } },
-    keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, keyboardType = type),
-)
+) = Field(label, value, { if (it.length <= max) onChange(it) }, error = error, hint = hint, keys = KeyboardOptions(KeyboardCapitalization.Sentences, keyboardType = type))
 
 @Composable
 fun <T> Choices(label: String, options: List<Pair<T, String>>, value: T, onPick: (T) -> Unit) = Column {
-    Muted(label)
+    Text(label, Modifier.padding(bottom = 2.dp), style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (id, text) -> FilterChip(id == value, { onPick(id) }, { Text(text) }) }
     }
@@ -87,8 +135,8 @@ fun NamePicker(label: String, newLabel: String, options: List<String>, value: St
 fun DateField(label: String, value: DateKey?, month: String? = null, error: String? = null, from: DateKey? = null, until: DateKey? = null, onChange: (DateKey) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Column {
-        Muted(label)
-        OutlinedButton({ picking = true }, Modifier.fillMaxWidth()) { Text(value?.long() ?: "Pick a date") }
+        Text(label, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelLarge)
+        PickBox(value?.long() ?: "Pick a date", Lines.Calendar) { picking = true }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
     if (picking) {
@@ -107,17 +155,35 @@ fun DateField(label: String, value: DateKey?, month: String? = null, error: Stri
     }
 }
 
-/** Title row of a screen; `onBack` makes it a page inside one. */
+/** A box that opens a picker. */
 @Composable
-fun ScreenTitle(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null, action: @Composable () -> Unit = {}) = Row(
+fun PickBox(text: String, icon: ImageVector, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.75f), MaterialTheme.shapes.medium)
+        .clickable(role = Role.Button, onClick = onClick).heightIn(min = 46.dp).padding(horizontal = 13.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(text, Modifier.weight(1f))
+    Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The name of a screen with what can be done there; `onBack` makes it a page inside one. */
+@Composable
+fun ScreenTitle(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null, action: @Composable RowScope.() -> Unit = {}) = Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
-    Column(Modifier.weight(1f)) {
+    if (onBack != null) IconButton(onBack, Modifier.offset(x = (-10).dp)) { Icon(Lines.Back, "Back", Modifier.size(22.dp)) }
+    Column(Modifier.weight(1f).offset(x = if (onBack != null) (-12).dp else 0.dp)) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         subtitle?.let { Muted(it) }
     }
     action()
+}
+
+/** A button's icon and word. */
+@Composable
+fun Label(icon: ImageVector, text: String) {
+    Icon(icon, null, Modifier.size(17.dp))
+    Text(text, Modifier.padding(start = 7.dp))
 }
 
 @Composable
@@ -130,5 +196,5 @@ fun Empty(title: String, text: String, button: String? = null, onClick: () -> Un
 @Composable
 fun Figure(label: String, value: String, modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface) = Column(modifier) {
     Muted(label)
-    Text(value, color = color, style = MaterialTheme.typography.titleLarge)
+    Text(value, color = color, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp))
 }

@@ -1,5 +1,11 @@
 package com.dailytracker.app.ui
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -17,9 +23,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,16 +49,16 @@ import kotlinx.serialization.json.JsonObject
 fun SwitchRow(label: String, on: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 52.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(label); hint?.let { Muted(it) } }
+    Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(label, fontWeight = FontWeight.Medium); hint?.let { Muted(it) } }
     Switch(on, null)
 }
 
 @Composable
 private fun Stepper(label: String, value: Int, range: IntRange, step: Int = 1, show: (Int) -> String = { "$it" }, onChange: (Int) -> Unit) =
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { Text(label); Muted(show(value)) }
-        FilledTonalIconButton({ onChange((value - step).coerceIn(range)) }, enabled = value > range.first) { Icon(Icons.Outlined.Remove, "$label, less") }
-        FilledTonalIconButton({ onChange((value + step).coerceIn(range)) }, enabled = value < range.last) { Icon(Icons.Outlined.Add, "$label, more") }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) { Text(label, fontWeight = FontWeight.Medium); Muted(show(value)) }
+        RoundButton(Lines.Minus, "$label, less", value > range.first) { onChange((value - step).coerceIn(range)) }
+        RoundButton(Lines.Plus, "$label, more", value < range.last) { onChange((value + step).coerceIn(range)) }
     }
 
 @Composable
@@ -83,13 +86,77 @@ fun AppearancePage(app: DailyApp, data: Snapshot, onBack: () -> Unit) = Settings
             }
         }
     }
-    Panel("Cards on Today") {
-        TODAY_CARDS.filter { (id, _) -> id != "cycle-today" || s.cycleOn }.forEach { (id, label) ->
-            SwitchRow(label, id !in s.hiddenCards) { on ->
-                app.edit { setSettings(settings.with("todayCards" to rowOf("order" to settings.cardOrder, "hidden" to (if (on) settings.hiddenCards - id else settings.hiddenCards + id).toList()))) }
+}
+
+/** What Today shows, and in which order. */
+@Composable
+fun CardsPage(app: DailyApp, data: Snapshot, onBack: () -> Unit) = SettingsPage("Edit Today", onBack) {
+    val s = data.settings
+    val ids = orderedCards(s.cardOrder).filter { it != "cycle-today" || s.cycleOn }
+    fun save(order: List<String>, hidden: Set<String>) = app.edit { setSettings(settings.with("todayCards" to rowOf("order" to order, "hidden" to hidden.toList()))) }
+    Muted("Choose what shows on Today and in which order.")
+    Sheaf(ids) { id ->
+        val label = TODAY_CARDS.first { it.first == id }.second
+        val on = id !in s.hiddenCards
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).toggleable(on, role = Role.Switch) { save(s.cardOrder, if (it) s.hiddenCards - id else s.hiddenCards + id) }.heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Switch(on, null)
+                Text(label, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
             }
+            IconButton({ save(movedCard(orderedCards(s.cardOrder), ids, id, -1), s.hiddenCards) }, enabled = id != ids.first()) { Icon(Lines.Up, "Move $label up", Modifier.size(20.dp)) }
+            IconButton({ save(movedCard(orderedCards(s.cardOrder), ids, id, 1), s.hiddenCards) }, enabled = id != ids.last()) { Icon(Lines.Down, "Move $label down", Modifier.size(20.dp)) }
         }
     }
+}
+
+/** Where the weather on Today is for. Off until a place is chosen. */
+@Composable
+fun WeatherPage(app: DailyApp, data: Snapshot, onBack: () -> Unit) = SettingsPage("Weather", onBack) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val here = data.settings.weatherLocation
+    var name by rememberSaveable { mutableStateOf("") }
+    var found by remember { mutableStateOf<List<Place>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    fun use(p: Place) {
+        found = null; name = ""; problem = null
+        app.edit { setSettings(settings.with("weatherLocation" to rowOf("lat" to roundCoord(p.lat), "lon" to roundCoord(p.lon), "name" to p.name))) }
+    }
+    fun locate() {
+        busy = true; problem = null
+        scope.launch {
+            val at = context.roughLocation()
+            busy = false
+            if (at == null) problem = "Your location could not be found. Check that location is on, or search for your city." else use(Place("Current location", at.first, at.second))
+        }
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) locate() else problem = "Location is not allowed for Daily. Search for your city instead." }
+    fun search() {
+        if (name.isBlank() || busy) return
+        focus.clearFocus()
+        busy = true; problem = null; found = null
+        scope.launch {
+            try { found = app.weather.search(name) } catch (_: java.io.IOException) { problem = "Could not search just now. Check your connection and try again." } finally { busy = false }
+        }
+    }
+    Muted("Show today's weather on the Today screen and let the sky follow it.")
+    Panel(null) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(if (here == null) "Weather is off." else "Showing weather for ${here.str("name")}.", fontWeight = FontWeight.Medium)
+            Button({ if (context.mayLocate()) locate() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, enabled = !busy) { Label(Lines.Pin, "Use my location") }
+            Field(
+                "Or search for a city", name, { name = it.take(80) }, keys = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Search), actions = KeyboardActions(onSearch = { search() }),
+                side = { IconButton(::search, enabled = name.isNotBlank() && !busy) { Icon(Lines.Search, "Search", Modifier.size(20.dp)) } },
+            )
+            if (busy) Muted("One moment…")
+            problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            found?.let { list -> if (list.isEmpty()) Muted("No place found for “${name.trim()}”.") else Column { list.forEachIndexed { i, p -> if (i > 0) Hairline(); PressRow({ use(p) }) { Text(p.name, Modifier.weight(1f)); Arrow() } } } }
+            if (here != null) TextButton({ app.edit { setSettings(settings.with("weatherLocation" to null)) } }) { Text("Turn off weather", color = MaterialTheme.colorScheme.error) }
+        }
+    }
+    Muted("Only your location, rounded to about 1 km, is sent to Open-Meteo to get the forecast. A city search sends just the name you type.")
 }
 
 @Composable

@@ -2,13 +2,13 @@
 
 package com.dailytracker.app.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -43,18 +42,26 @@ fun TasksScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit, onFocus: () -
     var open by rememberSaveable { mutableStateOf<String?>(null) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
-        item("title") { ScreenTitle("Tasks", onBack = onBack) { Button({ open = "" }) { Text("Add task") } } }
+        item("title") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ScreenTitle("Tasks", onBack = onBack)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ if (app.focus.value == null) app.beginFocus(data.settings.focusMinutes); onFocus() }) { Label(Lines.Timer, "Start focus") }
+                    Button({ open = "" }) { Label(Lines.Plus, "Add task") }
+                }
+            }
+        }
         if (tasks.isEmpty()) item("empty") {
             Empty("No tasks yet", "Capture what needs doing. Anything unfinished carries over as overdue.", "Add your first task") { open = "" }
         }
         groups.forEach { (bucket, list) ->
             item(bucket.name) {
-                Row(Modifier.animateItem().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(bucket.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                    Muted("${list.size}", Modifier.padding(start = 8.dp))
-                }
+                Above(bucket.name, Modifier.animateItem().padding(top = 12.dp, bottom = 8.dp), list.size)
             }
-            items(list, { it.id }) { t -> TaskLine(app, t, bucket, focused[t.id] ?: 0, Modifier.animateItem(), { held[t.id] = bucket; scope.launch { delay(420); held.remove(t.id) } }) { open = t.id } }
+            items(list, { it.id }) { t -> TaskLine(app, t, bucket, focused[t.id] ?: 0, Modifier.animateItem().slice(t === list.first(), t === list.last()), {
+                if (app.focus.value == null) app.beginFocus(data.settings.focusMinutes, t.id, t.str("title").orEmpty())
+                onFocus()
+            }, { held[t.id] = bucket; scope.launch { delay(420); held.remove(t.id) } }) { open = t.id } }
             if (bucket == Bucket.Done && old.isNotEmpty()) item("clear") {
                 TextButton({
                     val ids = old.map { it.id }
@@ -78,7 +85,7 @@ fun TasksScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit, onFocus: () -
 }
 
 @Composable
-private fun TaskLine(app: DailyApp, t: Row, bucket: Bucket, focused: Int, modifier: Modifier, onDone: () -> Unit, onEdit: () -> Unit) {
+private fun TaskLine(app: DailyApp, t: Row, bucket: Bucket, focused: Int, modifier: Modifier, onFocus: () -> Unit, onDone: () -> Unit, onEdit: () -> Unit) {
     val view = LocalView.current
     val done = t.long("doneAt") != null
     val title = t.str("title").orEmpty()
@@ -87,30 +94,33 @@ private fun TaskLine(app: DailyApp, t: Row, bucket: Bucket, focused: Int, modifi
     // Swiping right completes it; the row then springs back and moves to its new group.
     val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { if (it == SwipeToDismissBoxValue.StartToEnd) latest(true); false })
     SwipeToDismissBox(
-        swipe, modifier = modifier.padding(vertical = 3.dp), enableDismissFromEndToStart = false, gesturesEnabled = !done,
+        swipe, modifier = modifier, enableDismissFromEndToStart = false, gesturesEnabled = !done,
         backgroundContent = {
             Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Icon(Lines.Check, null, tint = MaterialTheme.colorScheme.primary)
             }
         },
     ) {
-        Surface(shape = MaterialTheme.shapes.medium, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.toggleable(done, role = Role.Checkbox) { toggle(it) }.semantics { contentDescription = title }.padding(12.dp),
+                    Modifier.toggleable(done, role = Role.Checkbox) { toggle(it) }.semantics { contentDescription = title }.padding(horizontal = 11.dp, vertical = 13.dp),
                 ) { Tick(done, MaterialTheme.colorScheme.primary) }
                 Column(Modifier.weight(1f).clickable(onClickLabel = "Edit", onClick = onEdit).heightIn(min = 52.dp).padding(end = 12.dp, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.Center) {
                     Text(
-                        title, textDecoration = if (done) TextDecoration.LineThrough else null,
+                        title, fontWeight = FontWeight.Medium, textDecoration = if (done) TextDecoration.LineThrough else null,
                         color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     )
-                    val due = t.str("dueDate")?.takeIf { bucket == Bucket.Overdue || bucket == Bucket.Upcoming }?.let { "Due ${it.short()}" }
-                    val line = listOfNotNull(due, "High priority".takeIf { !done && t.int("priority") == 3 }, "${fmtMinutes(focused)} focused".takeIf { focused > 0 }).joinToString(" · ")
+                    val due = t.str("dueDate")?.let { if (bucket == Bucket.Overdue) "Late (due ${it.short()})" else if (bucket == Bucket.Upcoming) "Due ${it.short()}" else null }
+                    val line = listOfNotNull(due, when (t.int("priority").takeIf { !done }) { 3 -> "High priority"; 1 -> "Low priority"; else -> null }, "${fmtMinutes(focused)} focused".takeIf { focused > 0 }).joinToString(" · ")
                     if (line.isNotEmpty()) Text(
                         line, style = MaterialTheme.typography.bodySmall,
                         color = if (bucket == Bucket.Overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                if (!done) IconButton(onFocus, Modifier.size(42.dp)) { Icon(Lines.Timer, "Start focus on $title", Modifier.size(18.dp), tint = quiet) }
+                IconButton({ app.delete("tasks", t.id, "Task deleted") }, Modifier.padding(end = 4.dp).size(42.dp)) { Icon(Lines.Trash, "Delete $title", Modifier.size(18.dp), tint = quiet) }
             }
         }
     }
@@ -130,7 +140,10 @@ fun TaskForm(app: DailyApp, task: Row?, today: DateKey, sheet: SheetActions) {
     Input("Task", title, 200, "Give the task a title.".takeIf { tried && title.isBlank() }) { title = it }
     Choices("Due", Due.entries.map { it to it.label }, choice) { choice = it }
     if (choice == Due.Pick) DateField("Due date", picked, error = "Pick a date, or choose another option.".takeIf { tried && picked == null }) { picked = it }
-    Choices("Priority", PRIORITIES, priority) { priority = it }
+    Column {
+        Text("Priority", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelLarge)
+        Segments(PRIORITIES.map { it.second }, PRIORITIES.indexOfFirst { it.first == priority }.coerceAtLeast(0)) { priority = PRIORITIES[it].first }
+    }
     Button({
         tried = true
         if (title.isNotBlank() && (choice != Due.Pick || picked != null)) {

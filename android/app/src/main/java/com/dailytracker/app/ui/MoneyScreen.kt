@@ -1,5 +1,7 @@
 package com.dailytracker.app.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -13,9 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -42,9 +41,6 @@ private enum class MoneyTab { Expenses, Income, Flow, Recurring }
 
 private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
 fun monthName(month: String): String = YearMonth.parse(month).format(MONTH)
-
-@Composable
-fun isDarkNow() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 @Composable
 private fun netColor(n: Long) = when {
@@ -79,25 +75,23 @@ private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onBudge
         item("title") {
             ScreenTitle("Money", onBack = onBack) {
                 when (tab) {
-                    MoneyTab.Income -> Button({ sheet = "incomes" to "" }) { Text("Add income") }
-                    MoneyTab.Recurring -> Button({ sheet = "recurringExpenses" to "" }) { Text("Add recurring") }
-                    else -> Button({ sheet = "expenses" to "" }) { Text("Add expense") }
+                    MoneyTab.Income -> Button({ sheet = "incomes" to "" }) { Label(Lines.Plus, "Add income") }
+                    MoneyTab.Recurring -> Button({ sheet = "recurringExpenses" to "" }) { Label(Lines.Plus, "Add recurring") }
+                    else -> Button({ sheet = "expenses" to "" }) { Label(Lines.Plus, "Add expense") }
                 }
             }
         }
         item("tabs") {
-            ScrollableTabRow(tab.ordinal, containerColor = Color.Transparent, edgePadding = 0.dp) {
-                MoneyTab.entries.forEach { t -> Tab(tab == t, { tab = t }, text = { Text(t.name) }) }
-            }
+            Segments(MoneyTab.entries.map { it.name }, tab.ordinal) { tab = MoneyTab.entries[it] }
         }
         if (tab != MoneyTab.Recurring) item("month") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ month = plusMonths(month, -1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous month") }
+                IconButton({ month = plusMonths(month, -1) }) { Icon(Lines.Left, "Previous month") }
                 Text(
                     monthName(month), Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
                 )
-                IconButton({ month = plusMonths(month, 1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next month") }
+                IconButton({ month = plusMonths(month, 1) }) { Icon(Lines.Right, "Next month") }
             }
         }
         val edit = { r: Row -> sheet = (if (r.isIncome) "incomes" else "expenses") to r.id }
@@ -105,10 +99,9 @@ private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onBudge
             MoneyTab.Expenses -> {
                 item("spent") { Panel(null) { Figure("Spent this month", money(m.spent)) } }
                 item("budgets") {
-                    Panel("Budgets") {
+                    Panel("Budgets", action = { OutlinedButton(onBudgets) { Text("Set budgets") } }) {
                         if (m.budgets.isEmpty()) Muted("No category limits yet. Budgets show how close each category is to its monthly limit.")
                         m.budgets.forEach { BudgetBar(it) }
-                        TextButton(onBudgets) { Text("Set budgets") }
                     }
                 }
                 if (m.spending.isEmpty()) item("none") { Empty("Nothing spent this month", "Log an expense and it will show up here, grouped by day.") }
@@ -155,18 +148,11 @@ private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onBudge
 private fun LazyListScope.days(days: List<MoneyDay>, onEdit: (Row) -> Unit, side: @Composable (MoneyDay) -> Unit) =
     items(days, { it.date }) { d ->
         Column(Modifier.animateItem()) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(d.date.long(), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(d.date.long(), Modifier.weight(1f).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp))
                 side(d)
             }
-            Surface(shape = MaterialTheme.shapes.large, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Column {
-                    d.entries.forEachIndexed { i, e ->
-                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Entry(e) { onEdit(e) }
-                    }
-                }
-            }
+            Sheaf(d.entries) { e -> Entry(e) { onEdit(e) } }
         }
     }
 
@@ -180,11 +166,11 @@ private fun Entry(e: Row, onClick: () -> Unit) {
     ) {
         Dot(kind)
         Column(Modifier.weight(1f)) {
-            Text(note.ifBlank { kind })
+            Text(note.ifBlank { kind }, fontWeight = FontWeight.Medium)
             val line = listOfNotNull(kind.takeIf { note.isNotBlank() }, "Monthly".takeIf { e.str("recurringId") != null })
             if (line.isNotEmpty()) Muted(line.joinToString(" · "))
         }
-        if (e.isIncome) Text(signedNet(e.amount), color = netColor(1)) else Text(money(e.amount))
+        if (e.isIncome) Text(signedNet(e.amount), color = netColor(1), fontWeight = FontWeight.SemiBold) else Text(money(e.amount), fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -198,11 +184,7 @@ private fun BudgetBar(b: BudgetLine) = Column(Modifier.padding(vertical = 6.dp))
     val share = if (b.limit > 0) (b.spent.toFloat() / b.limit).coerceIn(0f, 1f) else if (b.spent > 0) 1f else 0f
     val shown by animateFloatAsState(share, label = "budget")
     val over = b.state == BudgetState.Over
-    LinearProgressIndicator(
-        { shown }, Modifier.fillMaxWidth().padding(vertical = 6.dp).height(6.dp),
-        color = if (over) MaterialTheme.colorScheme.error else categoryColor(colorOfCategory(b.category), isDarkNow()),
-        trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {},
-    )
+    Bar(shown, if (over) MaterialTheme.colorScheme.error else categoryColor(colorOfCategory(b.category), isDarkNow()), Modifier.padding(vertical = 6.dp))
     when (b.state) {
         BudgetState.Ok -> Muted("${money(b.limit - b.spent)} left")
         BudgetState.Near -> Muted("Close to the limit: ${money(b.limit - b.spent)} left")

@@ -15,6 +15,7 @@ import com.dailytracker.app.phone.*
 import com.dailytracker.app.sync.SessionStore
 import com.dailytracker.app.sync.Supabase
 import com.dailytracker.app.sync.SyncEngine
+import com.dailytracker.app.ui.Medal
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -45,11 +46,30 @@ class DailyApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     lateinit var store: Store private set
     lateinit var server: Supabase private set
+    val weather by lazy { WeatherFeed(this) }
     val sync = MutableStateFlow<SyncState>(SyncState.Idle)
 
     /** Counts up when the day's last habit is ticked. */
     val cheers = MutableStateFlow(0)
     var arrived = false
+
+    /** The medal dropping in right now, for a streak of 30 or more. */
+    val medal = MutableStateFlow<Medal?>(null)
+    private val celebrated = HashSet<String>()
+
+    /** Logs a habit and cheers when that carries its streak onto a milestone; once a day for each. */
+    fun log(habit: Habit, block: Edit.() -> Unit) {
+        fun streak(): Int? = store.snapshot.value?.let { s -> habitsOf(s).firstOrNull { it.id == habit.id }?.streak(todayKey(), s.settings.weekStartsOn) }
+        scope.launch {
+            val before = streak() ?: return@launch
+            edit(block).join()
+            val n = milestone(before, streak() ?: return@launch) ?: return@launch
+            if (!celebrated.add("${habit.id} $n ${todayKey()}")) return@launch
+            say("${habit.name}: $n-${if (habit.perWeek == null) "day" else "week"} streak")
+            cheers.value++
+            if (n >= 30) medal.value = Medal(n)
+        }
+    }
 
     /** Short messages for the person, shown once at the bottom of the screen. */
     val messages = Channel<Message>(Channel.UNLIMITED)
@@ -109,6 +129,7 @@ class DailyApp : Application() {
         }
         keepCountingSteps()
         scope.launch { store.snapshot.filterNotNull().collectLatest { delay(700); lookAgain() } }
+        scope.launch { store.snapshot.filterNotNull().distinctUntilChanged { a, b -> a.settings.weatherLocation == b.settings.weatherLocation }.collect { weather.refresh(it.settings.weatherLocation) } }
         // Now, and whenever a recurring expense or one of its posts changes, here or through sync.
         store.snapshot.filterNotNull()
             .distinctUntilChanged { a, b -> a.all("recurringExpenses") === b.all("recurringExpenses") && a.all("expenses") === b.all("expenses") }

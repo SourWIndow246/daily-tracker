@@ -1,5 +1,6 @@
 package com.dailytracker.app.ui
 
+import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,7 +39,7 @@ fun FocusOverlay(app: DailyApp, data: Snapshot, open: Boolean, timer: FocusTimer
         var shown by remember { mutableStateOf(timer to ended) }
         if (timer != null || ended != null) shown = timer to ended
         BackHandler { app.focusEnded.value = null; onHide() }
-        Backdrop {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 val (t, done) = shown
                 if (t != null) Running(app, t, onHide) else if (done != null) Finished(app, done, data.settings, onHide)
@@ -60,7 +61,7 @@ private fun Running(app: DailyApp, t: FocusTimer, onHide: () -> Unit) {
         val minutes = ((left + 59_999) / 60_000).toInt()
         // Read out in five-minute steps, not every second.
         Text(
-            clock(left), fontSize = 52.sp, fontWeight = FontWeight.SemiBold,
+            clock(left), fontSize = 52.sp, style = MaterialTheme.typography.displaySmall,
             modifier = Modifier.clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = if (minutes <= 1) "Less than a minute left" else "About ${(minutes + 4) / 5 * 5} minutes left" },
         )
     }
@@ -88,7 +89,7 @@ private fun Finished(app: DailyApp, t: FocusTimer, s: Settings, onHide: () -> Un
 @Composable
 fun FocusPill(t: FocusTimer, onOpen: () -> Unit) {
     val left = t.remaining(ticking())
-    PressRow(onOpen, Modifier.padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large).padding(horizontal = 18.dp)) {
+    PressRow(onOpen, Modifier.padding(horizontal = 16.dp).padding(bottom = 22.dp).paper(MaterialTheme.shapes.large, 4.dp).padding(horizontal = 16.dp)) {
         val ink = MaterialTheme.colorScheme.onSurface
         Text(if (t.onBreak) "Break" else t.title.ifBlank { "Focus" }, Modifier.weight(1f), color = ink, maxLines = 1)
         Text(if (t.runningSince == null) "Paused · ${clock(left)}" else clock(left), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)

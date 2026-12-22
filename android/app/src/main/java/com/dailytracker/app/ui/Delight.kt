@@ -8,6 +8,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -19,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -80,23 +83,26 @@ private val WEATHER_COLORS = listOf("violet", "sky", "slate", "amber", "teal")
 
 /** Mood as weather, from a storm to a sparkling day. The chosen one grows and takes on its colour. */
 @Composable
-fun WeatherPicker(label: String, names: List<String>, value: Int?, onPick: (Int) -> Unit) = Row(Modifier.fillMaxWidth().selectableGroup()) {
+fun WeatherPicker(label: String, names: List<String>, value: Int?, onPick: (Int) -> Unit) = Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     val dark = isDarkNow()
+    val c = MaterialTheme.colorScheme
     names.forEachIndexed { i, name ->
         val on = value == i + 1
-        val grown by animateFloatAsState(if (on) 1.3f else 1f, spring(dampingRatio = 0.5f, stiffness = 420f), label = "weather")
-        val ink by animateColorAsState(if (on) categoryColor(WEATHER_COLORS[i], dark) else MaterialTheme.colorScheme.onSurfaceVariant, label = "ink")
-        Column(
-            Modifier.weight(1f).selectable(on, role = Role.RadioButton) { onPick(i + 1) }.padding(vertical = 8.dp).semantics { contentDescription = "$label: $name" },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(WEATHER[i], null, Modifier.size(32.dp).graphicsLayer { scaleX = grown; scaleY = grown }, tint = ink)
-            Text(name, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelSmall, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        val own = categoryColor(WEATHER_COLORS[i], dark)
+        val grown by animateFloatAsState(if (on) 1.16f else 1f, spring(dampingRatio = 0.45f, stiffness = 420f), label = "weather")
+        val ink by animateColorAsState(if (on) own else c.onSurface, label = "ink")
+        val fill by animateColorAsState(if (on) own.copy(alpha = 0.14f) else c.surface, label = "fill")
+        val edge by animateColorAsState(if (on) own else c.outlineVariant, label = "edge")
+        Column(Modifier.weight(1f).selectable(on, role = Role.RadioButton) { onPick(i + 1) }.semantics { contentDescription = "$label: $name" }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().height(48.dp).clip(MaterialTheme.shapes.medium).background(fill).border(1.2.dp, edge, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
+                Icon(WEATHER[i], null, Modifier.size(25.dp).graphicsLayer { scaleX = grown; scaleY = grown }, tint = ink)
+            }
+            Text(name, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelSmall, color = if (on) c.onSurface else c.onSurfaceVariant)
         }
     }
 }
 
-/** A dial of fine marks with a glowing knob. Drag or tap; it settles on one of the named steps. */
+/** A dial of fine marks with a knob. Drag or tap; it settles on one of the named steps. */
 @Composable
 fun MarkSlider(label: String, names: List<String>, value: Int?, onPick: (Int) -> Unit) {
     val view = LocalView.current
@@ -109,6 +115,7 @@ fun MarkSlider(label: String, names: List<String>, value: Int?, onPick: (Int) ->
     LaunchedEffect(near) { if (held != null) view.tick() }
     val accent = MaterialTheme.colorScheme.primary
     val ink = MaterialTheme.colorScheme.onSurface
+    val paper = MaterialTheme.colorScheme.surface
     Column {
         Row { Muted(label, Modifier.weight(1f)); Text(if (value == null && held == null) "Slide to set" else names[near], style = MaterialTheme.typography.titleSmall) }
         Canvas(
@@ -136,8 +143,9 @@ fun MarkSlider(label: String, names: List<String>, value: Int?, onPick: (Int) ->
                 val tall = if (i % 5 == 0) 11.dp.toPx() else 6.dp.toPx()
                 drawLine(if (m <= x) accent else ink, Offset(m, mid - tall), Offset(m, mid + tall), 2.dp.toPx(), StrokeCap.Round, alpha = if (m <= x) 0.95f else 0.28f)
             }
-            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.55f), Color.Transparent), Offset(x, mid), 26.dp.toPx()), 26.dp.toPx(), Offset(x, mid))
-            drawCircle(Color.White, 11.dp.toPx(), Offset(x, mid))
+            drawCircle(accent.copy(alpha = 0.18f), 17.dp.toPx(), Offset(x, mid))
+            drawCircle(accent, 11.dp.toPx(), Offset(x, mid))
+            drawCircle(paper, 4.5.dp.toPx(), Offset(x, mid))
         }
     }
 }

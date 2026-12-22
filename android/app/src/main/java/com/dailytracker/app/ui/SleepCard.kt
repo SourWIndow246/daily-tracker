@@ -2,6 +2,7 @@
 
 package com.dailytracker.app.ui
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,20 +10,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,14 +44,12 @@ fun SleepCard(app: DailyApp, day: Day) = Panel(null) {
     PressRow({ open = true }) {
         Column(Modifier.weight(1f)) {
             Text("Sleep", style = MaterialTheme.typography.titleMedium)
-            Text(day.sleepLine, style = MaterialTheme.typography.bodyMedium)
+            Muted(day.sleepLine)
             day.napLine?.let { Muted(it) }
         }
-        Text(if (day.sleep == null) "Log" else "Edit", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        Icon(if (day.sleep == null) Lines.Plus else Lines.Pencil, if (day.sleep == null) "Log" else "Edit", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (open) ModalBottomSheet({ open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        SleepForm(app, day)
-    }
+    if (open) FormSheet("Sleep", { open = false }) { SleepForm(app, day) }
 }
 
 @Composable
@@ -74,10 +66,8 @@ private fun SleepForm(app: DailyApp, day: Day) {
         app.edit { upsertForDate("sleepLogs", day.date, *fields) }
     }
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Sleep", style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TimeField("Bed time", bed, Modifier.weight(1f)) { bed = it; save() }
             TimeField("Wake time", wake, Modifier.weight(1f)) { wake = it; save() }
@@ -90,7 +80,7 @@ private fun SleepForm(app: DailyApp, day: Day) {
             val length = fmtMinutes(nap.int("minutes") ?: 0)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(length, Modifier.weight(1f))
-                IconButton({ view.tick(); app.edit { remove("naps", nap.id) } }) { Icon(Icons.Outlined.Delete, "Delete $length nap") }
+                IconButton({ view.tick(); app.edit { remove("naps", nap.id) } }) { Icon(Lines.Trash, "Delete $length nap") }
             }
         }
         Muted("Tap a length to add a nap to this day's sleep.")
@@ -106,8 +96,8 @@ private fun SleepForm(app: DailyApp, day: Day) {
 fun TimeField(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Column(modifier) {
-        Muted(label)
-        OutlinedButton({ picking = true }, Modifier.fillMaxWidth()) { Text(value) }
+        Text(label, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelLarge)
+        PickBox(value, Lines.Timer) { picking = true }
     }
     if (picking) {
         val state = rememberTimePickerState(value.substringBefore(':').toInt(), value.substringAfter(':').toInt())

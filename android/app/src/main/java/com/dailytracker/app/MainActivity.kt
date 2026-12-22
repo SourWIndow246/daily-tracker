@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -20,18 +21,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -52,12 +47,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,9 +73,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 
-enum class Tab(val icon: ImageVector) {
-    Today(Icons.Outlined.WbSunny), Habits(Icons.Outlined.Repeat), Trends(Icons.Outlined.Insights), Me(Icons.Outlined.AccountCircle),
-}
+enum class Tab(val icon: ImageVector) { Today(Lines.Sun), Habits(Lines.Repeat), Trends(Lines.Trend), Me(Lines.Person) }
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as DailyApp
@@ -121,6 +117,7 @@ class MainActivity : ComponentActivity() {
         var adding by rememberSaveable { mutableStateOf(false) }
         var startWith by rememberSaveable { mutableStateOf<String?>(null) }
         var focusing by rememberSaveable { mutableStateOf(false) }
+        var recap by rememberSaveable { mutableStateOf<String?>(null) }
         val timer by app.focus.collectAsStateWithLifecycle()
         val ended by app.focusEnded.collectAsStateWithLifecycle()
         val cheers by app.cheers.collectAsStateWithLifecycle()
@@ -133,7 +130,7 @@ class MainActivity : ComponentActivity() {
         fun back() { focus.clearFocus(); page?.let(screens::removeState); page = null }
         val open = { to: String ->
             val t = Tab.entries.firstOrNull { it.name == to }
-            if (to == "Focus") focusing = true else if (to == "add:Water") { app.edit { addWater(todayKey(), 1) }; app.say("Water +1") } else if (to.startsWith("add:")) { startWith = to.removePrefix("add:"); adding = true } else if (t != null) { back(); tab = t } else page = to
+            if (to == "Focus") focusing = true else if (to.startsWith("Recap:")) recap = to.removePrefix("Recap:") else if (to == "add:Water") { app.edit { addWater(todayKey(), 1) }; app.say("Water +1") } else if (to.startsWith("add:")) { startWith = to.removePrefix("add:"); adding = true } else if (t != null) { back(); tab = t } else page = to
         }
         LaunchedEffect(going) { going?.let { open(it); wanted.value = null } }
         LaunchedEffect(ended) { if (ended != null) focusing = true }
@@ -147,22 +144,23 @@ class MainActivity : ComponentActivity() {
         BackHandler(tab != Tab.Today && page == null) { tab = Tab.Today }
         BackHandler(page != null) { back() }
 
-        Backdrop {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Scaffold(
-                // Under the full-screen timer, a screen reader should not find the app behind it.
-                modifier = if (focusing && (timer != null || ended != null)) Modifier.clearAndSetSemantics {} else Modifier,
+                // Under the full-screen timer or recap, a screen reader should not find the app behind it.
+                modifier = if (recap != null || focusing && (timer != null || ended != null)) Modifier.clearAndSetSemantics {} else Modifier,
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onBackground,
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { if (recap == null) SnackbarHost(snackbar) },
+                topBar = { TopLine { open("Sync") } },
                 bottomBar = {
                     Column {
                         timer?.let { FocusPill(it) { focusing = true } }
-                        Menu(tab, { back(); tab = it }) { adding = true }
+                        Menu(tab, adding, { back(); tab = it }) { adding = true }
                     }
                 },
             ) { inner ->
                 AnimatedContent(
-                    page ?: tab.name, Modifier.fillMaxSize().padding(inner),
+                    page ?: tab.name, Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner),
                     transitionSpec = {
                         val deeper = Tab.entries.none { it.name == targetState }
                         val shallower = Tab.entries.none { it.name == initialState }
@@ -170,47 +168,75 @@ class MainActivity : ComponentActivity() {
                         (fadeIn(tween(200)) + slideInHorizontally(tween(240)) { it / 8 * shift }) togetherWith (fadeOut(tween(120)) + slideOutHorizontally(tween(240)) { -it / 8 * shift })
                     },
                     label = "screen",
-                ) { to -> // Today fades its own list; the garden above it needs no such layer.
-                    Box(if (to == Tab.Today.name) Modifier else Modifier.fadeOut(bottom = true)) { screens.SaveableStateProvider(to) { Screen(to, data, open, ::back) } } }
+                ) { to -> screens.SaveableStateProvider(to) { Screen(to, data, open, ::back) } }
             }
+            RecapOverlay(app, data, recap) { recap = null }
+            if (recap != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             Confetti(cheers)
+            val medal by app.medal.collectAsStateWithLifecycle()
+            MedalDrop(medal) { app.medal.value = null }
             FocusOverlay(app, data, focusing, timer, ended) { focusing = false }
         }
         if (adding) QuickAdd(app, data, startWith, { adding = false; startWith = null }, { focusing = true }, { page = "Journal" })
     }
 
-    /** A floating glass bar; the light behind the chosen tab slides between them. */
+    /** The app's name, and in a word where the data stands. */
     @Composable
-    private fun Menu(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit) {
-        val shape = RoundedCornerShape(34.dp)
-        BoxWithConstraints(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(68.dp).glass(shape)) {
-            val wide = maxWidth / 5
-            val slot = tab.ordinal + if (tab.ordinal >= 2) 1 else 0
-            val at by animateDpAsState(wide * slot, spring(dampingRatio = 0.75f, stiffness = 380f), label = "menu")
-            Box(Modifier.offset { IntOffset(at.roundToPx(), 0) }.width(wide).fillMaxHeight().padding(6.dp).clip(shape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)))
-            Row(Modifier.fillMaxSize().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-                Tab.entries.forEachIndexed { i, t ->
-                    if (i == 2) Box(Modifier.width(wide), contentAlignment = Alignment.Center) {
-                        FilledIconButton(onAdd, Modifier.size(50.dp)) { Icon(Icons.Rounded.Add, "Quick add") }
-                    }
-                    val ink by animateColorAsState(if (tab == t) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, label = "tab")
-                    Column(
-                        Modifier.width(wide).fillMaxHeight().clip(shape).selectable(tab == t, role = Role.Tab) { onTab(t) },
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(t.icon, null, tint = ink)
-                        Text(t.name, color = ink, style = MaterialTheme.typography.labelSmall)
+    private fun TopLine(onSync: () -> Unit) = Row(Modifier.statusBarsPadding().fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Daily", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        val sync by app.sync.collectAsStateWithLifecycle()
+        val account by app.account.collectAsStateWithLifecycle()
+        val (icon, word) = when {
+            account == null -> Lines.Cloud to "On this device"
+            sync is SyncState.Failed -> Lines.CloudAlert to "Sync problem"
+            sync == SyncState.Running -> Lines.Refresh to "Syncing"
+            else -> Lines.CloudCheck to "Synced"
+        }
+        val ink = if (account != null && sync is SyncState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        Row(Modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = "Sync details", onClick = onSync).heightIn(min = 44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, null, Modifier.size(17.dp), tint = ink)
+            Text(word, color = ink, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+
+    /** The bar along the bottom; a line at its top edge slides to the open tab. */
+    @Composable
+    private fun Menu(tab: Tab, adding: Boolean, onTab: (Tab) -> Unit, onAdd: () -> Unit) = Box {
+        val c = MaterialTheme.colorScheme
+        Column(Modifier.background(c.surface)) {
+            Hairline()
+            BoxWithConstraints(Modifier.navigationBarsPadding().fillMaxWidth().height(58.dp)) {
+                val wide = maxWidth / 5
+                val at by animateDpAsState(wide * (tab.ordinal + if (tab.ordinal >= 2) 1 else 0), spring(dampingRatio = 0.8f, stiffness = 460f), label = "menu")
+                Box(Modifier.offset { IntOffset(at.roundToPx(), 0) }.width(wide).padding(horizontal = 14.dp).height(2.dp).background(c.primary, CircleShape))
+                Row(Modifier.fillMaxSize().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+                    Tab.entries.forEachIndexed { i, t ->
+                        if (i == 2) Spacer(Modifier.width(wide))
+                        val ink by animateColorAsState(if (tab == t) c.primary else c.onSurfaceVariant, label = "tab")
+                        val up by animateDpAsState(if (tab == t) (-2).dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = 460f), label = "up")
+                        Column(
+                            Modifier.width(wide).fillMaxHeight().selectable(tab == t, role = Role.Tab) { onTab(t) },
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                        ) {
+                            Icon(t.icon, null, Modifier.offset { IntOffset(0, up.roundToPx()) }.size(21.dp), tint = ink)
+                            Text(t.name, color = ink, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (tab == t) FontWeight.SemiBold else FontWeight.Normal))
+                        }
                     }
                 }
             }
         }
+        val turn by animateFloatAsState(if (adding) 135f else 0f, spring(dampingRatio = 0.7f, stiffness = 460f), label = "turn")
+        Box(
+            Modifier.align(Alignment.TopCenter).offset(y = (-16).dp).size(56.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(c.primary).clickable(role = Role.Button, onClick = onAdd),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Lines.Plus, "Quick add", Modifier.size(25.dp).rotate(turn), tint = c.onPrimary) }
     }
 
     @Composable
     private fun Screen(to: String, data: Snapshot, open: (String) -> Unit, back: () -> Unit) {
         when (to) {
             "Habits" -> HabitsScreen(app, data)
-            "Trends" -> TrendsScreen(app, data)
+            "Trends" -> TrendsScreen(app, data, open)
             "Me" -> MeScreen(app, data, open)
             "Tasks" -> TasksScreen(app, data, back) { open("Focus") }
             "Money" -> MoneyScreen(app, data, back)
@@ -218,6 +244,8 @@ class MainActivity : ComponentActivity() {
             "Weight" -> WeightScreen(app, data, back)
             "Medicines" -> MedsScreen(app, data, back)
             "Cycle" -> CycleScreen(app, data, back)
+            "Weather" -> WeatherPage(app, data, back)
+            "Cards" -> CardsPage(app, data, back)
             "Appearance" -> AppearancePage(app, data, back)
             "Goals" -> GoalsPage(app, data, back)
             "Reminders" -> RemindersPage(app, data, back)
@@ -249,7 +277,7 @@ class MainActivity : ComponentActivity() {
         val moving by app.moving.collectAsStateWithLifecycle()
         val problem by app.moveProblem.collectAsStateWithLifecycle()
         if (moving || problem != null) DailyTheme(Settings.from(null)) {
-            Backdrop {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
                     Text(if (problem == null) "Welcome to the new Daily" else "Your data is still safe", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                     if (problem == null) { CircularProgressIndicator(); Muted("Bringing over everything you have logged. This happens once.") }

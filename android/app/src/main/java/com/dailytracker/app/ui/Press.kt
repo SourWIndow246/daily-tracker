@@ -3,23 +3,36 @@ package com.dailytracker.app.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button as MaterialButton
-import androidx.compose.material3.OutlinedButton as MaterialOutlinedButton
 import androidx.compose.material3.TextButton as MaterialTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
@@ -58,22 +71,39 @@ private data class PressElement(val source: InteractionSource) : androidx.compos
     override fun update(node: PressNode) = Unit
 }
 
-// These take the place of Material's buttons in this package, so every button presses the same way.
+// These take the place of Material's buttons in this package, so every button looks and presses the same way.
 
+private val WIDE = PaddingValues(horizontal = 16.dp)
+
+/** The one main thing to do. */
 @Composable
 fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val source = remember { MutableInteractionSource() }
-    MaterialButton(onClick, modifier.then(PressElement(source)), enabled, interactionSource = source, content = content)
+    MaterialButton(onClick, modifier.heightIn(min = 44.dp).then(PressElement(source)), enabled, MaterialTheme.shapes.medium, contentPadding = WIDE, interactionSource = source, content = content)
 }
 
+/** Anything beside it. */
 @Composable
 fun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val source = remember { MutableInteractionSource() }
-    MaterialOutlinedButton(onClick, modifier.then(PressElement(source)), enabled, interactionSource = source, content = content)
+    val c = MaterialTheme.colorScheme
+    MaterialButton(
+        onClick, modifier.heightIn(min = 44.dp).then(PressElement(source)), enabled, MaterialTheme.shapes.medium,
+        ButtonDefaults.buttonColors(c.surfaceVariant, c.onSurface, c.surfaceVariant, c.onSurface.copy(alpha = 0.45f)), border = BorderStroke(1.dp, c.outlineVariant),
+        contentPadding = WIDE, interactionSource = source, content = content,
+    )
 }
 
+/** Quiet: words only. */
 @Composable
 fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val source = remember { MutableInteractionSource() }
-    MaterialTextButton(onClick, modifier.then(PressElement(source)), enabled, colors = ButtonDefaults.textButtonColors(), interactionSource = source, content = content)
+    MaterialTextButton(onClick, modifier.heightIn(min = 44.dp).then(PressElement(source)), enabled, MaterialTheme.shapes.medium, ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), interactionSource = source, content = content)
 }
+
+/** A round button for one step, such as + and −. */
+@Composable
+fun RoundButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) = Box(
+    Modifier.size(44.dp).alpha(if (enabled) 1f else 0.5f).paper(CircleShape, if (enabled) 1.dp else 0.dp, MaterialTheme.colorScheme.surfaceVariant).clickable(enabled, onClickLabel = null, role = Role.Button, onClick = onClick),
+    contentAlignment = Alignment.Center,
+) { Icon(icon, label, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface) }

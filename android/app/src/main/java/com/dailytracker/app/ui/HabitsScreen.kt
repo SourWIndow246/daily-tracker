@@ -1,8 +1,8 @@
 package com.dailytracker.app.ui
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,8 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,7 +30,7 @@ import com.dailytracker.app.logic.*
 import java.time.format.TextStyle
 import java.util.Locale
 
-private enum class HabitTab { Daily, Weekly, Quit }
+private enum class HabitTab(val label: String) { Daily("Daily"), Weekly("Weekly"), Quit("Bad habits") }
 
 @Composable
 fun HabitsScreen(app: DailyApp, data: Snapshot) {
@@ -75,15 +73,16 @@ private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open:
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item("title") {
-            ScreenTitle("Habits") {
-                TextButton({ open("pause") }) { Text("Pause") }
-                Button({ form = "" }) { Text(if (quit) "Add" else "Add habit") }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ScreenTitle("Habits", when (tab) { HabitTab.Daily -> "Your daily habits"; HabitTab.Weekly -> "A few times a week"; HabitTab.Quit -> "Things you are leaving behind" })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ open("pause") }) { Label(Lines.Pause, "Pause") }
+                    Button({ form = "" }) { Label(Lines.Plus, if (quit) "Add bad habit" else "Add habit") }
+                }
             }
         }
         item("tabs") {
-            TabRow(tab.ordinal, containerColor = Color.Transparent) {
-                HabitTab.entries.forEach { t -> Tab(tab == t, { tab = t; ordering = false }, text = { Text(t.name) }) }
-            }
+            Segments(HabitTab.entries.map { it.label }, tab.ordinal, Modifier.padding(vertical = 6.dp)) { tab = HabitTab.entries[it]; ordering = false }
         }
         if (ids.isEmpty()) item("empty") {
             when (tab) {
@@ -92,35 +91,36 @@ private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open:
                 HabitTab.Quit -> Empty("Quit something, one clean day at a time", "Add a habit you want to break. Tap to log each clean day and watch the streak grow.", "Add bad habit") { form = "" }
             }
         } else item("count") {
-            if (quit && !ordering) DayRow(today, day) { picked = it }
+            if (!ordering) DayRow(today, day) { picked = it }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 val line = when (tab) {
                     HabitTab.Daily -> {
-                        val due = good.filter { it.dueOn(today, wso) }
-                        if (due.isEmpty()) "Nothing due today" else "${due.count { it.doneOn(today) }} of ${due.size} done today"
+                        val due = good.filter { it.dueOn(day, wso) }
+                        val on = if (day == today) "today" else "on ${day.short()}"
+                        if (due.isEmpty()) "Nothing due $on" else "${due.count { it.doneOn(day) }} of ${due.size} done $on"
                     }
-                    HabitTab.Weekly -> "${good.count { h -> h.weekProgress(today, wso).let { (n, of) -> of in 1..n } }} of ${good.size} done this week"
+                    HabitTab.Weekly -> "${good.count { h -> h.weekProgress(day, wso).let { (n, of) -> of in 1..n } }} of ${good.size} done ${if (day.weekStart(wso) == today.weekStart(wso)) "this week" else "that week"}"
                     HabitTab.Quit -> "${bad.count { it.cleanOn(day) }} of ${bad.size} clean"
                 }
-                Text(line, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                if (ids.size > 1) TextButton({ ordering = !ordering }) { Text(if (ordering) "Done" else "Edit order") }
+                Text(line, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                if (ids.size > 1) OutlinedButton({ ordering = !ordering }) { Text(if (ordering) "Done" else "Edit order") }
             }
         }
         if (ordering) items(ids, { it }) { id ->
             val i = ids.indexOf(id)
             val name = data.all(table)[id]?.str("name").orEmpty()
-            Bar(Modifier.animateItem()) {
+            Slip(Modifier.animateItem()) {
                 Text(name, Modifier.weight(1f).padding(start = 16.dp))
-                IconButton({ app.edit { move(table, ids, i, -1) } }, enabled = i > 0) { Icon(Icons.Outlined.KeyboardArrowUp, "Move $name up") }
-                IconButton({ app.edit { move(table, ids, i, 1) } }, enabled = i < ids.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, "Move $name down") }
+                IconButton({ app.edit { move(table, ids, i, -1) } }, enabled = i > 0) { Icon(Lines.Up, "Move $name up") }
+                IconButton({ app.edit { move(table, ids, i, 1) } }, enabled = i < ids.lastIndex) { Icon(Lines.Down, "Move $name down") }
             }
         } else if (quit) items(bad, { it.row.id }) { h -> BadLine(app, h, day, today, Modifier.animateItem()) { form = h.row.id } }
-        else items(good, { it.id }) { h -> HabitLine(app, h, today, wso, Modifier.animateItem(), { open(h.id) }) { menu = h.id } }
+        else items(good, { it.id }) { h -> HabitLine(app, h, day, today, wso, Modifier.animateItem(), { open(h.id) }) { menu = h.id } }
 
         if (archived.isNotEmpty()) {
             item("archived") { TextButton({ showArchived = !showArchived }) { Text(if (showArchived) "Hide archived" else "Archived (${archived.size})") } }
             if (showArchived) items(archived, { it.id }) { r ->
-                Bar(Modifier.animateItem()) {
+                Slip(Modifier.animateItem()) {
                     Text(r.str("name").orEmpty(), Modifier.weight(1f).padding(start = 16.dp))
                     TextButton({ app.edit { update(table, r.id, "archived" to false) } }) { Text("Restore") }
                 }
@@ -128,7 +128,7 @@ private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open:
         }
     }
     menu?.let { id -> habits.firstOrNull { it.id == id } }?.let { h ->
-        FormSheet(h.name, { menu = null }) { HabitMenu(app, h, today, it) { menu = null; form = h.id } }
+        FormSheet(h.name, { menu = null }) { HabitMenu(app, h, day, it) { menu = null; form = h.id } }
     }
     form?.let { id ->
         if (quit) {
@@ -142,41 +142,41 @@ private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open:
     }
 }
 
+/** One line in a card of its own. */
 @Composable
-fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
-    Row(modifier.fillMaxWidth().glass(MaterialTheme.shapes.medium).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+fun Slip(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
+    Row(modifier.fillMaxWidth().paper(MaterialTheme.shapes.medium).heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 
 @Composable
-private fun HabitLine(app: DailyApp, h: Habit, today: DateKey, wso: Int, modifier: Modifier, onOpen: () -> Unit, onMenu: () -> Unit) {
+private fun HabitLine(app: DailyApp, h: Habit, day: DateKey, today: DateKey, wso: Int, modifier: Modifier, onOpen: () -> Unit, onMenu: () -> Unit) {
     val view = LocalView.current
-    val done = h.doneOn(today)
-    val count = h.countOn(today)
-    Bar(modifier) {
+    val done = h.doneOn(day)
+    val count = h.countOn(day)
+    val color = categoryColor(h.color, isDarkNow())
+    Slip(modifier) {
         Box(
-            Modifier.toggleable(done, role = Role.Checkbox) { view.tick(!done); app.edit { tapHabit(h, today) } }
-                .semantics { contentDescription = h.name; h.target?.let { stateDescription = "$count of $it" } }.padding(14.dp),
-        ) { Tick(done, categoryColor(h.color, isDarkNow())) }
+            Modifier.toggleable(done, role = Role.Checkbox) { view.tick(!done); app.log(h) { tapHabit(h, day) } }
+                .semantics { contentDescription = h.name; h.target?.let { stateDescription = "$count of $it" } }.padding(horizontal = 11.dp, vertical = 14.dp),
+        ) { Tick(done, color) }
         Column(
-            Modifier.weight(1f).clickable(onClickLabel = "Statistics", onClick = onOpen).heightIn(min = 60.dp).padding(vertical = 8.dp),
+            Modifier.weight(1f).clickable(onClickLabel = "Statistics", onClick = onOpen).heightIn(min = 58.dp).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HabitIcon(h, done, Modifier.padding(end = 10.dp).size(22.dp))
-                Text(h.name)
+                Icon(HABIT_ICONS.getValue(iconFor(h.icon, h.name)), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(h.name, Modifier.padding(start = 7.dp), fontWeight = FontWeight.Medium)
             }
             val week = h.perWeek?.let {
-                val (n, of) = h.weekProgress(today, wso)
-                if (of == 0) "Paused this week" else if (n >= of) "Done for the week" else "$n of $of this week"
+                val (n, of) = h.weekProgress(day, wso)
+                if (of == 0) "Paused that week" else if (n >= of) "Done for the week" else "$n of $of that week".replace("that", if (day.weekStart(wso) == today.weekStart(wso)) "this" else "that")
             }
-            val line = listOfNotNull(
-                h.target?.let { "${grouped(count.toLong())} / ${grouped(it.toLong())} ${h.unit.orEmpty()}".trim() }, week,
-                "Rest day".takeIf { h.restsOn(today) },
-                h.streak(today, wso).takeIf { it > 0 }?.let { "$it ${if (h.perWeek == null) "day" else "week"} streak" },
-            )
+            val line = listOfNotNull(h.target?.let { "${grouped(count.toLong())} / ${grouped(it.toLong())} ${h.unit.orEmpty()}".trim() }, week, "Rest day".takeIf { h.restsOn(day) })
             if (line.isNotEmpty()) Muted(line.joinToString(" · "))
-            if (h.perWeek == null && h.target == null) WeekDots(h.lastDays(today), categoryColor(h.color, isDarkNow()), Modifier.padding(top = 5.dp))
+            if (h.perWeek == null && h.target == null) WeekDots(h.lastDays(day), color, Modifier.padding(top = 6.dp))
         }
-        IconButton(onMenu) { Icon(Icons.Outlined.MoreVert, "Options for ${h.name}") }
+        val streak = h.streak(today, wso)
+        if (streak > 0) Streak(streak, if (h.perWeek == null) "d" else "w")
+        IconButton(onMenu) { Icon(Lines.Pencil, "Options for ${h.name}", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -186,14 +186,14 @@ private fun HabitMenu(app: DailyApp, h: Habit, today: DateKey, sheet: SheetActio
     if (target != null) {
         var typed by rememberSaveable { mutableStateOf("${h.countOn(today)}") }
         val n = typed.toIntOrNull()?.takeIf { it in 0..1_000_000 }
-        Input("Today's count, of $target ${h.unit.orEmpty()}".trim(), typed, 7, "Enter a whole number.".takeIf { n == null }, type = KeyboardType.Number) { typed = it }
-        Button({ if (n != null) { app.edit { setHabitCount(h, today, n) }; sheet.close() } }, enabled = n != null && !sheet.closing) { Text("Set count") }
+        Input("Count, of $target ${h.unit.orEmpty()}".trim(), typed, 7, "Enter a whole number.".takeIf { n == null }, type = KeyboardType.Number) { typed = it }
+        Button({ if (n != null) { app.log(h) { setHabitCount(h, today, n) }; sheet.close() } }, enabled = n != null && !sheet.closing) { Text("Set count") }
     }
     if (h.restsOn(today)) {
         // A planned weekday off is changed in the form, not here.
         if (today.weekday() !in h.restDays) OutlinedButton({ app.edit { setRest(h, today, false) }; sheet.close() }, enabled = !sheet.closing) { Text("Undo rest day") }
     } else if (!h.doneOn(today)) {
-        OutlinedButton({ app.edit { setRest(h, today, true) }; sheet.close() }, enabled = !sheet.closing) { Text("Take a rest day today") }
+        OutlinedButton({ app.edit { setRest(h, today, true) }; sheet.close() }, enabled = !sheet.closing) { Text("Take a rest day") }
     }
     OutlinedButton(onEdit) { Text("Edit habit") }
 }
@@ -223,7 +223,7 @@ private fun DayRow(today: DateKey, selected: DateKey, onPick: (DateKey) -> Unit)
 private fun BadLine(app: DailyApp, h: BadHabit, day: DateKey, today: DateKey, modifier: Modifier, onEdit: () -> Unit) {
     val view = LocalView.current
     val clean = h.cleanOn(day)
-    Bar(modifier) {
+    Slip(modifier) {
         Box(
             Modifier.toggleable(clean, role = Role.Checkbox) { view.tick(it); app.edit { setClean(h.row.id, day, it) } }
                 .semantics { contentDescription = "${h.name}, clean day" }.padding(14.dp),

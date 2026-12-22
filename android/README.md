@@ -20,9 +20,10 @@ Without them everything stays on the phone.
 - `sync/`: a port of `src/core/sync`. Same rules: last write wins, one cursor per table.
 - `logic/`: the rules behind each screen, with no Android code. Mirrors `src/features`: `habits`,
   `badHabits`, `tasks`, `money` and `today`.
-- `ui/`: Compose screens. `Glass.kt` is the look (backdrop and frosted cards), `Scene.kt` the garden behind
-  the greeting, `Delight.kt` the water glass, faces, slider and confetti, `Press.kt` the soft press.
-- `phone/`: reminders, the widget, step counting and Health Connect.
+- `ui/`: Compose screens. `Theme.kt` and `Paper.kt` are the look (the web app's colours, type and cards), `Island.kt` the
+  sky card on Today, `Lines.kt` the line icons, `Delight.kt` the water glass, slider and confetti, `Medal.kt` the streak medals.
+- `phone/`: reminders, the widgets, weather, step counting and Health Connect.
+- `widget/`: the widget class names of the old app. Never rename them, or widgets already on a home screen disappear.
 
 ## Release build
 
@@ -36,8 +37,10 @@ It is signed when `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD` and `ANDR
 Done: Today, Habits, Trends, Tasks, Money, Journal, Weight, Medicines, Cycle, workouts, focus timer, quick
 add, reminders, app lock, four home-screen widgets, Google sign-in, phone steps, Health Connect, backup, sync by email code.
 
-In the old version but not here yet: weather, weight file import and chart zoom, the month recap and "what affects what" cards,
-streak medals, choosing what the big widget shows, and logging earlier days from the Habits screen.
+Also done: weather, weight file import, chart zoom, the month recap, "what affects what", streak medals, choosing what
+the big widget shows, and logging earlier days from the Habits screen.
+
+`ParityTest.kt` checks the rules against `golden.json`, which `src/parity.test.ts` checks against the web app.
 
 Never tried on real hardware: the step counter, reading from Health Connect, fingerprint unlock, and sync with
 the real server.

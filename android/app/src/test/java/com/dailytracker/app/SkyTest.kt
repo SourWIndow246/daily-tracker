@@ -6,30 +6,22 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The sky behind the greeting, and the little week on each habit. */
+/** The sky on the home island, and the little week on each habit. ParityTest checks it against the web. */
 class SkyTest {
-    @Test fun `it is dark at midnight and bright at noon`() {
-        assertEquals(0f, skyAt(0).light, 0f); assertEquals(1f, skyAt(12 * 60).light, 0f)
-        assertNull(skyAt(0).sun); assertNotNull(skyAt(0).moon)
-        assertNotNull(skyAt(12 * 60).sun); assertNull(skyAt(12 * 60).moon)
-    }
-
-    @Test fun `sunrise and sunset glow, noon and midnight do not`() {
-        assertTrue(skyAt(6 * 60 + 15).glow > 0.8f); assertTrue(skyAt(18 * 60 + 15).glow > 0.8f)
-        assertEquals(0f, skyAt(12 * 60).glow, 0f); assertEquals(0f, skyAt(0).glow, 0f)
-    }
-
     @Test fun `the sky never jumps from one minute to the next`() {
+        fun far(a: Int, b: Int) = listOf(16, 8, 0).maxOf { Math.abs((a shr it and 255) - (b shr it and 255)) }
         for (m in 0 until 1440) {
-            val a = skyAt(m); val b = skyAt((m + 1) % 1440)
-            assertTrue("$m", Math.abs(a.light - b.light) < 0.03f && Math.abs(a.glow - b.glow) < 0.03f)
-            for (x in listOfNotNull(a.sun, a.moon)) assertTrue("$m", x in 0f..1f)
+            val a = skyAt(m.toFloat()); val b = skyAt(((m + 1) % 1440).toFloat())
+            assertTrue("$m", far(a.top, b.top) < 10 && far(a.ridges[3], b.ridges[3]) < 10)
         }
     }
 
-    @Test fun `the sun and moon cross from left to right`() {
-        assertTrue(skyAt(9 * 60).sun!! < skyAt(15 * 60).sun!!)
-        assertTrue(skyAt(21 * 60).moon!! < skyAt(3 * 60).moon!!)
+    @Test fun `light words can be read on every sky`() {
+        fun shine(c: Int): Double { val (r, g, b) = listOf(16, 8, 0).map { s -> (c shr s and 255) / 255.0 }.map { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }; return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+        for (m in 0 until 1440 step 5) for (kind in listOf("clear", "cloudy", "fog", "rain", "snow", "thunder")) {
+            val s = skyAt(m.toFloat()).under(kind)
+            assertTrue("$m $kind", (shine(s.muted) + 0.05) / (shine(s.scrim) + 0.05) >= 4.5)
+        }
     }
 
     @Test fun `the little week ends today, oldest first`() = runBlocking {

@@ -34,6 +34,18 @@ val TODAY_CARDS = listOf(
     "money-spend-today" to "Spending", "journal-today" to "Journal",
 )
 
+/** Every card: the person's own order first, then the rest in the usual one. */
+fun orderedCards(own: List<String>): List<String> {
+    val all = TODAY_CARDS.map { it.first }
+    return own.filter { it in all }.distinct().let { it + (all - it.toSet()) }
+}
+
+/** `id` swapped with the next card that can be seen in the list, up (-1) or down (1). */
+fun movedCard(all: List<String>, seen: List<String>, id: String, by: Int): List<String> {
+    val other = seen.getOrNull(seen.indexOf(id) + by) ?: return all
+    return all.map { if (it == id) other else if (it == other) id else it }
+}
+
 class DayHabit(val habit: Habit, val done: Boolean, val count: Int, val streak: Int, val resting: Boolean, val week: List<Boolean>)
 
 /** Everything the Today screen shows for one day, worked out away from the screen so it can be tested. */
@@ -42,9 +54,7 @@ class Day(s: Snapshot, val date: DateKey, zone: ZoneId = ZoneId.systemDefault())
     fun shows(card: String) = card !in hidden
 
     /** The cards to show: the person's own order first, then the rest in the usual one. */
-    val cards: List<String> = TODAY_CARDS.map { it.first }.filter { shows(it) }.let { all ->
-        s.settings.cardOrder.filter { it in all }.distinct().let { it + (all - it.toSet()) }
-    }
+    val cards: List<String> = orderedCards(s.settings.cardOrder).filter { shows(it) }
 
     val waterGoal = s.settings.waterGoal
     val paused = pausedOn(s.live("pauses"), date)
@@ -98,13 +108,14 @@ class Day(s: Snapshot, val date: DateKey, zone: ZoneId = ZoneId.systemDefault())
         if (sleep == null) naps else "${fmtMinutes(nightMinutes)} at night + $naps"
     }
 
-    class Part(val label: String, val done: Double, val detail: String? = null)
+    /** `card` is where on Today it is done. */
+    class Part(val card: String, val label: String, val done: Double, val detail: String? = null)
 
     /** The areas that make up the day. Habits fill gradually; the rest are done or not. */
     val parts: List<Part> = buildList {
-        fun add(card: String, label: String, done: Boolean) { if (shows(card)) add(Part(label, if (done) 1.0 else 0.0)) }
+        fun add(card: String, label: String, done: Boolean) { if (shows(card)) add(Part(card, label, if (done) 1.0 else 0.0)) }
         if (habitsDue > 0 && shows("habits")) {
-            add(Part("Habits", habitsDone.toDouble() / habitsDue, "$habitsDone of $habitsDue".takeIf { habitsDone > 0 }))
+            add(Part("habits", "Habits", habitsDone.toDouble() / habitsDue, "$habitsDone of $habitsDue".takeIf { habitsDone > 0 }))
         }
         add("health-mood", "Mood", mood != null)
         add("health-sleep", "Sleep", sleep != null)

@@ -3,6 +3,9 @@
     <color name="accent">#0F766E</color>
     <color name="widget_back">#FFFFFF</color>
     <color name="widget_ink">#1F2321</color>
+    <color name="widget_quiet">#5A605B</color>
+    <color name="widget_line">#E3DCD0</color>
+    <color name="widget_button">#1F0F766E</color>
     <color name="widget_accent">#0F766E</color>
     <style name="WidgetText">
         <item name="android:layout_width">match_parent</item>
@@ -11,10 +14,5 @@
         <item name="android:textSize">14sp</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
-    </style>
-    <style name="WidgetRow" parent="WidgetText">
-        <item name="android:minHeight">44dp</item>
-        <item name="android:gravity">center_vertical</item>
-        <item name="android:visibility">gone</item>
     </style>
 </resources>

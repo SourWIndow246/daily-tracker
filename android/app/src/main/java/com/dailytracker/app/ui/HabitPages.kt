@@ -15,8 +15,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -161,6 +159,7 @@ fun StatsPage(app: DailyApp, h: Habit, wso: Int, onBack: () -> Unit) {
                 }
             }
         }
+        Panel("Medals", side = "For the longest you have kept it up.") { MedalRow(h, h.best(wso)) }
         Panel("Last 12 weeks") { Heatmap(h, today, wso) }
     }
     if (editing) FormSheet("Edit habit", { editing = false }) { HabitForm(app, h, false, wso, today, it) }
@@ -233,9 +232,9 @@ fun PausePage(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
         }
         pauses.forEach { p ->
             val line = p.str("from").orEmpty().short() + (p.str("until")?.let { " to ${it.short()}" } ?: ", until you resume")
-            Bar {
+            Slip {
                 Column(Modifier.weight(1f).padding(start = 16.dp)) { Text(line); p.str("note")?.let { Muted(it) } }
-                IconButton({ app.delete("pauses", p.id, "Pause deleted") }) { Icon(Icons.Outlined.Delete, "Delete pause $line") }
+                IconButton({ app.delete("pauses", p.id, "Pause deleted") }) { Icon(Lines.Trash, "Delete pause $line") }
             }
         }
     }
