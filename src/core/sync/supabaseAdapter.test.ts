@@ -50,7 +50,7 @@ describe('createSupabaseAdapter (environment gate)', () => {
 })
 
 // A hand-rolled stand-in for the slice of the supabase-js client the adapter uses.
-function fakeClient(pages: Record<string, unknown>[][] = [[]]) {
+function fakeClient(pages: Record<string, unknown>[][] = [[]], missing?: string) {
   const calls: {
     upsert: unknown[]
     deleted: string[]
@@ -80,7 +80,8 @@ function fakeClient(pages: Record<string, unknown>[][] = [[]]) {
     delete: () => ({
       eq: (col: string, v: string) => {
         calls.deleted.push(`${table}:${col}=${v}`)
-        return Promise.resolve({ error: null })
+        const error = table === missing ? { code: 'PGRST205', message: 'no such table' } : null
+        return Promise.resolve({ error })
       },
     }),
   })
@@ -179,6 +180,12 @@ describe('supabase adapter transport', () => {
     await supabaseAdapterFromClient(client).deleteAll()
     expect(calls.deleted).toHaveLength(22)
     expect(calls.deleted.every((d) => d.endsWith('user_id=u1'))).toBe(true)
+  })
+
+  it('deletes the rest when the server lacks a table', async () => {
+    const { client, calls } = fakeClient([[]], 'habits')
+    await supabaseAdapterFromClient(client).deleteAll()
+    expect(calls.deleted).toHaveLength(22)
   })
 
   it('reads the user from the local session and sends the magic link back to this origin', async () => {

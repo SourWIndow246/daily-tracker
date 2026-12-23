@@ -10,6 +10,7 @@ import { pauseSync, startSync, syncNow } from '@/core/sync'
 import { createMemoryBackend, type MemoryBackend } from '@/core/sync/memoryAdapter'
 import { setSyncStatus } from '@/core/syncStatus'
 import { ToastProvider } from '@/ui/Toast'
+import { version } from '../../../package.json'
 import { buildExport } from './dataTransfer'
 import type { SectionId } from './sections'
 import { SettingsSubPage } from './SettingsSubPage'
@@ -368,6 +369,11 @@ describe('delete while signed in', () => {
 })
 
 describe('install', () => {
+  it('shows the version of this release', async () => {
+    renderPage('about')
+    expect(await screen.findByText(version)).toBeInTheDocument()
+  })
+
   it('offers an install button once the browser allows it', async () => {
     const user = userEvent.setup()
     renderPage('about')

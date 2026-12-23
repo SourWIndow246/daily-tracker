@@ -58,6 +58,19 @@ describe('createSyncController', () => {
     expect(backend.rows('user:me@example.com', 'habits')).toHaveLength(1)
   })
 
+  it('says what stays behind when the server lacks a table', async () => {
+    await adapter.signInAs('me@example.com')
+    backend.missing.add('habitLogs')
+    await create('habits', habit)
+    start()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('partial'))
+    expect(getSyncStatus().error).toContain('except habit logs')
+    expect(getSyncStatus().lastSyncedAt).not.toBeNull()
+    backend.missing.clear()
+    await controller?.syncNow()
+    expect(getSyncStatus()).toMatchObject({ status: 'idle', error: null })
+  })
+
   it('batches a burst of writes into one push after the debounce', async () => {
     await adapter.signInAs('me@example.com')
     start()

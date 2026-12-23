@@ -5,6 +5,19 @@ export interface SyncUser {
   email: string | null
 }
 
+/**
+ * The server has not been given this table yet: a migration is still to be applied there. PostgREST
+ * says so from its schema cache (PGRST205), Postgres itself with 42P01.
+ */
+export function isMissingTable(e: unknown): boolean {
+  return (
+    typeof e === 'object' &&
+    e !== null &&
+    'code' in e &&
+    (e.code === 'PGRST205' || e.code === '42P01')
+  )
+}
+
 /** What `pull` returns: raw (unvalidated) rows plus the server cursor to resume from. */
 export interface PullResult {
   rows: unknown[]

@@ -118,6 +118,42 @@ describe('syncOnce', () => {
     expect(backend.rows(ME, 'habits')).toHaveLength(2)
   })
 
+  it('syncs the rest when the server lacks a table, and that table once it is there', async () => {
+    const adapter = await signedIn()
+    backend.missing.add('naps')
+    await create('habits', habit())
+    await create('naps', { date: '2026-03-04', minutes: 20 })
+    const first = await syncOnce(adapter)
+    expect(first).toMatchObject({ pushed: 1, rejected: 0, missing: ['naps'] })
+    expect(backend.rows(ME, 'habits')).toHaveLength(1)
+    expect((await db.naps.toArray())[0]?.dirty).toBe(1)
+
+    // Meanwhile another device, on a newer server, has long since saved a nap of its own.
+    backend.missing.clear()
+    const id = '00000000-0000-4000-8000-000000000001'
+    backend.inject(ME, 'naps', {
+      ...{ id, userId: ME, createdAt: 1, updatedAt: 1, deletedAt: null },
+      ...{ date: '2026-03-01', minutes: 45 },
+    })
+    const second = await syncOnce(adapter)
+    expect(second).toMatchObject({ pushed: 1, missing: [] })
+    expect(backend.rows(ME, 'naps')).toHaveLength(2)
+    expect((await db.naps.get(id))?.minutes).toBe(45)
+  })
+
+  it('reads a table that is new to this app from its start', async () => {
+    const adapter = await signedIn()
+    await create('habits', habit())
+    await syncOnce(adapter)
+    await syncOnce(adapter)
+    const { value } = (await db.meta.get('sync.cursors.v2')) as { value: Record<string, number> }
+    delete value.naps
+    await db.meta.put({ key: 'sync.cursors.v2', value })
+    const pull = vi.spyOn(adapter, 'pull')
+    await syncOnce(adapter)
+    expect(pull).toHaveBeenCalledWith('naps', 0)
+  })
+
   it('propagates a soft delete to the other device', async () => {
     const a = await signedIn()
     const row = await create('habits', habit())

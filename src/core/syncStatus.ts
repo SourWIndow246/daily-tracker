@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-export type SyncState = 'offline' | 'idle' | 'syncing' | 'error' | 'signed-out'
+/** `partial`: synced, except for what the server has no table for yet (`error` says what). */
+export type SyncState = 'offline' | 'idle' | 'partial' | 'syncing' | 'error' | 'signed-out'
 
 export interface SyncStatus {
   status: SyncState

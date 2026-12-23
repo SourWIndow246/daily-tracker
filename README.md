@@ -35,7 +35,7 @@ src/
   styles/     tokens.css (design tokens), globals.css (Tailwind v4 theme + base)
   test/       Vitest setup (jest-dom, fake-indexeddb)
 tests/e2e/    Playwright specs
-scripts/      make-icons.mjs (PWA icons), make-android-icons.mjs (launcher icons and splash)
+scripts/      make-icons.mjs (PWA icons), make-android-icons.mjs (launcher icons)
 android/      native Kotlin Android app
 docs/         plan, master prompt, per-agent briefs
 ```
@@ -98,7 +98,7 @@ Also check Authentication, URL Configuration: `https://daily-tracker-527.pages.d
 
 ```bash
 cd android && ./gradlew testDebugUnitTest assembleDebug   # needs JDK 17 and the Android 35 SDK
-node scripts/make-android-icons.mjs   # regenerate launcher icons and splash screens
+node scripts/make-android-icons.mjs   # regenerate the launcher icons
 ```
 
 Open `android/` in Android Studio to run on a device or emulator. Without the `ANDROID_KEYSTORE_*` variables a release build is simply left unsigned, so debug builds need no setup.
@@ -109,4 +109,6 @@ Live at **https://daily-tracker-527.pages.dev** (Cloudflare Pages project `daily
 
 1. Put the public Supabase config in `.env.production.local` (gitignored):
    `VITE_SUPABASE_URL=...` and `VITE_SUPABASE_ANON_KEY=sb_publishable_...` (never a secret/service-role key).
-2. `npx wrangler@4 login` once, then `npm run deploy` (builds and uploads `dist/`, including `_headers`).
+2. Apply every migration in `supabase/migrations` the project does not have yet, in order, before the new version goes out.
+   Without its table a tracker stays on the device (the sync status says so); without its column its rows are refused.
+3. `npx wrangler@4 login` once, then `npm run deploy` (builds and uploads `dist/`, including `_headers`).

@@ -23,6 +23,8 @@ export interface MemoryBackend {
   pushCalls: number
   /** Row ids the "database" refuses (like a CHECK violation). A batch containing one fails whole. */
   rejectIds: Set<string>
+  /** Tables this "server" has not been given yet: any use of one fails as PostgREST does. */
+  missing: Set<TableName>
   /** Plant a raw row exactly as given (e.g. a malformed one). */
   inject(userId: string, table: TableName, row: Record<string, unknown>): void
   /** Rows currently stored for a user. */
@@ -60,6 +62,7 @@ export function createMemoryBackend(): MemoryBackend {
     onPush: null,
     pushCalls: 0,
     rejectIds: new Set(),
+    missing: new Set(),
     inject(userId, table, row) {
       const id = String(row.id ?? `raw-${++clock}`)
       tableOf(userId, table).set(id, {
@@ -80,6 +83,15 @@ export function createMemoryBackend(): MemoryBackend {
         if (!backend.online) throw new Error('Network request failed')
         if (!user) throw new Error('Not signed in')
         return user
+      }
+      const has = (table: TableName) => {
+        if (backend.missing.has(table))
+          throw Object.assign(
+            new Error(`Could not find the table '${table}' in the schema cache`),
+            {
+              code: 'PGRST205',
+            },
+          )
       }
       return {
         currentUser: () => user,
@@ -133,6 +145,7 @@ export function createMemoryBackend(): MemoryBackend {
         },
         async push<T extends TableName>(table: T, rows: RowOf<T>[]) {
           const u = need()
+          has(table)
           backend.pushCalls++
           const t = tableOf(u.id, table)
           // Like one SQL statement: a refused row fails the whole batch and stores nothing.
@@ -152,14 +165,12 @@ export function createMemoryBackend(): MemoryBackend {
           }
           await backend.onPush?.()
         },
-        pull(table, since): Promise<PullResult> {
+        async pull(table, since): Promise<PullResult> {
           const u = need()
+          has(table)
           const hits = [...tableOf(u.id, table).values()].filter((r) => r.syncedAt >= since)
           const cursor = hits.reduce((max, r) => Math.max(max, r.syncedAt), since)
-          return Promise.resolve({
-            rows: hits.map((r) => structuredClone(omit(r, 'syncedAt'))),
-            cursor,
-          })
+          return { rows: hits.map((r) => structuredClone(omit(r, 'syncedAt'))), cursor }
         },
         deleteAll() {
           const u = need()

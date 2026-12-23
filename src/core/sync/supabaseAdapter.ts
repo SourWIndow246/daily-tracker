@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { isNative } from '../platform'
 import { TABLE_NAMES, type RowOf, type TableName } from '../types'
-import type { PullResult, SyncAdapter, SyncUser } from './types'
+import { isMissingTable, type PullResult, type SyncAdapter, type SyncUser } from './types'
 import { isPlausibleCursor, keysetAfter } from './paging'
 import { PG_TABLE, toWire } from './wire'
 
@@ -176,7 +176,8 @@ export function supabaseAdapterFromClient(
       // Row-level security already limits this to the caller; the filter makes the intent explicit.
       for (const table of TABLE_NAMES) {
         const { error } = await client.from(PG_TABLE[table]).delete().eq('user_id', id)
-        if (error) throw error
+        // A table the server never had holds nothing to delete.
+        if (error && !isMissingTable(error)) throw error
       }
     },
   }

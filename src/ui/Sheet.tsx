@@ -106,6 +106,8 @@ export function Sheet({
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
+    // Let go outside the header, before the drag had captured the mouse.
+    if (e.buttons === 0) return onPointerEnd(e)
     const next = e.clientY - d.startY
     if (!d.active) {
       if (Math.abs(next) < DRAG_START) return

@@ -25,6 +25,7 @@ const emailSchema = z.email('Enter a valid email address.')
 const STATUS_TEXT = {
   offline: 'Offline. Changes are saved here and will sync when you are back online.',
   idle: 'Everything is synced.',
+  partial: 'Most of your data is synced.',
   syncing: 'Syncing now.',
   error: 'The last sync did not work. It will retry on its own.',
   'signed-out': '',
@@ -240,6 +241,9 @@ export function AccountSection() {
         {STATUS_TEXT[status]} {lastSynced(lastSyncedAt)}
       </p>
       {syncError && status === 'error' && <p className="mt-1 text-sm text-danger">{syncError}</p>}
+      {syncError && status === 'partial' && (
+        <p className="mt-1 text-sm text-ink-muted">{syncError}</p>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="secondary" disabled={status === 'syncing'} onClick={() => void syncNow()}>
           Sync now
