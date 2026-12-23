@@ -91,13 +91,7 @@ function fakeClient(pages: Record<string, unknown>[][] = [[]], missing?: string)
     signInWithOtp: vi.fn(() => Promise.resolve({ error: null })),
     verifyOtp: vi.fn((): Promise<{ error: Error | null }> => Promise.resolve({ error: null })),
     signOut: vi.fn(() => Promise.resolve({ error: null })),
-    signInWithOAuth: vi.fn((): Promise<{ data: { url: string | null }; error: Error | null }> =>
-      Promise.resolve({
-        data: { url: 'https://accounts.google.com/o/oauth2/auth?x=1' },
-        error: null,
-      }),
-    ),
-    exchangeCodeForSession: vi.fn((): Promise<{ error: Error | null }> =>
+    signInWithOAuth: vi.fn((): Promise<{ error: Error | null }> =>
       Promise.resolve({ error: null }),
     ),
     onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: () => {} } } })),
@@ -218,60 +212,23 @@ describe('supabase adapter transport', () => {
     })
   })
 
-  it('starts Google sign-in in the page on the web (no URL handed back)', async () => {
+  it('starts Google sign-in in the page and comes back to the given address', async () => {
     const { client, auth } = fakeClient()
-    const url = await supabaseAdapterFromClient(client).startGoogleSignIn(
-      'https://daily.example',
-      false,
-    )
-    expect(url).toBeNull()
+    await supabaseAdapterFromClient(client).startGoogleSignIn('https://daily.example')
     expect(auth.signInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
-      options: { redirectTo: 'https://daily.example', skipBrowserRedirect: false },
-    })
-  })
-
-  it('hands back the Google URL for an external browser tab in the app', async () => {
-    const { client, auth } = fakeClient()
-    const url = await supabaseAdapterFromClient(client).startGoogleSignIn(
-      'dailytracker://auth-callback',
-      true,
-    )
-    expect(url).toBe('https://accounts.google.com/o/oauth2/auth?x=1')
-    expect(auth.signInWithOAuth).toHaveBeenCalledWith({
-      provider: 'google',
-      options: { redirectTo: 'dailytracker://auth-callback', skipBrowserRedirect: true },
+      options: { redirectTo: 'https://daily.example' },
     })
   })
 
   it('throws when Google sign-in cannot start (for example, the provider is off)', async () => {
     const { client, auth } = fakeClient()
     auth.signInWithOAuth.mockResolvedValueOnce({
-      data: { url: null },
       error: new Error('Unsupported provider: provider is not enabled'),
     })
     await expect(
-      supabaseAdapterFromClient(client).startGoogleSignIn('https://daily.example', false),
+      supabaseAdapterFromClient(client).startGoogleSignIn('https://daily.example'),
     ).rejects.toThrow(/not enabled/)
-  })
-
-  it('finishes an external sign-in by exchanging the code from the callback', async () => {
-    const { client, auth } = fakeClient()
-    await supabaseAdapterFromClient(client).finishOAuth('dailytracker://auth-callback?code=abc123')
-    expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('abc123')
-  })
-
-  it('reports an error sent back by Google and never exchanges', async () => {
-    const { client, auth } = fakeClient()
-    await expect(
-      supabaseAdapterFromClient(client).finishOAuth(
-        'dailytracker://auth-callback?error=access_denied&error_description=User+cancelled',
-      ),
-    ).rejects.toThrow('User cancelled')
-    await expect(
-      supabaseAdapterFromClient(client).finishOAuth('dailytracker://auth-callback'),
-    ).rejects.toThrow(/did not send a sign-in code/)
-    expect(auth.exchangeCodeForSession).not.toHaveBeenCalled()
   })
 
   it('throws when the code is refused', async () => {

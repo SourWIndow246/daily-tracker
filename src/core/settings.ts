@@ -10,7 +10,7 @@ const KEY = 'settings'
 /** Everything on Today in registry order, except the spend card (reachable from + and Me). */
 export const DEFAULT_TODAY_CARDS: TodayCards = { order: [], hidden: ['money-spend-today'] }
 
-/** Health Connect starts disconnected, with all three kinds of data ready to switch on. */
+/** From the first Android app; kept so its stored settings still load. */
 export const DEFAULT_HEALTH_CONNECT: HealthConnectSettings = {
   enabled: false,
   steps: true,

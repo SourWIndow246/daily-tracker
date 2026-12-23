@@ -1,4 +1,3 @@
-import { isNative } from '@/core/platform'
 import { Button } from '@/ui/Button'
 import { Card, CardHeader } from '@/ui/Card'
 import { version } from '../../../package.json'
@@ -7,24 +6,12 @@ import { useInstallPrompt } from './useInstallPrompt'
 /** Install help plus version information. */
 export function AboutSection() {
   const { canInstall, installed, showIosHint, install } = useInstallPrompt()
-  const native = isNative()
   return (
     <Card>
       <CardHeader title="Install and about" />
       <div className="flex flex-col gap-3">
-        {native && <p className="text-ink-muted">You are using the Daily Tracker Android app.</p>}
-        {native && (
-          <p className="text-ink-muted">
-            Home-screen widgets: touch and hold your home screen, tap Widgets and pick Daily. The
-            Daily widget lets you choose what it shows and in what order, and you can resize every
-            widget. On Android 12 and newer, touch and hold a placed Daily widget to change its
-            sections later.
-          </p>
-        )}
-        {!native && installed && (
-          <p className="text-ink-muted">Daily Tracker is installed on this device.</p>
-        )}
-        {!native && canInstall && (
+        {installed && <p className="text-ink-muted">Daily Tracker is installed on this device.</p>}
+        {canInstall && (
           <div className="flex flex-col items-start gap-2">
             <p className="text-ink-muted">
               Add it to your home screen to open it like any other app.
@@ -32,7 +19,7 @@ export function AboutSection() {
             <Button onClick={() => void install()}>Install app</Button>
           </div>
         )}
-        {!native && showIosHint && (
+        {showIosHint && (
           <p className="text-ink-muted">
             To install on iPhone or iPad, tap Share, then Add to Home Screen.
           </p>

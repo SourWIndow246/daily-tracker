@@ -44,7 +44,7 @@ export function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
 /** Fresh lock record for a PIN: random 16-byte salt, PBKDF2-SHA256 hash. Counters start at zero. */
 export async function createAppLock(
   pin: string,
-  options: Partial<Pick<AppLock, 'lockAfterMinutes' | 'biometric'>> = {},
+  options: Partial<Pick<AppLock, 'lockAfterMinutes'>> = {},
 ): Promise<AppLock> {
   if (!isValidPin(pin)) throw new Error('A PIN is 4 to 6 digits.')
   const salt = crypto.getRandomValues(new Uint8Array(16))
@@ -55,7 +55,7 @@ export async function createAppLock(
     iterations: PBKDF2_ITERATIONS,
     length: pin.length,
     lockAfterMinutes: options.lockAfterMinutes ?? 0,
-    biometric: options.biometric ?? false,
+    biometric: false,
     failed: 0,
     lockedUntil: 0,
   }

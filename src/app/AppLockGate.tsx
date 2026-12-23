@@ -1,13 +1,11 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence } from 'motion/react'
 import { lockDueOnReturn, lockOnHide } from '@/core/appLockPolicy'
-import { isLockSuspended, setLocked } from '@/core/lockState'
-import { isNative } from '@/core/platform'
 import { useSettingsStatus } from '@/core/settings'
 import { LOCK_HINT_KEY } from '@/features/lock/lockHint'
 
-// The lock screen (and the fingerprint and privacy plugins) load only when a lock exists.
+// The lock screen loads only when a lock exists.
 const LockScreen = lazy(() =>
   import('@/features/lock/LockScreen').then((m) => ({ default: m.LockScreen })),
 )
@@ -57,62 +55,30 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   if (ready && !hasLock && !unlocked) setUnlocked(true)
   const locked = ready && hasLock && !unlocked
 
-  useLayoutEffect(() => {
-    setLocked(locked || (!ready && hinted))
-    return () => setLocked(false)
-  }, [ready, locked, hinted])
-
   useEffect(() => {
     if (ready) writeLockHint(hasLock)
   }, [ready, hasLock])
 
-  // Re-lock after time in the background: the page being hidden (web) or the app going to the
-  // background (Android). "Immediately" locks as it leaves, so nothing shows when it comes back.
+  // Re-lock after time in the background (the page being hidden). "Immediately" locks as it leaves,
+  // so nothing shows when it comes back.
   useEffect(() => {
     if (!hasLock || lockAfter === undefined) return
     let hiddenAt: number | null = null
     const away = () => {
-      if (isLockSuspended() || hiddenAt !== null) return
+      if (hiddenAt !== null) return
       hiddenAt = Date.now()
       if (lockOnHide(lockAfter)) setUnlocked(false)
     }
     const back = () => {
       const at = hiddenAt
       hiddenAt = null
-      if (at === null || isLockSuspended()) return
+      if (at === null) return
       if (lockDueOnReturn(lockAfter, at, Date.now())) setUnlocked(false)
     }
     const onVisibility = () => (document.visibilityState === 'hidden' ? away() : back())
     document.addEventListener('visibilitychange', onVisibility)
-
-    let cancelled = false
-    let removeNative: (() => void) | undefined
-    if (isNative()) {
-      void import('@capacitor/app')
-        .then(async ({ App }) => {
-          const handle = await App.addListener('appStateChange', (s) =>
-            s.isActive ? back() : away(),
-          )
-          if (cancelled) void handle.remove()
-          else removeNative = () => void handle.remove()
-        })
-        .catch(() => {}) // without the plugin the page visibility events above still work
-    }
-    return () => {
-      cancelled = true
-      document.removeEventListener('visibilitychange', onVisibility)
-      removeNative?.()
-    }
+    return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [hasLock, lockAfter])
-
-  // Recents preview hidden (and screenshots blocked) on Android while the lock is on.
-  const privacyWasOn = useRef(false)
-  useEffect(() => {
-    if (!ready || (!hasLock && !privacyWasOn.current)) return
-    privacyWasOn.current = hasLock
-    if (!isNative()) return
-    void import('@/core/biometric').then((m) => m.setPrivacyScreen(hasLock))
-  }, [ready, hasLock])
 
   // While the lock screen is up nothing else on the page can be reached by keyboard or screen reader.
   useEffect(() => {

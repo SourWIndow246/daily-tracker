@@ -12,8 +12,7 @@ import { introPending, markIntroShown } from './steps.intro'
 import { crossedGoal, formatSteps, stepsProgress, stepsSub } from './steps.logic'
 
 export interface StepsCardProps {
-  /** Steps for the day, or null when nothing is recorded. */
-  steps: number | null
+  steps: number
   goal: number
   /** The day shown. When given, only today's count crossing the goal celebrates. */
   date?: string
@@ -31,11 +30,10 @@ export function StepsCard({ steps, goal, date }: StepsCardProps) {
   useEffect(() => {
     markIntroShown()
   }, [])
-  const count = steps ?? 0
-  const { ratio, reached } = stepsProgress(count, goal)
+  const { ratio, reached } = stepsProgress(steps, goal)
   const reduce = useReducedMotion()
   const ringRef = useRef<HTMLDivElement>(null)
-  const prev = useRef<{ date: string | undefined; steps: number | null } | null>(null)
+  const prev = useRef<{ date: string | undefined; steps: number } | null>(null)
   const [burst, setBurst] = useState(false)
 
   // Goal crossed while mounted: a quick pop (motion, like the rest of the card, so it stays
@@ -88,11 +86,7 @@ export function StepsCard({ steps, goal, date }: StepsCardProps) {
         <div className="min-w-0 flex-1">
           <span className="text-sm text-ink-muted">Steps</span>
           <p className="tabular text-2xl leading-tight font-semibold text-ink">
-            {steps !== null && intro ? (
-              <CountUp value={steps} format={formatSteps} />
-            ) : (
-              formatSteps(count)
-            )}
+            {intro ? <CountUp value={steps} format={formatSteps} /> : formatSteps(steps)}
           </p>
           <p className="text-xs leading-snug text-ink-muted [overflow-wrap:anywhere]">
             {stepsSub(steps, goal)}

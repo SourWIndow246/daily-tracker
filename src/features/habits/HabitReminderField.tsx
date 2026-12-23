@@ -1,7 +1,5 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { isNative } from '@/core/platform'
-import { NOTIFICATIONS_DENIED } from '@/core/reminders'
 import { CAN_ANIMATE, DURATION, EASE_IN, EASE_OUT } from '@/ui/motionTokens'
 import { TextInput } from '@/ui/TextInput'
 import { Toggle } from '@/ui/Toggle'
@@ -14,34 +12,17 @@ export interface HabitReminderFieldProps {
   onChange: (value: string | undefined) => void
 }
 
-/** "Remind me" switch and, when on, the time of day this habit's reminder fires. */
+/** "Remind me" switch and, when on, the time of day the Android app reminds about this habit. */
 export function HabitReminderField({ value, onChange }: HabitReminderFieldProps) {
   const timeId = useId()
   const hintId = useId()
-  const [denied, setDenied] = useState(false)
-
-  async function toggle(on: boolean) {
-    setDenied(false)
-    if (!on) {
-      onChange(undefined)
-      return
-    }
-    onChange(value ?? DEFAULT_HABIT_REMINDER)
-    if (!isNative()) return
-    try {
-      const { requestReminderPermission } = await import('@/core/reminders.native')
-      if (!(await requestReminderPermission())) setDenied(true)
-    } catch {
-      // No plugin: the reminder is saved with the habit and simply will not fire here.
-    }
-  }
 
   return (
     <div className="flex flex-col gap-1.5">
       <Toggle
         label="Remind me"
         pressed={value !== undefined}
-        onPressedChange={(on) => void toggle(on)}
+        onPressedChange={(on) => onChange(on ? (value ?? DEFAULT_HABIT_REMINDER) : undefined)}
       />
       <AnimatePresence initial={false}>
         {value !== undefined && (
@@ -75,11 +56,6 @@ export function HabitReminderField({ value, onChange }: HabitReminderFieldProps)
           </motion.div>
         )}
       </AnimatePresence>
-      {denied && (
-        <p role="alert" className="text-sm text-danger">
-          {NOTIFICATIONS_DENIED}
-        </p>
-      )}
     </div>
   )
 }

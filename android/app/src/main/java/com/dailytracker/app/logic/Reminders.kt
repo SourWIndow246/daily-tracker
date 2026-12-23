@@ -5,8 +5,8 @@ import java.time.LocalDateTime
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
-// Mirrors src/core/reminders*.ts. This app sets one alarm at a time and looks again when it rings,
-// so it needs no cap on how many are waiting and always goes by what has been logged by then.
+// The defaults match src/core/reminders.ts. This app sets one alarm at a time and looks again when it
+// rings, so it needs no cap on how many are waiting and always goes by what has been logged by then.
 
 private const val DAYS_AHEAD = 8L
 private const val MORNING = 1

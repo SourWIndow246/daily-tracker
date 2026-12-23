@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { isNative } from '@/core/platform'
 import { verifyCode } from '@/core/sync'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -7,11 +6,10 @@ import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
 
 /**
- * Finish signing in by typing the code from the email. In the Android app this is the main path:
- * the emailed link opens a browser, not the app. Success flips the session, so the parent re-renders.
+ * Finish signing in by typing the code from the email, for when the link opens on another device.
+ * Success flips the session, so the parent re-renders.
  */
 export function SignInCode({ email }: { email: string }) {
-  const native = isNative()
   const { toast } = useToast()
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | undefined>()
@@ -39,18 +37,12 @@ export function SignInCode({ email }: { email: string }) {
       noValidate
     >
       <p role="status" className="text-sm text-ink-muted">
-        {native
-          ? `We sent an email to ${email}. Type the code from it below.`
-          : `Link sent to ${email}. Open it on this device to finish signing in.`}
+        Link sent to {email}. Open it on this device to finish signing in.
       </p>
       <Field
         label="Or enter the code from the email"
         error={error}
-        hint={
-          native
-            ? 'The code is 6 to 10 digits.'
-            : 'The code is 6 to 10 digits. Handy if the link opens on another device.'
-        }
+        hint="The code is 6 to 10 digits. Handy if the link opens on another device."
       >
         {(p) => (
           <TextInput
@@ -63,7 +55,7 @@ export function SignInCode({ email }: { email: string }) {
           />
         )}
       </Field>
-      <Button type="submit" variant={native ? 'primary' : 'secondary'} disabled={busy}>
+      <Button type="submit" variant="secondary" disabled={busy}>
         {busy ? 'Checking' : 'Sign in with code'}
       </Button>
     </form>

@@ -3,7 +3,7 @@ import { upsertForDate } from '@/core/repo'
 import type { DateKey } from '@/core/types'
 
 /** Current glasses for the day; 0 when nothing is logged. Read-only, never writes. */
-export async function getGlasses(date: DateKey): Promise<number> {
+async function getGlasses(date: DateKey): Promise<number> {
   const rows = await db.waterLogs.where('date').equals(date).toArray()
   return rows.find((r) => r.deletedAt === null)?.glasses ?? 0
 }

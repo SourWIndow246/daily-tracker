@@ -22,7 +22,7 @@ const inFlight = new Set<string>()
  * Duplicate logs (e.g. from sync) are all brought to the same value. Taps while a write for the
  * same habit+day is still running are ignored so rapid double taps cannot create twins.
  */
-export async function setHabitDone(
+async function setHabitDone(
   habitId: string,
   date: DateKey,
   done: boolean,

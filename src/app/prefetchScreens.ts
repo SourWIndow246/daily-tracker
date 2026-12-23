@@ -1,8 +1,7 @@
 /**
  * Warms up lazily loaded screens so the first tap on a tab shows the screen at once instead of a
- * placeholder while its code loads and parses (most noticeable in the Android app on mid-range
- * phones). Each import is the same module the screen's React.lazy() asks for, so it is fetched and
- * evaluated only once.
+ * placeholder while its code loads and parses (most noticeable on mid-range phones). Each import is
+ * the same module the screen's React.lazy() asks for, so it is fetched and evaluated only once.
  *
  * Light screens are warmed one at a time once the app has been idle for a while after start-up
  * (never on Data Saver). The heavy ones (charts, the journal editor) are fetched only when the

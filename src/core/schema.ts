@@ -254,7 +254,7 @@ export const weatherLocationSchema = z.object({
   name: z.string().trim().min(1).max(120),
 }) satisfies z.ZodType<WeatherLocation>
 
-// ---- Health Connect sync (device-local, part of settings) ----
+// ---- Health Connect choices of the first Android app (device-local, part of settings) ----
 export const healthConnectSchema = z.object({
   enabled: z.boolean(),
   steps: z.boolean(),

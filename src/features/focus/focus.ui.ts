@@ -1,7 +1,7 @@
 /**
  * Tiny UI state for the focus overlay (open or minimised, and the finish moment). Kept apart
  * from the timer store: the timer is persisted, this is per app run. No heavy imports, so the
- * back-button handler and the Layout can read it without loading the focus view.
+ * Layout can read it without loading the focus view.
  */
 import { useSyncExternalStore } from 'react'
 import type { FocusTimer } from './focus.timer'
@@ -29,8 +29,6 @@ function set(next: FocusUiState): void {
 
 export const focusUi = {
   get: (): FocusUiState => state,
-  /** True while the full-screen view or the finish moment is showing. */
-  isShowing: (): boolean => state.open || state.finished !== null,
   open: (origin?: { x: number; y: number }): void => set({ ...state, open: true, origin }),
   /** Back or the chevron: hide the view, the timer keeps running. Also dismisses the finish moment. */
   minimise: (): void => set({ ...state, open: false, finished: null }),

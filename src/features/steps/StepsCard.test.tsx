@@ -12,11 +12,9 @@ describe('StepsCard', () => {
     expect(screen.getByText('6,420')).toBeInTheDocument()
     expect(screen.getByText(/64% of 10,000/)).toBeInTheDocument()
   })
-  it('says when the goal is reached and when nothing is recorded', () => {
-    const { rerender } = render(<StepsCard steps={12000} goal={10000} />)
+  it('says when the goal is reached', () => {
+    render(<StepsCard steps={12000} goal={10000} />)
     expect(screen.getByText('Goal reached')).toBeInTheDocument()
-    rerender(<StepsCard steps={null} goal={10000} />)
-    expect(screen.getByText(/Nothing recorded/)).toBeInTheDocument()
   })
 })
 
@@ -33,11 +31,9 @@ describe('crossedGoal', () => {
     expect(crossedGoal(9990, 10000, 10000)).toBe(true)
   })
   it('stays quiet on mount, load, already-done days and bad goals', () => {
-    expect(crossedGoal(null, 12000, 10000)).toBe(false)
     expect(crossedGoal(0, 12000, 10000)).toBe(false)
     expect(crossedGoal(11000, 12000, 10000)).toBe(false)
     expect(crossedGoal(5000, 6000, 10000)).toBe(false)
-    expect(crossedGoal(9000, null, 10000)).toBe(false)
     expect(crossedGoal(9000, 12000, 0)).toBe(false)
   })
 })

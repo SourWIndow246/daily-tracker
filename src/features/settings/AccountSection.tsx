@@ -16,7 +16,6 @@ import { Card, CardHeader } from '@/ui/Card'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { useToast } from '@/ui/Toast'
-import { isNative } from '@/core/platform'
 import { wipeLocalData } from './dataTransfer'
 import { SignInCode } from './SignInCode'
 
@@ -73,7 +72,6 @@ export function AccountSection() {
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [googling, setGoogling] = useState(false)
   const [googleError, setGoogleError] = useState<string | undefined>()
-  const native = isNative()
 
   async function sendLink(e: FormEvent) {
     e.preventDefault()
@@ -99,7 +97,7 @@ export function AccountSection() {
     setGoogling(true)
     setBusy(true)
     try {
-      // Web: the page leaves for Google. Android: a browser tab opens; AuthCallbackEvents finishes it.
+      // The page leaves for Google and comes back signed in.
       await signInWithGoogle()
     } catch (err) {
       setGoogleError(
@@ -203,11 +201,7 @@ export function AccountSection() {
               <Field
                 label="Email"
                 error={formError}
-                hint={
-                  native
-                    ? 'We email you a code. No password.'
-                    : 'We email you a one-time link, or a code you can type. No password.'
-                }
+                hint="We email you a one-time link, or a code you can type. No password."
               >
                 {(p) => (
                   <TextInput
@@ -221,7 +215,7 @@ export function AccountSection() {
                 )}
               </Field>
               <Button type="submit" disabled={busy} className="self-start">
-                {busy ? 'Sending' : native ? 'Email me a sign-in code' : 'Email me a sign-in link'}
+                {busy ? 'Sending' : 'Email me a sign-in link'}
               </Button>
             </form>
             {sentTo && <SignInCode email={sentTo} />}

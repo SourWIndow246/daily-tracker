@@ -1,5 +1,5 @@
 import { memo, Suspense, useEffect, useState } from 'react'
-import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router'
+import { NavLink, useLocation, useOutlet } from 'react-router'
 import { Plus } from 'lucide-react'
 import { motion } from 'motion/react'
 import { select, tap } from '@/core/haptics'
@@ -12,7 +12,6 @@ import { FocusHost } from '@/features/focus/FocusHost'
 import { QuickAddSheet } from './QuickAddSheet'
 import { SyncIndicator } from './SyncIndicator'
 import { useRegistry, type NavEntry } from './registry'
-import { quickAddFromState } from './shortcuts'
 import { useScrollMemory } from './useScrollMemory'
 
 /** True once the page has scrolled, so sticky bars can show their hairline only then. */
@@ -117,27 +116,10 @@ const Tab = memo(function Tab({ item, pathname }: { item: NavEntry; pathname: st
 export function Layout() {
   const [quickOpen, setQuickOpen] = useState(false)
   const location = useLocation()
-  const navigate = useNavigate()
-  const [startId, setStartId] = useState<string | null>(null)
-  const [handledKey, setHandledKey] = useState<string | null>(null)
   const outlet = useOutlet()
   const registry = useRegistry()
   const scrolled = useScrolled()
   useScrollMemory()
-
-  // An app shortcut ("Add task", "Log weight") asks for the sheet open on one item, via router
-  // state. Handled once per navigation, then the state is cleared so reload/back never re-open it.
-  const shortcutId = quickAddFromState(location.state)
-  if (shortcutId && location.key !== handledKey) {
-    setHandledKey(location.key)
-    setStartId(shortcutId)
-    setQuickOpen(true)
-  }
-  const { pathname, search, state } = location
-  useEffect(() => {
-    if (quickAddFromState(state))
-      void navigate(`${pathname}${search}`, { replace: true, state: null })
-  }, [navigate, pathname, search, state])
 
   // Ctrl/Cmd+K toggles quick-add from anywhere.
   useEffect(() => {
@@ -226,7 +208,6 @@ export function Layout() {
       {/* Phone tab bar: two tabs, the centre "+", two tabs. "+" opens quick-add; it is not a route. */}
       <nav
         aria-label="Tabs"
-        data-tabbar=""
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-[var(--surface-glass)] pb-safe backdrop-blur-md lg:hidden"
       >
         {tabs.slice(0, split).map((item) => (
@@ -262,15 +243,7 @@ export function Layout() {
 
       <FocusHost />
 
-      <QuickAddSheet
-        actions={registry.quickAdd}
-        open={quickOpen}
-        startId={startId}
-        onOpenChange={(open) => {
-          setQuickOpen(open)
-          if (!open) setStartId(null)
-        }}
-      />
+      <QuickAddSheet actions={registry.quickAdd} open={quickOpen} onOpenChange={setQuickOpen} />
     </div>
   )
 }
