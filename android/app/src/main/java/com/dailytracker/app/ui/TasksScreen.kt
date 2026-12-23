@@ -30,7 +30,7 @@ private val PRIORITIES = listOf(1 to "Low", 2 to "Medium", 3 to "High")
 
 @Composable
 fun TasksScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit, onFocus: () -> Unit) {
-    val today = todayKey()
+    val today = rememberToday()
     val tasks = remember(data) { data.live("tasks") }
     // A ticked task stays put for a moment, so the tick is seen before the row moves to Done.
     val held = remember { mutableStateMapOf<String, Bucket>() }
@@ -141,22 +141,23 @@ fun TaskForm(app: DailyApp, task: Row?, today: DateKey, sheet: SheetActions) {
     var priority by rememberSaveable { mutableIntStateOf(task?.int("priority") ?: 2) }
     var tried by rememberSaveable { mutableStateOf(false) }
 
-    Input("Task", title, 200, "Give the task a title.".takeIf { tried && title.isBlank() }) { title = it }
+    fun submit() {
+        tried = true
+        if (sheet.closing || title.isBlank() || choice == Due.Pick && picked == null) return
+        val date = when (choice) { Due.Today -> today; Due.Tomorrow -> today.plusDays(1); Due.Pick -> picked; Due.None -> null }
+        val fields = arrayOf("title" to title.trim(), "dueDate" to date, "priority" to priority)
+        val by = when (date) { null -> ""; today -> " for today"; today.plusDays(1) -> " for tomorrow"; else -> " for ${date.short()}" }
+        if (task != null) app.edit { update("tasks", task.id, *fields) } else app.add("tasks", "Task added$by") { create("tasks", *fields, "doneAt" to null) }
+        sheet.close()
+    }
+    Input("Task", title, 200, "Give the task a title.".takeIf { tried && title.isBlank() }, focus = task == null, onDone = ::submit) { title = it }
     Choices("Due", Due.entries.map { it to it.label }, choice) { choice = it }
     if (choice == Due.Pick) DateField("Due date", picked, error = "Pick a date, or choose another option.".takeIf { tried && picked == null }) { picked = it }
     Column {
         Text("Priority", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelLarge)
         Segments(PRIORITIES.map { it.second }, PRIORITIES.indexOfFirst { it.first == priority }.coerceAtLeast(0)) { priority = PRIORITIES[it].first }
     }
-    Button({
-        tried = true
-        if (title.isNotBlank() && (choice != Due.Pick || picked != null)) {
-            val date = when (choice) { Due.Today -> today; Due.Tomorrow -> today.plusDays(1); Due.Pick -> picked; Due.None -> null }
-            val fields = arrayOf("title" to title.trim(), "dueDate" to date, "priority" to priority)
-            app.edit { if (task == null) create("tasks", *fields, "doneAt" to null) else update("tasks", task.id, *fields) }
-            sheet.close()
-        }
-    }, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text(if (task == null) "Add task" else "Save changes") }
+    Button(::submit, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text(if (task == null) "Add task" else "Save changes") }
     if (task != null) TextButton({ app.delete("tasks", task.id, "Task deleted"); sheet.close() }, enabled = !sheet.closing) {
         Text("Delete task", color = MaterialTheme.colorScheme.error)
     }

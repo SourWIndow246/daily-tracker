@@ -20,15 +20,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
@@ -40,6 +44,7 @@ import com.dailytracker.app.core.dateKeyOf
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val SHORT = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.UK)
@@ -80,14 +85,21 @@ fun FormSheet(title: String, onClosed: () -> Unit, content: @Composable ColumnSc
 fun Field(
     label: String?, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, error: String? = null, hint: String? = null, placeholder: String? = null,
     single: Boolean = true, lines: Int = 1, keys: KeyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), actions: KeyboardActions = KeyboardActions.Default,
-    look: VisualTransformation = VisualTransformation.None, side: (@Composable () -> Unit)? = null,
+    look: VisualTransformation = VisualTransformation.None, focus: Boolean = false, side: (@Composable () -> Unit)? = null,
 ) = Column(modifier) {
     val c = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
+    val asked = remember { FocusRequester() }
+    if (focus) {
+        var done by rememberSaveable { mutableStateOf(false) }
+        val window = LocalWindowInfo.current
+        // The keyboard only answers a window that is in front.
+        LaunchedEffect(Unit) { if (!done) { snapshotFlow { window.isWindowFocused }.first { it }; asked.requestFocus(); done = true } }
+    }
     if (label != null) Text(label, Modifier.padding(bottom = 6.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
     val edge by animateColorAsState(if (error != null) c.error else if (focused) c.primary else c.outline.copy(alpha = 0.75f), label = "edge")
     BasicTextField(
-        value, onChange, Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { (label ?: placeholder)?.let { contentDescription = it }; error?.let { error(it) } },
+        value, onChange, Modifier.fillMaxWidth().focusRequester(asked).onFocusChanged { focused = it.isFocused }.semantics { (label ?: placeholder)?.let { contentDescription = it }; error?.let { error(it) } },
         enabled, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), singleLine = single, minLines = lines, keyboardOptions = keys, keyboardActions = actions,
         visualTransformation = look, cursorBrush = SolidColor(c.primary),
     ) { inner ->
@@ -105,11 +117,29 @@ fun Field(
     (error ?: hint)?.let { Text(it, Modifier.padding(top = 5.dp), color = if (error != null) c.error else c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
 }
 
+/**
+ * What a field with a limit keeps of a change. A paste keeps the part that fits, except in a number,
+ * where half would be a wrong one. Text already over the limit may shrink, but is never cut.
+ */
+internal fun keptOf(old: String, new: String, max: Int, words: Boolean): String {
+    if (new.length <= maxOf(max, old.length)) return new
+    val head = old.commonPrefixWith(new)
+    val tail = old.drop(head.length).commonSuffixWith(new.drop(head.length))
+    val room = max - head.length - tail.length
+    if (!words || room <= 0) return old
+    return head + new.substring(head.length, new.length - tail.length).take(room).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it } + tail
+}
+
+/** `focus` opens the keyboard on it; `onDone` is what the keyboard's Done key does. */
 @Composable
 fun Input(
     label: String, value: String, max: Int, error: String? = null, hint: String? = null,
-    type: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit,
-) = Field(label, value, { if (it.length <= max) onChange(it) }, error = error, hint = hint, keys = KeyboardOptions(KeyboardCapitalization.Sentences, keyboardType = type))
+    type: KeyboardType = KeyboardType.Text, focus: Boolean = false, onDone: (() -> Unit)? = null, onChange: (String) -> Unit,
+) = Field(
+    label, value, { new -> keptOf(value, new, max, type == KeyboardType.Text).let { if (it != value) onChange(it) } }, error = error, hint = hint, focus = focus,
+    keys = KeyboardOptions(KeyboardCapitalization.Sentences, keyboardType = type, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Unspecified),
+    actions = if (onDone == null) KeyboardActions.Default else KeyboardActions(onDone = { onDone() }),
+)
 
 @Composable
 fun <T> Choices(label: String, options: List<Pair<T, String>>, value: T, onPick: (T) -> Unit) = Column {

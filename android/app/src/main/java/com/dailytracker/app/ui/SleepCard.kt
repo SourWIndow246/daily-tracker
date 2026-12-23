@@ -2,7 +2,6 @@
 
 package com.dailytracker.app.ui
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -20,6 +20,7 @@ import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,10 +54,10 @@ fun SleepCard(app: DailyApp, day: Day) = Panel(null) {
 }
 
 @Composable
-private fun SleepForm(app: DailyApp, day: Day) {
+internal fun SleepForm(app: DailyApp, day: Day) {
     val view = LocalView.current
-    var bed by remember { mutableStateOf(day.sleep?.str("bedTime") ?: "23:00") }
-    var wake by remember { mutableStateOf(day.sleep?.str("wakeTime") ?: "07:00") }
+    var bed by remember { mutableStateOf(day.sleep?.str("bedTime") ?: day.lastNight.first) }
+    var wake by remember { mutableStateOf(day.sleep?.str("wakeTime") ?: day.lastNight.second) }
     var quality by remember { mutableStateOf(day.sleep?.int("quality")) }
     val hours = hoursBetween(bed, wake)
     // The times are only a suggestion until a quality is picked: that is what saves the night.
@@ -77,20 +78,35 @@ private fun SleepForm(app: DailyApp, day: Day) {
         Scale("Sleep quality", SLEEP_QUALITIES, quality) { view.tick(true); quality = it; save() }
         if (quality == null) Muted("Pick a quality to save the night.")
         Text("Naps", style = MaterialTheme.typography.titleMedium)
+        // The message at the foot of the app is behind this sheet, so the way back is here.
+        var gone by remember { mutableStateOf<String?>(null) }
         day.naps.forEach { nap ->
             val length = fmtMinutes(nap.int("minutes") ?: 0)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(length, Modifier.weight(1f))
-                IconButton({ view.tick(); app.edit { remove("naps", nap.id) } }) { Icon(Lines.Trash, "Delete $length nap") }
+                IconButton({ view.tick(); app.edit { remove("naps", nap.id) }; gone = nap.id }) { Icon(Lines.Trash, "Delete $length nap") }
             }
         }
-        Muted("Tap a length to add a nap to this day's sleep.")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NAP_PRESETS.forEach { m ->
-                AssistChip({ view.tick(true); app.edit { create("naps", "date" to day.date, "minutes" to m) } }, { Text("+ " + fmtMinutes(m)) })
+        gone?.let { id ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Muted("Nap deleted", Modifier.weight(1f))
+                TextButton({ app.edit { restore("naps", id) }; gone = null }) { Text("Undo") }
             }
         }
+        Muted("Naps count toward this day's sleep. Tap a length to add one.")
+        NapPicker { m -> view.tick(true); app.edit { create("naps", "date" to day.date, "minutes" to m) } }
     }
+}
+
+/** The usual lengths in one tap, or any other in steps of five minutes. */
+@Composable
+internal fun NapPicker(enabled: Boolean = true, onAdd: (Int) -> Unit) = Column {
+    var other by rememberSaveable { mutableIntStateOf(30) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        NAP_PRESETS.forEach { m -> AssistChip({ onAdd(m) }, { Text("+ " + fmtMinutes(m)) }, enabled = enabled) }
+    }
+    Stepper("Another length", other, 5..360, 5, ::fmtMinutes) { other = it }
+    OutlinedButton({ onAdd(other) }, enabled = enabled) { Text("Add ${fmtMinutes(other)} nap") }
 }
 
 @Composable

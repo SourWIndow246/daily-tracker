@@ -166,8 +166,19 @@ export function editRecurring(id: string, input: RecurringInput) {
   })
 }
 
-export const setRecurringActive = (r: RecurringExpense, active: boolean) =>
-  update('recurringExpenses', r.id, { active })
+/** Pauses it, or starts it again from this month: the months it was paused stay empty. */
+export function setRecurringActive(
+  r: RecurringExpense,
+  active: boolean,
+  today: DateKey = todayKey(),
+) {
+  if (!active) return update('recurringExpenses', r.id, { active })
+  const month = monthOf(today)
+  return update('recurringExpenses', r.id, {
+    active,
+    startMonth: r.startMonth > month ? r.startMonth : month,
+  })
+}
 export const deleteRecurring = (id: string) => remove('recurringExpenses', id)
 export const undoDeleteRecurring = (id: string) => restore('recurringExpenses', id)
 

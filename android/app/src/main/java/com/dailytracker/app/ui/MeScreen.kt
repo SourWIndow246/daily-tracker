@@ -48,6 +48,7 @@ import com.dailytracker.app.DailyApp
 import com.dailytracker.app.SyncState
 import com.dailytracker.app.core.Backup
 import com.dailytracker.app.core.Snapshot
+import com.dailytracker.app.core.TABLE_LABELS
 import com.dailytracker.app.core.bool
 import com.dailytracker.app.core.str
 import com.dailytracker.app.core.todayKey
@@ -214,6 +215,18 @@ fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
             } catch (e: Exception) { problem = "The backup could not be saved." }
         }
     }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var table by rememberSaveable { mutableStateOf<String?>(null) }
+    val saveTable = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+        val name = table
+        if (uri != null && name != null) app.scope.launch {
+            try {
+                val text = withContext(Dispatchers.Default) { Backup.csv(app.ready(), name) }
+                withContext(Dispatchers.IO) { checkNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { it.write(text.toByteArray()) } }
+                app.say("${TABLE_LABELS[name]} saved")
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { problem = "The spreadsheet could not be saved." }
+        }
+    }
     if (app.moveSkipped) {
         Text("Your data from the previous version has not been brought over yet.")
         Button({ app.bringOverNow() }, Modifier.padding(vertical = 8.dp)) { Text("Bring it over now") }
@@ -227,6 +240,13 @@ fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Import backup") }
         OutlinedButton({ save.launch("daily-tracker-${todayKey()}.json") }) { Text("Save backup") }
+    }
+    TextButton({ choosing = true }) { Text("Save as a spreadsheet") }
+    if (choosing) FormSheet("Save as a spreadsheet", { choosing = false }) { sheet ->
+        val data = remember { app.store.snapshot.value }
+        val filled = TABLE_LABELS.keys.filter { data?.live(it)?.isNotEmpty() == true }
+        Muted(if (filled.isEmpty()) "There is nothing to save yet." else "Choose what to save. It becomes a CSV file, which Excel and Google Sheets open.")
+        Column { filled.forEach { t -> GoRow(TABLE_LABELS.getValue(t), value = "${data?.live(t)?.size}") { table = t; sheet.close(); saveTable.launch("daily-tracker-${TABLE_LABELS.getValue(t).lowercase().replace(' ', '-')}-${todayKey()}.csv") } } }
     }
     problem?.let { Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error) }
     found?.let { file ->

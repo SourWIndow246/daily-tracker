@@ -76,7 +76,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val DAYS_BACK = 90
+/** A year, as far as Trends looks back: anything seen there can be opened and put right. */
+private const val DAYS_BACK = 365
 private const val DAYS_AHEAD = 3
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", Locale.UK)
 
@@ -323,6 +324,6 @@ private fun DayCard(app: DailyApp, data: Snapshot, day: Day, card: String, open:
         "weight-today" -> LinkCard("Weight", day.weighIn?.let { weightText(it.kg, day.weightUnit) } ?: "Not logged yet", Lines.Scale) { open("Weight") }
         "cycle-today" -> LinkCard("Cycle", day.cycle?.let { c -> c.phrase?.let { "Day ${c.day} · $it" } } ?: "Log your period to see predictions", Lines.Calendar) { open("Cycle") }
         "money-spend-today" -> LinkCard("Spent", money(day.spent), Lines.Wallet) { open("Money") }
-        "journal-today" -> JournalCard(app, day)
+        "journal-today" -> JournalCard(app, day.date, day.journal)
     }
 }

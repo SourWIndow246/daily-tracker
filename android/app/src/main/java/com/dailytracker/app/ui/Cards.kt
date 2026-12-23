@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.dailytracker.app.DailyApp
+import com.dailytracker.app.core.DateKey
 import com.dailytracker.app.core.id
 import com.dailytracker.app.core.int
 import com.dailytracker.app.core.long
@@ -70,6 +71,7 @@ import com.dailytracker.app.logic.addWater
 import com.dailytracker.app.logic.iconFor
 import com.dailytracker.app.logic.noteOf
 import com.dailytracker.app.logic.saveHabit
+import com.dailytracker.app.logic.saveMood
 import com.dailytracker.app.logic.suggestIcon
 import com.dailytracker.app.logic.tags
 import com.dailytracker.app.logic.tapHabit
@@ -78,22 +80,19 @@ import kotlinx.coroutines.delay
 @Composable
 fun MoodCard(app: DailyApp, day: Day) = Panel("How are you today?") {
     val view = LocalView.current
-    // Nothing is saved until both are picked: a half answer is not a mood log.
     var mood by remember(day.date, day.mood) { mutableStateOf(day.mood?.int("mood")) }
     val energy = day.mood?.int("energy")
     val tags = day.mood?.tags.orEmpty()
     var more by rememberSaveable(day.date) { mutableStateOf(tags.isNotEmpty() || day.mood?.str("note") != null) }
-    fun save(m: Int, e: Int) = app.edit {
-        val had = live("moodLogs").any { it.str("date") == day.date }
-        if (had) upsertForDate("moodLogs", day.date, "mood" to m, "energy" to e)
-        else upsertForDate("moodLogs", day.date, "mood" to m, "energy" to e, "tags" to emptyList<String>())
-    }
-    WeatherPicker("Mood", MOODS, mood) { view.tick(); mood = it; if (energy != null) save(it, energy) }
+    // One tap is enough. The energy filled in with it is pointed out until it has been set by hand.
+    var filledIn by rememberSaveable(day.date) { mutableStateOf(false) }
+    fun save(m: Int, e: Int?) = app.edit { saveMood(day.date, m, e) }
+    WeatherPicker("Mood", MOODS, mood) { view.tick(); mood = it; if (energy == null) filledIn = true; save(it, null) }
     AnimatedVisibility(mood != null) {
         Column(Modifier.padding(top = 12.dp)) {
-            MarkSlider("Energy", ENERGIES, energy) { e -> view.tick(true); mood?.let { save(it, e) } }
-            if (energy == null) Muted("Set your energy to save.", Modifier.padding(top = 6.dp))
-            else TextButton({ more = !more }) { Text(if (more) "Hide tags and note" else "Add tags or a note") }
+            MarkSlider("Energy", ENERGIES, energy) { e -> view.tick(true); filledIn = false; mood?.let { save(it, e) } }
+            if (filledIn && energy != null) Muted("Energy saved as ${ENERGIES[energy - 1]}. Slide to change.", Modifier.padding(top = 6.dp))
+            if (energy != null) TextButton({ more = !more }) { Text(if (more) "Hide tags and note" else "Add tags or a note") }
             AnimatedVisibility(more && energy != null) { MoodExtras(app, day, tags) }
         }
     }
@@ -258,14 +257,14 @@ class Typing {
 
 /** Saves shortly after typing stops, and at once when leaving the day or the app. */
 @Composable
-fun JournalCard(app: DailyApp, day: Day) = Panel("Journal") {
-    val typing = remember(day.date) { Typing() }
-    fun save() { typing.toSave()?.let { text -> app.edit { upsertForDate("journal", day.date, "body" to text) } } }
+fun JournalCard(app: DailyApp, date: DateKey, stored: String) = Panel("Journal") {
+    val typing = remember(date) { Typing() }
+    fun save() { typing.toSave()?.let { text -> app.edit { upsertForDate("journal", date, "body" to text) } } }
     LaunchedEffect(typing.text) { if (typing.text != null) { delay(500); save() } }
-    LaunchedEffect(day.journal) { typing.changed() }
-    DisposableEffect(day.date) { onDispose { save() } }
+    LaunchedEffect(stored) { typing.changed() }
+    DisposableEffect(date) { onDispose { save() } }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { save() }
-    Field(null, typing.text ?: day.journal, { typing.type(it.take(200_000), day.journal) }, placeholder = "Write a line, or a page.", single = false, lines = 3)
+    Field(null, typing.text ?: stored, { typing.type(it.take(200_000), stored) }, placeholder = "Write a line, or a page.", single = false, lines = 3)
 }
 
 /** The habit's thin line icon on a soft disc of its own colour. */

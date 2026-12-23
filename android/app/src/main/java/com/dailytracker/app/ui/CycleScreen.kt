@@ -35,7 +35,7 @@ private val Row.symptoms: List<String> get() = (this["symptoms"] as? JsonArray).
 
 @Composable
 fun CycleScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
-    val today = todayKey()
+    val today = rememberToday()
     val rows = data.live("periodLogs")
     val c = remember(data, today) { Cycle(rows, today) }
     var logging by rememberSaveable { mutableStateOf<DateKey?>(null) }

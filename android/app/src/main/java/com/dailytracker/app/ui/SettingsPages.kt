@@ -57,7 +57,7 @@ fun SwitchRow(label: String, on: Boolean, hint: String? = null, onChange: (Boole
 }
 
 @Composable
-private fun Stepper(label: String, value: Int, range: IntRange, step: Int = 1, show: (Int) -> String = { "$it" }, onChange: (Int) -> Unit) =
+internal fun Stepper(label: String, value: Int, range: IntRange, step: Int = 1, show: (Int) -> String = { "$it" }, onChange: (Int) -> Unit) =
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) { Text(label, fontWeight = FontWeight.Medium); Muted(show(value)) }
         RoundButton(Lines.Minus, "$label, less", value > range.first) { onChange((value - step).coerceIn(range)) }

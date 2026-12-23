@@ -114,7 +114,8 @@ fun WeightForm(app: DailyApp, data: Snapshot, row: Row?, date: DateKey, sheet: S
     Button({
         tried = true
         if (kg != null) {
-            app.edit { if (row == null) logWeight(kg, day, note, if (day == todayKey()) LocalTime.now().toString().take(5) else null) else changeWeight(row, kg, day, note) }
+            if (row != null) app.edit { changeWeight(row, kg, day, note) }
+            else app.add("weightLogs", "${weightText(kg, unit)} logged") { logWeight(kg, day, note, if (day == todayKey()) LocalTime.now().toString().take(5) else null) }
             sheet.close()
         }
     }, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text(if (row == null) "Log weight" else "Save changes") }

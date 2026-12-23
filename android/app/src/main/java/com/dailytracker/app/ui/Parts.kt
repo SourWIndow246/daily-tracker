@@ -29,6 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +54,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.dailytracker.app.core.DateKey
+import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.milestone
 import kotlin.math.PI
 import kotlin.math.sin
@@ -202,6 +210,17 @@ fun PressRow(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Compo
     modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) { content() }
+
+/**
+ * Today, looked at again whenever the app comes back. `hold` keeps it until then, so that a page does
+ * not change days under someone writing past midnight.
+ */
+@Composable
+fun rememberToday(hold: Boolean = false): DateKey {
+    var seen by remember { mutableStateOf(todayKey()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { seen = todayKey() }
+    return if (hold) seen else maxOf(seen, todayKey())
+}
 
 /** A line in a list that opens something: icon, name, what it is set to, and an arrow. */
 @Composable
