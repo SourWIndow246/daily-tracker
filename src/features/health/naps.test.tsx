@@ -1,12 +1,16 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
+import { addDays, todayKey } from '@/core/dates'
 import { db } from '@/core/db'
 import { create } from '@/core/repo'
 import type { Nap, SleepLog } from '@/core/types'
 import { ToastProvider } from '@/ui/Toast'
 import { NapQuickAdd } from './NapQuickAdd'
 import { fmtMinutes, napMinutesByDate, withNaps } from './naps.logic'
+import { dayLabel } from './range'
+import { SleepTab } from './SleepTab'
 import { SleepWidget } from './SleepWidget'
 
 const DATE = '2026-03-04'
@@ -88,6 +92,39 @@ describe('naps on the Sleep card', () => {
     wrap(<SleepWidget date={DATE} />)
     expect(await screen.findByText('Night not logged yet')).toBeInTheDocument()
     expect(screen.getByText('20 m nap')).toBeInTheDocument()
+  })
+})
+
+describe('naps in the sleep history', () => {
+  const tab = () =>
+    wrap(
+      <MemoryRouter>
+        <SleepTab days={7} />
+      </MemoryRouter>,
+    )
+
+  it('lists a day with only a nap, and lets it be deleted there', async () => {
+    const user = userEvent.setup()
+    const date = todayKey()
+    await create('naps', { date, minutes: 20 })
+    tab()
+    await user.click(await screen.findByRole('button', { name: `Edit ${dayLabel(date)}` }))
+    expect(screen.queryByText('No sleep logged yet')).toBeNull()
+    expect(screen.queryByText('Average')).toBeNull()
+    await user.click(await screen.findByRole('button', { name: 'Delete 20 m nap' }))
+    await waitFor(async () => expect((await db.naps.toArray())[0]?.deletedAt).not.toBeNull())
+  })
+
+  it('keeps that day out of the average', async () => {
+    const date = todayKey()
+    await create('sleepLogs', {
+      ...{ date: addDays(date, -1), bedTime: '23:00', wakeTime: '06:00' },
+      ...{ hours: 7, quality: 4 },
+    })
+    await create('naps', { date, minutes: 20 })
+    tab()
+    expect(await screen.findByText('Night not logged, 20 m napping')).toBeInTheDocument()
+    expect(screen.getByText(/averaged 7 h/)).toBeInTheDocument()
   })
 })
 

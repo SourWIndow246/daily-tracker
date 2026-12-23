@@ -1,10 +1,8 @@
 import { isNative } from '@/core/platform'
 import { Button } from '@/ui/Button'
 import { Card, CardHeader } from '@/ui/Card'
+import { version } from '../../../package.json'
 import { useInstallPrompt } from './useInstallPrompt'
-
-// Kept in step with package.json by hand until the build exposes it (see the report's requests).
-const APP_VERSION = '0.1.0'
 
 /** Install help plus version information. */
 export function AboutSection() {
@@ -40,8 +38,8 @@ export function AboutSection() {
           </p>
         )}
         <p className="text-sm text-ink-muted">
-          Daily Tracker version <span className="tabular">{APP_VERSION}</span>. Your data is stored
-          on this device and only leaves it if you turn on sync. The project README explains how
+          Daily Tracker version <span className="tabular">{version}</span>. Your data is stored on
+          this device and only leaves it if you turn on sync. The project README explains how
           everything works.
         </p>
       </div>

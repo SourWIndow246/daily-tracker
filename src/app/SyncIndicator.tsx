@@ -10,6 +10,7 @@ import { Sheet } from '@/ui/Sheet'
 const VIEW: Record<SyncState, { label: string; icon: LucideIcon }> = {
   offline: { label: 'Offline', icon: CloudOff },
   idle: { label: 'Synced', icon: CloudCheck },
+  partial: { label: 'Partly synced', icon: CloudAlert },
   syncing: { label: 'Syncing', icon: RefreshCw },
   error: { label: 'Sync error', icon: CloudAlert },
   'signed-out': { label: 'On this device', icon: Cloud },
@@ -28,6 +29,8 @@ function explain(status: SyncState, configured: boolean, signedIn: boolean): str
       return 'Syncing your changes now.'
     case 'error':
       return 'The last sync did not work. It will retry on its own, or you can try now.'
+    case 'partial':
+      return 'Most of your data is synced across your devices.'
     default:
       return 'Everything is synced across your devices.'
   }
@@ -68,6 +71,7 @@ export function SyncIndicator({ className }: { className?: string }) {
           <p>{explain(status, configured, signedIn)}</p>
           {synced && <p className="text-sm text-ink-muted">{synced}</p>}
           {error && status === 'error' && <p className="text-sm text-danger">{error}</p>}
+          {error && status === 'partial' && <p className="text-sm text-ink-muted">{error}</p>}
           <div className="flex flex-wrap gap-2">
             {signedIn && (
               <Button

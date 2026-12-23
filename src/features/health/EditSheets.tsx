@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { success } from '@/core/haptics'
 import { update, upsertForDate, useRows, useRowsInRange } from '@/core/repo'
 import { useSettings } from '@/core/settings'
-import type { MoodLog, SleepLog, WaterLog, Workout } from '@/core/types'
+import type { DateKey, MoodLog, SleepLog, WaterLog, Workout } from '@/core/types'
 import { Button } from '@/ui/Button'
 import { NumberStepper } from '@/ui/NumberStepper'
 import { CAN_ANIMATE } from '@/ui/motionTokens'
@@ -27,15 +27,20 @@ interface ShellProps {
 /** Just past the sheet's 200ms exit. */
 const EXIT_MS = 220
 
-function EditShell({ title, onClose: unmount, onSubmit, onDelete, children }: ShellProps) {
-  const [busy, setBusy] = useState(false)
+/** Callers unmount these sheets on close, so let the sheet leave first. */
+function useLeaving(unmount: () => void) {
   const [open, setOpen] = useState(true)
-  // Callers unmount this component on close, so let the sheet leave first.
-  const onClose = () => {
+  const close = () => {
     setOpen(false)
     if (CAN_ANIMATE) setTimeout(unmount, EXIT_MS)
     else unmount()
   }
+  return { open, close }
+}
+
+function EditShell({ title, onClose: unmount, onSubmit, onDelete, children }: ShellProps) {
+  const [busy, setBusy] = useState(false)
+  const { open, close: onClose } = useLeaving(unmount)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
@@ -148,6 +153,17 @@ export function SleepEdit({
       />
       <NapSection date={row.date} naps={naps} />
     </EditShell>
+  )
+}
+
+/** For a day with naps but no logged night: there is only the naps to change. */
+export function NapsEdit({ date, onClose }: { date: DateKey; onClose: () => void }) {
+  const naps = useRowsInRange('naps', date, date) ?? []
+  const { open, close } = useLeaving(onClose)
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && close()} title={`Sleep, ${dayLabel(date)}`}>
+      <NapSection date={date} naps={naps} />
+    </Sheet>
   )
 }
 

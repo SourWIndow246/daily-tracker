@@ -17,7 +17,7 @@ import { editedAt } from '../editedAt'
 import { rowSchemas } from '../schema'
 import { getSettings, setSettings } from '../settings'
 import { TABLE_NAMES, type DailyTable, type RowOf, type TableName } from '../types'
-import type { SyncAdapter } from './types'
+import { isMissingTable, type PullResult, type SyncAdapter } from './types'
 import { isPlausibleCursor } from './paging'
 import { fromWire } from './wire'
 
@@ -57,13 +57,15 @@ export interface SyncOutcome {
   invalid: number
   /** Rows the server refused even on their own: left queued, skipped for the rest of the pass. */
   rejected: number
+  /** Tables the server does not have yet. Their rows stay queued here; everything else syncs. */
+  missing: TableName[]
 }
 
 const isDaily = (t: TableName): t is DailyTable => (DAILY_TABLES as readonly string[]).includes(t)
 
 export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
   const user = await adapter.getUser()
-  if (!user) return { signedIn: false, pushed: 0, pulled: 0, invalid: 0, rejected: 0 }
+  if (!user) return { signedIn: false, pushed: 0, pulled: 0, invalid: 0, rejected: 0, missing: [] }
 
   await adoptUser(user.id)
   await dropForeignRows(user.id)
@@ -78,10 +80,19 @@ export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
   let moved = false
   let pulled = 0
   let invalid = 0
+  const missing: TableName[] = []
 
   for (const table of TABLE_NAMES) {
     const from = stored[table] ?? 0
-    const res = await adapter.pull(table, Math.max(0, from - CURSOR_OVERLAP_MS))
+    let res: PullResult
+    try {
+      res = await adapter.pull(table, Math.max(0, from - CURSOR_OVERLAP_MS))
+    } catch (e) {
+      if (!isMissingTable(e)) throw e
+      // No cursor is kept for it, so it is read from its start once the server has it.
+      missing.push(table)
+      continue
+    }
     // Every table gets its own entry, so none falls back to the shared cursor once it has moved.
     const next = isPlausibleCursor(res.cursor) ? Math.max(from, res.cursor) : from
     if (cursors[table] !== next) {
@@ -101,6 +112,7 @@ export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
   let pushed = 0
   let rejected = 0
   for (const table of TABLE_NAMES) {
+    if (missing.includes(table)) continue
     const res = await pushDirty(adapter, table, user.id)
     pushed += res.pushed
     invalid += res.invalid
@@ -113,7 +125,7 @@ export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
     const latest = Math.max(since, ...Object.values(cursors))
     if (latest !== since) await setSettings({ lastPulledAt: latest })
   }
-  return { signedIn: true, pushed, pulled, invalid, rejected }
+  return { signedIn: true, pushed, pulled, invalid, rejected, missing }
 }
 
 /** A different account on this device must not inherit the previous account's pull cursor. */

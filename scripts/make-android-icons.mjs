@@ -1,12 +1,12 @@
-// Generates the Android launcher icons and splash screens: a teal "done ring" glyph on paper.
-// Run after `npx cap add android`:  node scripts/make-android-icons.mjs
+// Generates the Android launcher icons: a teal "done ring" glyph on paper.
+// Run from the repo root:  node scripts/make-android-icons.mjs
 // Pure Node (no image libraries). Output is committed, so CI never needs to run this.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PAPER, render } from './lib/glyph.mjs'
 
 const RES = 'android/app/src/main/res'
-if (!existsSync(RES)) throw new Error(`${RES} not found. Run "npx cap add android" first.`)
+if (!existsSync(RES)) throw new Error(`${RES} not found. Run this from the repo root.`)
 
 const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 }
 for (const [name, d] of Object.entries(DENSITIES)) {
@@ -28,13 +28,4 @@ for (const [name, d] of Object.entries(DENSITIES)) {
   )
 }
 
-// Splash screens: keep each file's existing dimensions, redraw as paper with a centred glyph.
-for (const dir of readdirSync(RES).filter((n) => n.startsWith('drawable') && !n.endsWith('v24'))) {
-  const file = join(RES, dir, 'splash.png')
-  if (!existsSync(file)) continue
-  const head = readFileSync(file).subarray(16, 24)
-  const w = head.readUInt32BE(0)
-  const h = head.readUInt32BE(4)
-  writeFileSync(file, render(w, h, { scale: 0.5, bg: PAPER }))
-}
-console.log('Android icons and splash screens written.')
+console.log('Android icons written.')

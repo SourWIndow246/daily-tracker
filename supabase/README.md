@@ -9,9 +9,11 @@ The app works fully offline without any of this. Do these steps only if you want
 
 ## 2. Create the tables
 
-Open **SQL editor**, paste the contents of [`migrations/0001_init.sql`](migrations/0001_init.sql), and run it. It creates one table per synced table, turns on row-level security with owner-only policies, and adds a small trigger that stamps a server-side sync cursor and keeps the newer copy when a stale write arrives (the stale device then re-pulls the winner).
+Open **SQL editor** and run every file in [`migrations/`](migrations/) in order, from `0001_init.sql` to the last one, each once. Together they create one table per synced table, turn on row-level security with owner-only policies, and add a small trigger that stamps a server-side sync cursor and keeps the newer copy when a stale write arrives (the stale device then re-pulls the winner).
 
-With the Supabase CLI instead: `supabase link --project-ref <ref>` then `supabase db push`.
+With the Supabase CLI instead: `supabase link --project-ref <ref>` then `supabase db push`, which applies only the ones still missing.
+
+After an update of the app, run the migrations it added **before** using it. Until then the new tracker stays on each device and the sync status says "Partly synced"; the rest keeps syncing.
 
 ## 3. Allow email sign-in, then lock sign-up
 

@@ -31,6 +31,9 @@ export interface SyncController {
 const browserOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false
 const tabHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
 
+/** `habitLogs` as "habit logs". */
+const inWords = (table: string) => table.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)
+
 function messageOf(e: unknown): string {
   if (e instanceof Error) return e.message
   if (typeof e === 'object' && e !== null && 'message' in e && typeof e.message === 'string') {
@@ -103,8 +106,14 @@ export function createSyncController(opts: ControllerOptions): SyncController {
       failures = 0
       networkFailures = 0
       retryAt = 0
-      if (res.signedIn) setSyncStatus({ status: 'idle', lastSyncedAt: Date.now(), error: null })
-      else setSyncStatus({ status: 'signed-out', error: null })
+      if (!res.signedIn) setSyncStatus({ status: 'signed-out', error: null })
+      else if (res.missing.length > 0)
+        setSyncStatus({
+          status: 'partial',
+          lastSyncedAt: Date.now(),
+          error: `Synced, except ${res.missing.map(inWords).join(', ')}: the sync server needs its latest update first. Those entries stay safe on this device.`,
+        })
+      else setSyncStatus({ status: 'idle', lastSyncedAt: Date.now(), error: null })
     } catch (e) {
       failures++
       const delay = Math.min(backoffMax, backoffBase * 2 ** (failures - 1))

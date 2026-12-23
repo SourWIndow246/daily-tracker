@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Sheet } from './Sheet'
@@ -34,6 +34,29 @@ describe('Sheet', () => {
     onOpenChange.mockClear()
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+  it('follows a held pointer, and lets go of one released elsewhere', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
+    const capture = vi.fn()
+    HTMLElement.prototype.setPointerCapture = capture
+    const onOpenChange = vi.fn()
+    render(
+      <Sheet open onOpenChange={onOpenChange} title="Quick add">
+        <p>body</p>
+      </Sheet>,
+    )
+    const header = screen.getByText('Quick add')
+    const mouse = { pointerId: 1, isPrimary: true, button: 0 }
+    fireEvent.pointerDown(header, { ...mouse, buttons: 1, clientY: 0 })
+    // Released outside the header: it only sees the mouse come back with no button down.
+    fireEvent.pointerMove(header, { ...mouse, buttons: 0, clientY: 200 })
+    expect(capture).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(header, { ...mouse, buttons: 1, clientY: 0 })
+    fireEvent.pointerMove(header, { ...mouse, buttons: 1, clientY: 50 })
+    fireEvent.pointerMove(header, { ...mouse, buttons: 1, clientY: 200 })
+    fireEvent.pointerUp(header, { ...mouse, buttons: 0, clientY: 200 })
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
   it('returns focus to the opener on close', async () => {
     function Host() {

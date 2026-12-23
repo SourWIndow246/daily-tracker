@@ -36,13 +36,24 @@ jobs:
             exit 1
           fi
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # The web tests too: they hold the rules both apps share to golden.json, which the Kotlin tests then read.
+      - name: Web tests
+        run: |
+          npm ci
+          npm run test -- --run
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
 
-      # Unit tests gate the build: no APK from a red tree.
+      # Tests gate the build: no APK from a red tree.
       - name: Unit tests
         working-directory: android
         run: ./gradlew testDebugUnitTest --no-daemon
