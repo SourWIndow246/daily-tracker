@@ -24,7 +24,9 @@ Without them everything stays on the phone.
   Today, `IslandBar.kt` the floating bar at the bottom, `Lines.kt` the line icons, `Delight.kt` the 1 to 5 scale and the small celebration, `Medal.kt` the streak medals.
 - Trends and the money analysis: `logic/Areas.kt` and `logic/MoneyStudy.kt` work out the numbers, `logic/Tips.kt` the suggestions,
   `ui/StudyViews.kt` and `ui/MoneyStudyView.kt` draw them. Periods are compared only when the earlier one was logged from its start.
-- `phone/`: reminders, the widgets, weather, step counting and Health Connect.
+- `phone/`: reminders, the widgets, weather, step counting and Health Connect. `Widget.kt` lays out each widget for the size it has, `WidgetArt.kt` draws
+  its pictures and big numbers (a home screen cannot use the app's fonts), and `logic/WidgetRows.kt` decides what they say. The pictures in the
+  launcher's widget list are `res/drawable-nodpi/preview_*.webp`, with dark ones in `drawable-night-nodpi`.
 - `widget/`: the widget class names of the old app. Never rename them, or widgets already on a home screen disappear.
 
 ## Release build
@@ -37,10 +39,10 @@ It is signed when `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD` and `ANDR
 ## Status
 
 Done: Today, Habits, Trends, Tasks, Money, Journal, Weight, Medicines, Cycle, workouts, focus timer, quick
-add, reminders, app lock, four home-screen widgets, Google sign-in, phone steps, Health Connect, backup, sync by email code.
+add, reminders, app lock, eight home-screen widgets (Today, Habits, Your day, Water, Spending, Steps, Mood, Quick add), Google sign-in, phone steps, Health Connect, backup, sync by email code.
 
 Also done: weather, weight file import, chart zoom, the month recap, "what affects what", streak medals, choosing what
-the big widget shows, and logging earlier days from the Habits screen.
+the Your day widget shows, and logging earlier days from the Habits screen.
 
 `ParityTest.kt` compares the weight file import, "what affects what", the month recap, the weather, the sky and the medals with
 `golden.json`, which `src/parity.test.ts` checks against the web app. The other rules have tests of their own on each side.

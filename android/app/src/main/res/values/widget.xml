@@ -1,18 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="accent">#0F766E</color>
-    <color name="widget_back">#FFFFFF</color>
-    <color name="widget_ink">#1F2321</color>
-    <color name="widget_quiet">#5A605B</color>
-    <color name="widget_line">#E3DCD0</color>
-    <color name="widget_button">#1F0F766E</color>
-    <color name="widget_accent">#0F766E</color>
-    <style name="WidgetText">
+    <color name="widget_top">#FFFFFF</color>
+    <color name="widget_low">#F6F4FB</color>
+    <color name="widget_edge">#14303A5C</color>
+    <color name="widget_ink">#1F2333</color>
+    <color name="widget_quiet">#555C70</color>
+    <color name="widget_press">#24303A5C</color>
+    <dimen name="widget_corner">24dp</dimen>
+    <style name="WidgetInk">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">@color/widget_ink</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">15sp</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="WidgetQuiet" parent="WidgetInk">
+        <item name="android:textColor">@color/widget_quiet</item>
+        <item name="android:textSize">13sp</item>
     </style>
 </resources>

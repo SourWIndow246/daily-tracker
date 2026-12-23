@@ -31,12 +31,13 @@ fun Flowers(flowers: List<Flower>, bright: Boolean, modifier: Modifier) {
     val time = gentleClock(60)
     val growth = flowers.map { f -> key(f.id) { animateFloatAsState(if (f.open) 1f else 0f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessVeryLow), label = "flower") } }
     val said = if (flowers.isEmpty()) "" else "${flowers.count { it.open }} of ${flowers.size} habits in bloom"
-    Canvas(modifier.clearAndSetSemantics { if (said.isNotEmpty()) contentDescription = said }) {
-        flowers.forEachIndexed { i, f ->
-            val x = size.width * (i + 0.5f) / flowers.size
-            flower(Offset(x, size.height - (9 + 4 * sin(i * 2.1f)).dp.toPx()), 58.dp.toPx(), growth[i].value, f.color, i % 3, sin(time.value * 0.8f + i) * 2.5f, bright)
-        }
-    }
+    Canvas(modifier.clearAndSetSemantics { if (said.isNotEmpty()) contentDescription = said }) { bed(flowers, bright, time.value) { growth[it].value } }
+}
+
+/** The flowers along the lower edge at the moment `t`, in seconds; `growth` of each is 0 for a sprout and 1 in bloom. */
+internal fun DrawScope.bed(flowers: List<Flower>, bright: Boolean, t: Float, tall: Float = 58.dp.toPx(), growth: (Int) -> Float) = flowers.forEachIndexed { i, f ->
+    val x = size.width * (i + 0.5f) / flowers.size
+    flower(Offset(x, size.height - (9 + 4 * sin(i * 2.1f)).dp.toPx()), tall, growth(i), f.color, i % 3, sin(t * 0.8f + i) * 2.5f, bright)
 }
 
 /** `growth` may spring a little past 1. */

@@ -65,7 +65,8 @@ fun FormSheet(title: String, onClosed: () -> Unit, content: @Composable ColumnSc
         scope.launch { state.hide() }.invokeOnCompletion { onClosed() }
         Unit
     }
-    ModalBottomSheet(onClosed, sheetState = state, shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    // A long form stops under the clock instead of sliding behind it.
+    ModalBottomSheet(onClosed, Modifier.statusBarsPadding(), sheetState = state, shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 4.dp).size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape)) }) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),

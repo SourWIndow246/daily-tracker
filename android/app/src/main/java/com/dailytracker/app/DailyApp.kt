@@ -2,6 +2,7 @@ package com.dailytracker.app
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import com.dailytracker.app.core.Backup
 import com.dailytracker.app.core.Edit
 import com.dailytracker.app.core.OLD_TAPS
@@ -271,6 +272,12 @@ class DailyApp : Application() {
         store = Store(file)
         server = Supabase(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, sessions, Kept("google"), Kept("refused"))
         start()
+    }
+
+    /** Before Android 12 the widgets' colours are fixed when they are drawn, so a phone that turns dark needs them again. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        lookAgain()
     }
 
     private inner class Kept(private val key: String) : SessionStore {

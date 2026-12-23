@@ -71,7 +71,7 @@ import kotlinx.coroutines.launch
 private val FULL = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)
 /** How much of the land shows under the words. */
 private val LAND = 96.dp
-private fun paint(c: Int) = Color(c or 0xFF000000.toInt())
+internal fun paint(c: Int) = Color(c or 0xFF000000.toInt())
 
 /**
  * The top of Today: the greeting and how far the day has come, over a landscape that follows the clock
@@ -318,66 +318,69 @@ private object Art {
     val storm = drops(28, 83, 0.55f, 0.85f)
 }
 
+private val FALLING = setOf("rain", "drizzle", "snow", "thunder")
+
 @Composable
 private fun Landscape(
     sky: Sky, minute: Float, kind: String, held: Boolean, lean: () -> Float, slide: () -> Float,
     woken: Animatable<Float, *>, star: Animatable<Float, *>, starAt: () -> Int, birds: Animatable<Float, *>, modifier: Modifier,
 ) {
     val glow = if (kind == "clear" || kind == "partly-cloudy") fireflies(minute) else 0f
-    val falling = kind == "rain" || kind == "drizzle" || kind == "snow" || kind == "thunder"
+    val falling = kind in FALLING
     // Quick only while something quick is moving: drifting clouds need very few pictures.
     val time = gentleClock(if (falling || glow > 0.02f) 33 else if (sky.stars > 0.05f) 80 else 200)
+    Canvas(modifier) { land(sky, minute, kind, time.value, lean(), slide().dp.toPx(), woken.value, star.value, starAt(), birds.value) }
+}
+
+/** The whole picture at the moment `t`, in seconds. The widget draws it too, standing still. */
+internal fun DrawScope.land(sky: Sky, minute: Float, kind: String, t: Float, lean: Float = 0f, nudge: Float = 0f, woken: Float = 1f, star: Float = 1f, starAt: Int = 0, birds: Float = 1f) {
+    val glow = if (kind == "clear" || kind == "partly-cloudy") fireflies(minute) else 0f
     val body = bodyAt(minute)
-    Canvas(modifier) {
-        val t = time.value
-        val k = maxOf(size.height / 240f, size.width / 600f)
-        val nudge = slide().dp.toPx()
-        withTransform({ translate(size.width - 600 * k + nudge, size.height - 240 * k); scale(k, k, Offset.Zero) }) {
-            Art.stars.forEachIndexed { i, (x, y, r) ->
-                val twinkle = if (i < 4) 0.8f else 0.725f + 0.275f * sin(2 * PI * (t + i % 3 * 1.8) / 5.5).toFloat()
-                if (sky.stars > 0.02f) drawCircle(Color.White, r, Offset(x, y), alpha = sky.stars * twinkle)
-            }
-            if (star.value < 1f) Art.shots[starAt() % 3].let { (x, y) ->
-                val s = star.value
-                val at = Offset(x - 95 * s, y + 42 * s)
-                val seen = if (s < 0.15f) s / 0.15f else 1 - (s - 0.15f) / 0.85f
-                drawLine(Color.White, at, at + Offset(18f, -8f), 1.2f, StrokeCap.Round, alpha = 0.8f * seen)
-                drawCircle(Color.White, 1.7f, at, alpha = seen)
-            }
-            sunOrMoon(sky, body, seenThrough(kind), woken.value)
-            val drift = sin(2 * PI * t / 280).toFloat()
-            fun puff(x: Float, y: Float, s: Float) {
-                val c = paint(sky.cloud)
-                val a = sky.clouds.coerceAtMost(1f)
-                drawRoundRect(c, Offset(x, y), Size(64 * s, 9 * s), CornerRadius(4.5f * s), alpha = a)
-                drawRoundRect(c, Offset(x + 12 * s, y - 7 * s), Size(34 * s, 11 * s), CornerRadius(5.5f * s), alpha = a)
-            }
-            puff(352f - 22 * drift, 60f, 1f)
-            puff(478f + 18 * drift, 90f, 0.82f)
-            Art.clouds[kind]?.forEachIndexed { i, (x, y, s) -> puff(x + (if (i % 2 == 0) -22 else 18) * sin(2 * PI * (t + i * 31) / 280).toFloat(), y, s) }
-            if (birds.value < 1f) for (i in 0..1) {
-                val b = birds.value
-                val x = 640 - 420 * b + 24 * i
-                val y = 66 - 9f * i + 8 * sin(b * 6)
-                val flap = 3.5f * (0.4f + 0.6f * ((1 + sin(b * 170 + i)) / 2))
-                val seen = 0.85f * minOf(1f, b * 10, (1 - b) * 8)
-                drawPath(Path().apply { moveTo(x - 5, y); quadraticTo(x - 2.5f, y - flap, x, y); quadraticTo(x + 2.5f, y - flap, x + 5, y) }, paint(sky.tree), seen, Stroke(1.1f, cap = StrokeCap.Round))
-            }
-            val off = lean()
-            fun layer(by: Float, draw: DrawScope.() -> Unit) = translate(left = off * by * 1.6f, block = draw)
-            layer(1.5f) { drawPath(Art.ridges[0], paint(sky.ridges[0])) }
-            layer(3f) { drawPath(Art.far, paint(sky.tree), 0.55f); drawPath(Art.ridges[1], paint(sky.ridges[1])) }
-            layer(5f) { drawPath(Art.ridges[2], paint(sky.ridges[2])); drawPath(Art.near, paint(sky.tree)) }
-            if (glow > 0.02f) Art.flies.forEach { (x, y, wait, takes) ->
-                val p = (1 - kotlin.math.cos(2 * PI * (t + wait) / takes)).toFloat() / 2
-                drawCircle(Color(0xFFFFE9A3), 1.6f, Offset(x + 5 * p, y - 7 * p), alpha = glow * (0.1f + 0.9f * p))
-            }
-            if (kind == "fog") listOf(Triple(104f, 30f, 0.42f), Triple(140f, 34f, 0.5f), Triple(172f, 30f, 0.38f)).forEachIndexed { i, (y, tall, a) ->
-                drawRoundRect(paint(sky.cloud), Offset(-60 + 20 * drift * (if (i == 1) 1 else -1), y), Size(720f, tall), CornerRadius(tall / 2), alpha = a)
-            }
-            layer(7f) { drawPath(Art.ridges[3], paint(sky.ridges[3])) }
-            if (falling) weatherFalls(kind, t)
+    val k = maxOf(size.height / 240f, size.width / 600f)
+    withTransform({ translate(size.width - 600 * k + nudge, size.height - 240 * k); scale(k, k, Offset.Zero) }) {
+        Art.stars.forEachIndexed { i, (x, y, r) ->
+            val twinkle = if (i < 4) 0.8f else 0.725f + 0.275f * sin(2 * PI * (t + i % 3 * 1.8) / 5.5).toFloat()
+            if (sky.stars > 0.02f) drawCircle(Color.White, r, Offset(x, y), alpha = sky.stars * twinkle)
         }
+        if (star < 1f) Art.shots[starAt % 3].let { (x, y) ->
+            val s = star
+            val at = Offset(x - 95 * s, y + 42 * s)
+            val seen = if (s < 0.15f) s / 0.15f else 1 - (s - 0.15f) / 0.85f
+            drawLine(Color.White, at, at + Offset(18f, -8f), 1.2f, StrokeCap.Round, alpha = 0.8f * seen)
+            drawCircle(Color.White, 1.7f, at, alpha = seen)
+        }
+        sunOrMoon(sky, body, seenThrough(kind), woken)
+        val drift = sin(2 * PI * t / 280).toFloat()
+        fun puff(x: Float, y: Float, s: Float) {
+            val c = paint(sky.cloud)
+            val a = sky.clouds.coerceAtMost(1f)
+            drawRoundRect(c, Offset(x, y), Size(64 * s, 9 * s), CornerRadius(4.5f * s), alpha = a)
+            drawRoundRect(c, Offset(x + 12 * s, y - 7 * s), Size(34 * s, 11 * s), CornerRadius(5.5f * s), alpha = a)
+        }
+        puff(352f - 22 * drift, 60f, 1f)
+        puff(478f + 18 * drift, 90f, 0.82f)
+        Art.clouds[kind]?.forEachIndexed { i, (x, y, s) -> puff(x + (if (i % 2 == 0) -22 else 18) * sin(2 * PI * (t + i * 31) / 280).toFloat(), y, s) }
+        if (birds < 1f) for (i in 0..1) {
+            val b = birds
+            val x = 640 - 420 * b + 24 * i
+            val y = 66 - 9f * i + 8 * sin(b * 6)
+            val flap = 3.5f * (0.4f + 0.6f * ((1 + sin(b * 170 + i)) / 2))
+            val seen = 0.85f * minOf(1f, b * 10, (1 - b) * 8)
+            drawPath(Path().apply { moveTo(x - 5, y); quadraticTo(x - 2.5f, y - flap, x, y); quadraticTo(x + 2.5f, y - flap, x + 5, y) }, paint(sky.tree), seen, Stroke(1.1f, cap = StrokeCap.Round))
+        }
+        fun layer(by: Float, draw: DrawScope.() -> Unit) = translate(left = lean * by * 1.6f, block = draw)
+        layer(1.5f) { drawPath(Art.ridges[0], paint(sky.ridges[0])) }
+        layer(3f) { drawPath(Art.far, paint(sky.tree), 0.55f); drawPath(Art.ridges[1], paint(sky.ridges[1])) }
+        layer(5f) { drawPath(Art.ridges[2], paint(sky.ridges[2])); drawPath(Art.near, paint(sky.tree)) }
+        if (glow > 0.02f) Art.flies.forEach { (x, y, wait, takes) ->
+            val p = (1 - kotlin.math.cos(2 * PI * (t + wait) / takes)).toFloat() / 2
+            drawCircle(Color(0xFFFFE9A3), 1.6f, Offset(x + 5 * p, y - 7 * p), alpha = glow * (0.1f + 0.9f * p))
+        }
+        if (kind == "fog") listOf(Triple(104f, 30f, 0.42f), Triple(140f, 34f, 0.5f), Triple(172f, 30f, 0.38f)).forEachIndexed { i, (y, tall, a) ->
+            drawRoundRect(paint(sky.cloud), Offset(-60 + 20 * drift * (if (i == 1) 1 else -1), y), Size(720f, tall), CornerRadius(tall / 2), alpha = a)
+        }
+        layer(7f) { drawPath(Art.ridges[3], paint(sky.ridges[3])) }
+        if (kind in FALLING) weatherFalls(kind, t)
     }
 }
 
