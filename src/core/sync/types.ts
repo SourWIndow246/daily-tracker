@@ -30,6 +30,8 @@ export interface PullResult {
  * the adapter alone knows about column names and the network.
  */
 export interface SyncAdapter {
+  /** Which server this talks to. Rows count as uploaded only for the server that confirmed them. */
+  readonly server?: string | undefined
   signIn(email: string): Promise<void>
   /** Finish a sign-in with the code from the email (6 to 10 digits). Rejects if wrong or expired. */
   verifyCode(email: string, code: string): Promise<void>

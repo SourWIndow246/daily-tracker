@@ -59,7 +59,10 @@ export function createSupabaseAdapter(
         flowType: 'implicit',
       },
     }),
-    { siteUrl: site && isSafeUrl(site) ? new URL(site).origin : undefined },
+    {
+      siteUrl: site && isSafeUrl(site) ? new URL(site).origin : undefined,
+      server: new URL(url).origin,
+    },
   )
 }
 
@@ -70,7 +73,7 @@ function toUser(u: { id: string; email?: string | undefined } | null | undefined
 /** Exposed so tests can supply a stand-in client; the app uses `createSupabaseAdapter`. */
 export function supabaseAdapterFromClient(
   client: SupabaseClient,
-  opts: { siteUrl?: string | undefined } = {},
+  opts: { siteUrl?: string | undefined; server?: string | undefined } = {},
 ): SyncAdapter {
   const { auth } = client
 
@@ -81,6 +84,8 @@ export function supabaseAdapterFromClient(
   }
 
   return {
+    server: opts.server,
+
     async signIn(email) {
       const { error } = await auth.signInWithOtp({
         email,

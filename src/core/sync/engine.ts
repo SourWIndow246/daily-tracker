@@ -31,6 +31,7 @@ const DAILY_TABLES: readonly DailyTable[] = [
   'stepLogs',
 ]
 const USER_KEY = 'sync.userId'
+const SERVER_KEY = 'sync.server'
 /**
  * Pull cursor per table. Tables are pulled one after another, so one shared cursor could jump past a
  * row another device wrote to an earlier table while later tables were still being pulled. Ignored
@@ -70,6 +71,7 @@ export async function syncOnce(adapter: SyncAdapter): Promise<SyncOutcome> {
   await adoptUser(user.id)
   await dropForeignRows(user.id)
   for (const table of TABLE_NAMES) await claimRows(table, user.id)
+  await adoptServer(adapter.server)
 
   const since = (await getSettings()).lastPulledAt
   const stored =
@@ -134,6 +136,26 @@ async function adoptUser(userId: string): Promise<void> {
   if (stored?.value === userId) return
   await db.meta.put({ key: USER_KEY, value: userId })
   if (stored !== undefined) await setSettings({ lastPulledAt: 0 })
+}
+
+/**
+ * A row marked clean is known only to the server that confirmed it. When the app now talks to another
+ * one (or this database is from before that was remembered), everything here is offered again, once,
+ * and that server is read from its start. The pull comes first, so a row it already has at the same
+ * or a newer version is clean again before the push, and only what it lacks is sent.
+ */
+async function adoptServer(server: string | undefined): Promise<void> {
+  if (server === undefined) return
+  const stored = await db.meta.get(SERVER_KEY)
+  if (stored?.value === server) return
+  await setSettings({ lastPulledAt: 0 })
+  for (const table of TABLE_NAMES) {
+    await tableOf(table)
+      .toCollection()
+      .modify({ dirty: 1 } as never)
+  }
+  // Last, so a run that breaks off before this starts over.
+  await db.meta.put({ key: SERVER_KEY, value: server })
 }
 
 /**
