@@ -19,8 +19,9 @@ enum class Area(val screen: String) {
 
 /** `usualDays` is how long a task waits before it is done. */
 class TaskFacts(val done: Int, val dated: Int, val onTime: Int, val overdue: Int, val open: Int, val usualDays: Double?)
-/** `times` is each time of day with its percent taken. */
-class MedRate(val title: String, val taken: Int, val due: Int, val times: List<Pair<String, Int>>)
+/** One time of day of a medicine: how many of its doses were ticked, of how many due. */
+class SlotRate(val time: String, val taken: Int, val due: Int) { val percent get() = (taken * 100.0 / due).roundToInt() }
+class MedRate(val title: String, val times: List<SlotRate>) { val taken = times.sumOf { it.taken }; val due = times.sumOf { it.due } }
 /** Percent done of what was due; null when nothing was. */
 class HabitRate(val habit: Habit, val now: Int?, val before: Int?)
 /** `perWeek` is kg a week; `goalOn` is when the goal would be met at that pace. */
@@ -128,12 +129,15 @@ class Areas(val s: Snapshot, val from: DateKey, val to: DateKey, val today: Date
             // Days logged from before it was added count too.
             val since = listOfNotNull(dateKeyOf(m.long("createdAt") ?: 0), taken.filter { it.first == m.id }.minOfOrNull { it.second }).min()
             val days = base.days.filter { it >= since }
+            // When a time was added is not kept. One first ticked after the others was there by its first tick, and by the last change to the medicine.
+            val changed = dateKeyOf(m.updatedAt).takeIf { m.updatedAt > (m.long("createdAt") ?: 0) }
+            val ticked = s.live("medLogs").filter { it.bool("taken") == true && it.str("medicationId") == m.id }.groupBy { it.int("slot") }.mapValues { (_, r) -> r.minOf { it.date } }
             val slots = m.times.mapIndexed { i, time ->
-                val due = days.filter { d -> Triple(m.id, d, i) in taken || d < today }
-                Triple(time, due.count { Triple(m.id, it, i) in taken }, due.size)
-            }
-            val due = slots.sumOf { it.third }
-            if (due == 0) null else MedRate(m.medTitle, slots.sumOf { it.second }, due, slots.filter { it.third > 0 }.map { (t, n, of) -> t to (n * 100.0 / of).roundToInt() })
+                val began = if (changed == null || ticked.isEmpty() || ticked[i] == ticked.values.min()) since else listOfNotNull(ticked[i], changed).min()
+                val due = days.filter { it >= began }.filter { d -> Triple(m.id, d, i) in taken || d < today }
+                SlotRate(time, due.count { Triple(m.id, it, i) in taken }, due.size)
+            }.filter { it.due > 0 }
+            if (slots.isEmpty()) null else MedRate(m.medTitle, slots)
         }
     }
     /** Percent of all doses due that were taken. */

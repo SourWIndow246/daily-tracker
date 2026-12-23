@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -48,7 +49,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val SPANS = listOf(7 to "7 days", 30 to "30 days", 90 to "90 days", 365 to "Year")
-private const val TOP_TIPS = 4
+/** One suggestion to start with; the rest open under it. */
+private const val TOP_TIPS = 1
 val WORKOUTS = listOf("Walk", "Run", "Gym", "Yoga", "Cycle", "Sport", "Other")
 val INTENSITIES = listOf(1 to "Light", 2 to "Moderate", 3 to "Hard")
 private fun percent(n: Double) = "${Math.round(n * 100)}%"
@@ -86,6 +88,7 @@ fun TrendsScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
         }
     }
     val views = listOf<Area?>(null) + (ready?.heads.orEmpty().map { it.area } + listOfNotNull(view)).distinct()
+    val kept = rememberSaveableStateHolder()
     BackHandler(view != null) { view = null }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
@@ -95,18 +98,17 @@ fun TrendsScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { SpanChips(span) { span = it } }
         val r = ready
         val st = standing
-        AnimatedContent(view, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "view") { v ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (r != null && st != null) {
-                    if (v == null) Overview(r, st, open) { view = it }
-                    else if (v == Area.Money) MoneyStudyView(r.money, data.settings.weekStartsOn, MoneySide.Spending, st.tips.filter { it.area == v }, open)
-                    else {
-                        AreaView(v, r.now, r.before, today) { workout = it }
-                        TipsPanel("Suggestions", st.tips.filter { it.area == v }, 3, open)
-                    }
+        // Drawn once there is something to show, so that coming back finds the page where it was left.
+        if (r != null && st != null) AnimatedContent(view, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "view") { v ->
+            kept.SaveableStateProvider(v?.name ?: "Overview") { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (v == null) Overview(r, st, span, open) { view = it }
+                else if (v == Area.Money) MoneyStudyView(r.money, data.settings.weekStartsOn, MoneySide.Spending, st.tips.filter { it.area == v }, open)
+                else {
+                    AreaView(v, r.now, r.before, today) { workout = it }
+                    TipsPanel("Suggestions", st.tips.filter { it.area == v }, 3, open)
                 }
                 Spacer(Modifier.height(16.dp))
-            }
+            } }
         }
     }
     workout?.let { id ->
@@ -116,11 +118,15 @@ fun TrendsScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
 }
 
 @Composable
-private fun Overview(r: Ready, st: Standing, open: (String) -> Unit, onArea: (Area) -> Unit) {
+private fun Overview(r: Ready, st: Standing, span: Int, open: (String) -> Unit, onArea: (Area) -> Unit) {
     if (st.tips.isEmpty()) Panel("Suggestions") { Muted("Nothing to suggest right now. Keep logging, and ideas from your own days will show here.") }
     else TipsPanel("Suggestions", st.tips, TOP_TIPS, open, onArea)
-    Above("Every part of your day")
-    Sheaf(r.heads) { h -> GoRow(h.area.name, iconOf(h.area), h.value, h.note) { onArea(h.area) } }
+    Column(Modifier.padding(top = 8.dp)) {
+        Above("Every part of your day")
+        // Said once here instead of on every line.
+        if (r.heads.any { it.note.orEmpty().endsWith(VS_PREVIOUS) }) Muted("Compared with the ${if (span == 365) "year" else "$span days"} before", Modifier.padding(start = 2.dp))
+    }
+    Sheaf(r.heads) { h -> GoRow(h.area.name, iconOf(h.area), h.value, h.note?.removeSuffix(VS_PREVIOUS)) { onArea(h.area) } }
     st.recap?.let { (month, n) -> RecapCard(month, "$n days logged. See how it went.", open) }
     AffectsCard(st.affects)
     Panel("Your year", side = "Each square is a day. ${if (isDarkNow()) "Brighter" else "Darker"} means a fuller day.") { DayGrid(st.scores) }
@@ -168,7 +174,7 @@ private fun AffectsCard(r: Affects) {
                     }
                 }
             }
-            Muted("How this is worked out. $AFFECTS_EXPLAINED", Modifier.padding(top = 8.dp))
+            AnimatedVisibility(opened != null) { Muted("How this is worked out. $AFFECTS_EXPLAINED", Modifier.padding(top = 8.dp)) }
         }
     }
 }

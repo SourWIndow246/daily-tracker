@@ -27,8 +27,8 @@ class Flower(val id: String, val color: Color, val open: Boolean)
 
 /** A flower for each habit along the near hill: a sprout until it is done, then it springs open. They sway while on screen. */
 @Composable
-fun Flowers(flowers: List<Flower>, bright: Boolean, modifier: Modifier) {
-    val time = gentleClock(60)
+fun Flowers(flowers: List<Flower>, bright: Boolean, modifier: Modifier, seen: () -> Boolean) {
+    val time = gentleClock(99, seen)
     val growth = flowers.map { f -> key(f.id) { animateFloatAsState(if (f.open) 1f else 0f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessVeryLow), label = "flower") } }
     val said = if (flowers.isEmpty()) "" else "${flowers.count { it.open }} of ${flowers.size} habits in bloom"
     Canvas(modifier.clearAndSetSemantics { if (said.isNotEmpty()) contentDescription = said }) { bed(flowers, bright, time.value) { growth[it].value } }
