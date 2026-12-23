@@ -54,9 +54,9 @@ val INTENSITIES = listOf(1 to "Light", 2 to "Moderate", 3 to "Hard")
 private fun percent(n: Double) = "${Math.round(n * 100)}%"
 
 /** The chosen period and the one before it, worked out off the main thread before anything is shown, so nothing jumps. */
-private class Ready(val now: Areas, val before: Areas, val money: MoneyStudy, val heads: List<Headline>, val best: Int?)
+private class Ready(val now: Areas, val before: Areas, val money: MoneyStudy, val heads: List<Headline>)
 /** What does not depend on the chosen period. */
-private class Standing(val streaks: List<Pair<Habit, Int>>, val scores: Map<DateKey, Double?>, val recap: Pair<String, Int>?, val affects: Affects, val tips: List<Tip>)
+private class Standing(val streaks: List<Pair<Habit, Int>>, val scores: Map<DateKey, Double?>, val best: Int?, val recap: Pair<String, Int>?, val affects: Affects, val tips: List<Tip>)
 
 @Composable
 fun SpanChips(span: Int, onPick: (Int) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -74,14 +74,15 @@ fun TrendsScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
         value = withContext(Dispatchers.Default) {
             val now = Areas(data, today.plusDays(1 - span), today, today)
             val before = now.before()
-            Ready(now, before, studyMoney(data, span, today), headlines(now, before), now.base.bestWeekday())
+            Ready(now, before, studyMoney(data, span, today), headlines(now, before))
         }
     }
     val standing by produceState<Standing?>(null, data, today) {
         value = withContext(Dispatchers.Default) {
             val year = Trends(data, today.weekStart(data.settings.weekStartsOn).plusDays(-52 * 7), today)
             val affects = affectsOf(data, today.plusDays(1 - AFFECTS_DAYS), today)
-            Standing(topStreaks(data, today), year.days.associateWith(year::score), recapMonth(data, today)?.let { it to daysLogged(data, it) }, affects, suggestions(data, today, affects.findings))
+            val scores = year.days.associateWith(year::score)
+            Standing(topStreaks(data, today), scores, bestWeekday(scores, today), recapMonth(data, today)?.let { it to daysLogged(data, it) }, affects, suggestions(data, today, affects.findings))
         }
     }
     val views = listOf<Area?>(null) + (ready?.heads.orEmpty().map { it.area } + listOfNotNull(view)).distinct()
@@ -132,7 +133,7 @@ private fun Overview(r: Ready, st: Standing, open: (String) -> Unit, onArea: (Ar
             }
         }
     }
-    r.best?.let { Panel("Best day of the week") { Text("${weekdayName(it)}s go best for you in this period.") } }
+    st.best?.let { Panel("Best day of the week") { Text("${weekdayName(it)}s have gone best for you over the last 90 days.") } }
 }
 
 /** Patterns across the last 90 days in plain words. Touch one for its numbers. */

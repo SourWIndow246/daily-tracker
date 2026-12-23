@@ -103,9 +103,9 @@ fun WeightImport(app: DailyApp, data: Snapshot, chosen: String?, choose: (String
                 try {
                     // Against what is stored now, all or nothing.
                     val added = app.store.edit {
-                        newWeights(file.rows, live("weightLogs")).onEach { r -> create("weightLogs", "date" to r.date, "weightKg" to r.kg, "time" to (r.time ?: Unset), "source" to "import") }.size
+                        newWeights(file.rows, live("weightLogs")).map { r -> create("weightLogs", "date" to r.date, "weightKg" to r.kg, "time" to (r.time ?: Unset), "source" to "import").id }
                     }
-                    app.say(if (added == 0) "Nothing new to import." else "Imported ${n(added, "weight")}")
+                    if (added.isEmpty()) app.say("Nothing new to import.") else app.say("Imported ${n(added.size, "weight")}") { added.forEach { remove("weightLogs", it) } }
                     app.syncSoon()
                 } catch (e: Exception) { app.say("The import failed and nothing was changed.") }
             }

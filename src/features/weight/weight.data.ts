@@ -1,5 +1,5 @@
 import { db } from '@/core/db'
-import { buildRow, create } from '@/core/repo'
+import { buildRow, create, remove, update } from '@/core/repo'
 import { syncBus } from '@/core/syncBus'
 import type { DateKey, WeightLog } from '@/core/types'
 import { planImport, type ImportRow } from './weight.import'
@@ -19,6 +19,30 @@ export function addWeight(input: WeightInput): Promise<WeightLog> {
     ...(input.time ? { time: input.time } : {}),
     ...(input.note?.trim() ? { note: input.note.trim() } : {}),
     source: 'manual',
+  })
+}
+
+/**
+ * Changes a weigh-in. A corrected reading from Health Connect becomes the person's own entry, and
+ * the reading itself stays behind as deleted: changed in place, the phone would find its reading
+ * missing and add it again.
+ */
+export async function changeWeight(row: WeightLog, input: WeightInput): Promise<void> {
+  const hundredths = (kg: number) => Math.round(kg * 100)
+  const moved =
+    input.date !== row.date ||
+    input.time !== row.time ||
+    hundredths(input.weightKg) !== hundredths(row.weightKg)
+  if (row.source === 'health-connect' && moved) {
+    await addWeight(input)
+    await remove('weightLogs', row.id)
+    return
+  }
+  await update('weightLogs', row.id, {
+    date: input.date,
+    weightKg: input.weightKg,
+    time: input.time,
+    note: input.note,
   })
 }
 

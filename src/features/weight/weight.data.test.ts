@@ -4,7 +4,7 @@ import { TrackerDB, db } from '@/core/db'
 import { create, remove, restore, update } from '@/core/repo'
 import { syncBus } from '@/core/syncBus'
 import { toKey } from '@/core/dates'
-import { addWeight, countDuplicates, importWeights } from './weight.data'
+import { addWeight, changeWeight, countDuplicates, importWeights } from './weight.data'
 import type { ImportRow } from './weight.import'
 import { parseWeightFile } from './weight.import'
 
@@ -40,6 +40,32 @@ describe('weightLogs repo', () => {
     await expect(addWeight({ date: '2026-3-4', weightKg: 70 })).rejects.toThrow()
     await expect(addWeight({ date: '2026-03-04', weightKg: 70, time: '7:00' })).rejects.toThrow()
     expect(await db.weightLogs.count()).toBe(0)
+  })
+
+  it('keeps a changed Health Connect reading as your own, so the phone does not add it again', async () => {
+    const r = await create('weightLogs', {
+      date: '2026-03-04',
+      time: '07:10',
+      weightKg: 83.4,
+      source: 'health-connect',
+    })
+    await changeWeight(r, { date: r.date, time: r.time, weightKg: 83.4, note: 'After a run' })
+    expect(await db.weightLogs.get(r.id)).toMatchObject({
+      source: 'health-connect',
+      deletedAt: null,
+    })
+    await changeWeight(r, { date: r.date, time: r.time, weightKg: 73.4 })
+    expect((await db.weightLogs.get(r.id))?.deletedAt).not.toBeNull()
+    const live = (await db.weightLogs.toArray()).filter((w) => w.deletedAt === null)
+    expect(live).toHaveLength(1)
+    expect(live[0]).toMatchObject({ weightKg: 73.4, time: '07:10', source: 'manual' })
+  })
+
+  it('changes your own weigh-in in place', async () => {
+    const r = await addWeight({ date: '2026-03-04', weightKg: 72.4 })
+    await changeWeight(r, { date: '2026-03-03', weightKg: 72 })
+    expect(await db.weightLogs.count()).toBe(1)
+    expect(await db.weightLogs.get(r.id)).toMatchObject({ date: '2026-03-03', weightKg: 72 })
   })
 
   it('edits, soft-deletes and restores the same row (the Undo path)', async () => {

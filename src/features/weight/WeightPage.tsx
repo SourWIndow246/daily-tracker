@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Minus, Plus, RotateCcw, Scale, Upload } from 'lucide-react'
 import { useSelectedDate } from '@/app/selectedDate'
 import { addDays, todayKey } from '@/core/dates'
-import { update, useRows } from '@/core/repo'
+import { useRows } from '@/core/repo'
 import { useSettings } from '@/core/settings'
 import type { WeightLog } from '@/core/types'
 import { ChartFigure } from '@/features/health/ChartFigure'
@@ -19,6 +19,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { Stat } from '@/ui/Stat'
 import { useToast } from '@/ui/Toast'
 import { ImportWeightSheet } from './ImportWeightSheet'
+import { changeWeight } from './weight.data'
 import { WeightForm } from './WeightForm'
 import { RecentWeights } from './RecentWeights'
 import { ZoomSurface } from './ZoomSurface'
@@ -256,12 +257,7 @@ export default function WeightPage() {
             submitLabel="Save changes"
             onSubmit={async (v) => {
               try {
-                await update('weightLogs', editing.id, {
-                  date: v.date,
-                  weightKg: v.weightKg,
-                  time: v.time,
-                  note: v.note,
-                })
+                await changeWeight(editing, v)
               } catch {
                 toast({ message: 'Could not save the change.', tone: 'error' })
                 return

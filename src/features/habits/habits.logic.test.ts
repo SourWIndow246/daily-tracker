@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Habit, HabitLog } from '@/core/types'
-import { toKey } from '@/core/dates'
+import { addDays, toKey } from '@/core/dates'
 import {
   bestStreak,
   completionRate,
@@ -137,9 +137,23 @@ describe('completionRate', () => {
     const l = logs('2026-03-03', '2026-03-04')
     expect(completionRate(h, l, '2026-03-01', '2026-03-04')).toBe(1)
   })
-  it('is 0 when the range ends before creation or is empty', () => {
-    expect(completionRate(habit(), [], '2025-01-01', '2025-01-10')).toBe(0)
-    expect(completionRate(habit(), [], '2026-03-05', '2026-03-01')).toBe(0)
+  it('is null, not 0, when the range ends before creation or is empty', () => {
+    expect(completionRate(habit(), [], '2025-01-01', '2025-01-10')).toBeNull()
+    expect(completionRate(habit(), [], '2026-03-05', '2026-03-01')).toBeNull()
+  })
+  it('weekly: a week only partly in the range, or still running, does not lower it', () => {
+    // Three a week, every week, from Monday 2 February to Tuesday 10 March.
+    const l = logs(
+      ...['2026-02-02', '2026-02-09', '2026-02-16', '2026-02-23', '2026-03-02'].flatMap((w) => [
+        w,
+        addDays(w, 2),
+        addDays(w, 4),
+      ]),
+      '2026-03-09',
+    )
+    expect(completionRate(weekly(3), l, '2026-03-04', '2026-03-10')).toBe(1)
+    expect(completionRate(weekly(3), l, '2026-02-09', '2026-03-10')).toBe(1)
+    expect(completionRate(weekly(3), l, '2026-03-10', '2026-03-10')).toBeNull()
   })
   it('weekly: counts done days against the weekly target, capped per week', () => {
     // Range = exactly one Mon-Sun week, target 4, 2 done -> 0.5; extra done are capped.

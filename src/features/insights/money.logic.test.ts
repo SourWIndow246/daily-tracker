@@ -278,6 +278,27 @@ describe('budgetMonth', () => {
     expect(m.rows[0]?.projected).toBe(20310)
     expect(m.rows[0]?.projectedOver).toBe(false)
   })
+  it('adds repeating payments still to come this month', () => {
+    const rent = {
+      ...row(),
+      amount: 10000,
+      category: 'Home',
+      dayOfMonth: 25,
+      startMonth: '2026-03',
+      active: true,
+    }
+    const spent = [exp('2026-03-02', 1000, 'Home')]
+    const at = (r: typeof rent) =>
+      budgetMonth([budget('Home', 12000)], spent, today, [r]).rows[0]?.projected
+    expect(at(rent)).toBe(13100)
+    expect(at({ ...rent, active: false })).toBe(3100)
+    expect(at({ ...rent, dayOfMonth: 5 })).toBe(3100)
+    expect(at({ ...rent, category: 'Food' })).toBe(3100)
+  })
+  it('does not turn one big payment into a daily pace', () => {
+    const m = budgetMonth([budget('Home', 20000)], [exp('2026-03-02', 18000, 'Home')], '2026-03-03')
+    expect(m.rows[0]?.projected).toBe(18000)
+  })
   it('flags near, over, and a projected overrun', () => {
     const m = budgetMonth(
       [budget('Food', 1000), budget('Fun', 1000), budget('Bills', 10000)],

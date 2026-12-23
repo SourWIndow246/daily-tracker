@@ -308,9 +308,9 @@ describe('completionRate with neutral days', () => {
     const p = [pause(WED4, SUN8)]
     expect(completionRate(plain, l, MON2, SUN8, 1, neutralFor(plain, l, p))).toBe(1)
   })
-  it('is 0 when every day is neutral', () => {
+  it('is null when every day is neutral', () => {
     const p = [pause(MON2, SUN8)]
-    expect(completionRate(habit(), [], MON2, SUN8, 1, neutralFor(habit(), [], p))).toBe(0)
+    expect(completionRate(habit(), [], MON2, SUN8, 1, neutralFor(habit(), [], p))).toBeNull()
   })
   it('weekly: scaled target per week, neutral weeks dropped', () => {
     const w = weekly(3)

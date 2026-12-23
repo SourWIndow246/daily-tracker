@@ -3655,7 +3655,7 @@
     "date": "2026-09-24",
     "bedTime": "23:00",
     "wakeTime": "07:00",
-    "hours": 6.4,
+    "hours": 6.33,
     "quality": 3
    },
    {
@@ -8204,6 +8204,138 @@
     "body": "A few  words\nabout day 83"
    }
   ],
+  "naps": [
+   {
+    "id": "00000000-0000-7000-8000-000000000602",
+    "userId": null,
+    "createdAt": 1790661600000,
+    "updatedAt": 1790661600000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-09-29",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000603",
+    "userId": null,
+    "createdAt": 1791439200000,
+    "updatedAt": 1791439200000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-10-08",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000604",
+    "userId": null,
+    "createdAt": 1792303200000,
+    "updatedAt": 1792303200000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-10-18",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000605",
+    "userId": null,
+    "createdAt": 1793080800000,
+    "updatedAt": 1793080800000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-10-27",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000606",
+    "userId": null,
+    "createdAt": 1793858400000,
+    "updatedAt": 1793858400000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-11-05",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000607",
+    "userId": null,
+    "createdAt": 1794722400000,
+    "updatedAt": 1794722400000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-11-15",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000608",
+    "userId": null,
+    "createdAt": 1795500000000,
+    "updatedAt": 1795500000000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-11-24",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000609",
+    "userId": null,
+    "createdAt": 1796277600000,
+    "updatedAt": 1796277600000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-12-03",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000610",
+    "userId": null,
+    "createdAt": 1797055200000,
+    "updatedAt": 1797055200000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-12-12",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000611",
+    "userId": null,
+    "createdAt": 1797919200000,
+    "updatedAt": 1797919200000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-12-22",
+    "minutes": 30
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000612",
+    "userId": null,
+    "createdAt": 1790229600000,
+    "updatedAt": 1790229600000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-09-24",
+    "minutes": 20
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000613",
+    "userId": null,
+    "createdAt": 1790229600000,
+    "updatedAt": 1790229600000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-09-24",
+    "minutes": 20
+   },
+   {
+    "id": "00000000-0000-7000-8000-000000000614",
+    "userId": null,
+    "createdAt": 1797919200000,
+    "updatedAt": 1797919200000,
+    "deletedAt": null,
+    "dirty": 0,
+    "date": "2026-12-22",
+    "minutes": 45
+   }
+  ],
   "budgets": [
    {
     "id": "00000000-0000-7000-8000-000000000004",
@@ -8268,21 +8400,21 @@
     "id": "sleep-7:mood",
     "factorId": "sleep-7",
     "outcomeId": "mood",
-    "sentence": "On days you slept 7 hours or more, your mood was 1.5 higher.",
+    "sentence": "On days you slept 7 hours or more, your mood was 1.3 higher.",
     "higher": true,
-    "diff": 1.5194805194805197,
-    "strength": 2.8473137754487534,
+    "diff": 1.3322422258592472,
+    "strength": 2.0434117217944046,
     "p": 0.0004997501249375312,
     "yes": {
      "label": "Slept 7 hours or more",
-     "n": 42,
-     "mean": 4.428571428571429,
-     "text": "4.4 out of 5"
+     "n": 47,
+     "mean": 4.25531914893617,
+     "text": "4.3 out of 5"
     },
     "no": {
      "label": "Slept less than 7 hours",
-     "n": 44,
-     "mean": 2.909090909090909,
+     "n": 39,
+     "mean": 2.923076923076923,
      "text": "2.9 out of 5"
     }
    }
@@ -8313,7 +8445,7 @@
     },
     {
      "id": "sleep",
-     "big": "7 h 09 min",
+     "big": "7 h 12 min",
      "caption": "average night",
      "detail": "Across 30 nights you logged."
     },
@@ -8379,7 +8511,7 @@
     },
     {
      "id": "sleep",
-     "big": "6 h 59 min",
+     "big": "7 h 02 min",
      "caption": "average night",
      "detail": "Across 29 nights you logged."
     },
@@ -8445,7 +8577,7 @@
     },
     {
      "id": "sleep",
-     "big": "7 h 00 min",
+     "big": "7 h 07 min",
      "caption": "average night",
      "detail": "Across 21 nights you logged."
     },

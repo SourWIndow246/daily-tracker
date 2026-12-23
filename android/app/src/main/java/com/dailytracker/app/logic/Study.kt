@@ -50,7 +50,12 @@ class Study(val days: List<DayValue>, val goal: Double? = null) {
     /** The weekday with the highest and the lowest mean; null when they hardly differ or several share it. */
     val best: Int? = if (uneven) only(weekdays.values.max()) else null
     val worst: Int? = if (uneven) only(weekdays.values.min()) else null
-    private fun only(mean: Double) = weekdays.filterValues { it == mean }.keys.singleOrNull()
+
+    /** Named only when it stands apart from the other days by more than chance: one odd day does not make a habit. */
+    private fun only(mean: Double): Int? = weekdays.filterValues { it == mean }.keys.singleOrNull()?.takeIf { day ->
+        val (on, off) = days.partition { it.first.weekday() == day }.let { (a, b) -> a.map { it.second } to b.map { it.second } }
+        abs(on.average() - off.average()) >= 2 * sqrt(spreadOf(on) / on.size + spreadOf(off) / off.size)
+    }
 
     /** The later half against the earlier one; null with too few days to tell. */
     val drift: Drift? = if (values.size < DRIFT_DAYS) null else {
@@ -66,8 +71,8 @@ class Study(val days: List<DayValue>, val goal: Double? = null) {
 fun filled(byDay: Map<DateKey, Double>, from: DateKey, to: DateKey): List<DayValue> =
     generateSequence(from) { it.plusDays(1) }.takeWhile { it <= to }.map { it to (byDay[it] ?: 0.0) }.toList()
 
-/** Whether logging had begun by about the start of the `span` days before `from`. */
-fun coversBefore(first: DateKey?, from: DateKey, span: Int): Boolean = first != null && first <= from.plusDays(-span + span / 5)
+/** Whether logging had begun by the start of the `span` days before `from`, give or take a day. */
+fun coversBefore(first: DateKey?, from: DateKey, span: Int): Boolean = first != null && first <= from.plusDays(-span + 1)
 
 /** The usual time of day in minutes, and how far off it a day typically is. Works across midnight. */
 fun usualTime(times: List<String>): Pair<Int, Int>? {

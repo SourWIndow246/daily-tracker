@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { insightsFor, type AffectsData } from '@/features/insights/affects.logic'
 import { buildRecap } from '@/features/insights/recap.logic'
 import { recapSlides } from '@/features/insights/recap.slides'
+import { withNaps } from '@/features/health/naps.logic'
 import {
   boundaryIndex,
   celestialPosition,
@@ -19,7 +20,11 @@ import {
   type ParseOptions,
 } from '@/features/weight/weight.import'
 import { addDays } from '@/core/dates'
-import type { Budget, JournalEntry } from '@/core/types'
+import type { Budget, JournalEntry, Nap } from '@/core/types'
+
+// Files hold moments in time; both sides read them in the same time zone. Set before the imports
+// above are evaluated: a date formatter keeps the zone it was made in.
+vi.hoisted(() => vi.stubEnv('TZ', 'Asia/Kolkata'))
 
 /*
  * The Android app has its own copy, in Kotlin, of the rules below. This writes down the web app's
@@ -79,7 +84,11 @@ function weightSamples() {
 }
 
 /** Ninety days with real patterns in them, and some noise, the same every time. */
-function sampleData(): AffectsData & { journal: JournalEntry[]; budgets: Budget[] } {
+function sampleData(): AffectsData & {
+  journal: JournalEntry[]
+  budgets: Budget[]
+  naps: Nap[]
+} {
   let seed = 7
   const rand = () => {
     seed = (seed * 1103515245 + 12345) % 2147483648
@@ -118,6 +127,7 @@ function sampleData(): AffectsData & { journal: JournalEntry[]; budgets: Budget[
     badHabitLogs: [],
     tasks: [],
     journal: [],
+    naps: [],
     budgets: [{ ...base('2026-10-01'), category: 'Food', monthlyLimit: 9_000_000 }],
   }
   for (let i = 0; i < 90; i++) {
@@ -159,13 +169,26 @@ function sampleData(): AffectsData & { journal: JournalEntry[]; budgets: Budget[
     if (rand() < 0.3)
       d.journal.push({ ...base(date), date, body: 'A few  words\nabout day ' + String(i) })
   }
+  // Naps are placed by hand, so the numbers above stay what they were.
+  const nap = (date: string, minutes: number) => d.naps.push({ ...base(date), date, minutes })
+  d.sleepLogs.forEach((n, i) => {
+    if (i % 9 === 4) nap(n.date, 30)
+  })
+  // A night that reaches 7 hours only with both naps, and only once the sum is rounded.
+  const short = d.sleepLogs.find((n) => n.hours > 6.2 && n.hours < 6.5)
+  if (short) {
+    short.hours = 6.33
+    nap(short.date, 20)
+    nap(short.date, 20)
+  }
+  nap(TODAY, 45)
   return d
 }
 
 test('the samples both apps must agree on', async () => {
-  // Files hold moments in time; both sides read them in the same time zone.
-  vi.stubEnv('TZ', 'Asia/Kolkata')
-  const data = sampleData()
+  const tables = sampleData()
+  // As the app does: nights are read with their naps added.
+  const data = { ...tables, sleepLogs: withNaps(tables.sleepLogs, tables.naps) }
   const found = insightsFor(addDays(TODAY, -89), TODAY, data, { waterGoal: 8 })
   expect(found.findings.length).toBeGreaterThan(2)
   const recap = (month: string) => {
@@ -205,7 +228,7 @@ test('the samples both apps must agree on', async () => {
     today: TODAY,
     weights: weightSamples(),
     cells: cells.map((c) => [c, parseWeightCell(c)]),
-    tables: data,
+    tables,
     affects: found,
     recaps: ['2026-10', '2026-11', '2026-12'].map(recap),
     weather: [0, 1, 2, 3, 45, 48, 51, 57, 61, 65, 71, 77, 80, 82, 86, 95, 99, 42].map((c) => [

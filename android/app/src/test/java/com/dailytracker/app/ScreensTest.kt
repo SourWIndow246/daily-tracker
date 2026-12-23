@@ -103,15 +103,41 @@ class ScreensTest {
     @Test fun `the rate starts when the habit did and leaves rest out`() = runBlocking {
         now = at("2026-12-19")
         add(); done("2026-12-19", "2026-12-20")
-        assertEquals(0.5, habit.rate("2026-11-23", DAY, 1), 0.0)
+        assertEquals(0.5, habit.rate("2026-11-23", DAY, 1)!!, 0.0)
         store.edit { setRest(habit, "2026-12-21", true) }
-        assertEquals(2 / 3.0, habit.rate("2026-11-23", DAY, 1), 1e-9)
+        assertEquals(2 / 3.0, habit.rate("2026-11-23", DAY, 1)!!, 1e-9)
     }
 
     @Test fun `extra days in a week do not lift a weekly rate over full`() = runBlocking {
         now = at("2026-12-14")
         add(input(perWeek = 2)); done("2026-12-14", "2026-12-15", "2026-12-16")
-        assertEquals(0.5, habit.rate("2026-12-14", DAY, 1), 0.0)
+        assertEquals("the week still running is not held against it", 1.0, habit.rate("2026-12-14", DAY, 1)!!, 0.0)
+    }
+
+    @Test fun `a weekly habit kept every week reads as fully kept, over any days`() = runBlocking {
+        now = at("2026-10-05")
+        add(input(perWeek = 3))
+        // Every Monday, Wednesday and Friday up to Monday the 21st.
+        done(*(0..11).flatMap { w -> listOf(0, 2, 4).map { "2026-10-05".plusDays(w * 7 + it) } }.filter { it <= "2026-12-21" }.toTypedArray())
+        assertEquals(1.0, habit.rate("2026-12-17", "2026-12-22", 1)!!, 0.0)
+        assertEquals(1.0, habit.rate("2026-12-10", "2026-12-16", 1)!!, 0.0)
+        assertEquals(1.0, habit.rate("2026-11-24", "2026-12-22", 1)!!, 0.0)
+        assertNull("no whole week yet, and nothing done in it", habit.rate("2026-12-22", "2026-12-22", 1))
+    }
+
+    @Test fun `a week that fell short counts`() = runBlocking {
+        now = at("2026-12-07")
+        add(input(perWeek = 2)); done("2026-12-07", "2026-12-14", "2026-12-15")
+        assertEquals(0.75, habit.rate("2026-12-07", "2026-12-20", 1)!!, 0.0)
+    }
+
+    @Test fun `a habit with nothing due has no rate, not zero`() = runBlocking {
+        now = at("2026-12-01")
+        add()
+        store.edit { create("pauses", "from" to "2026-12-10", "until" to "2026-12-22") }
+        assertNull(habit.rate("2026-12-16", DAY, 1))
+        assertNull("before it began", habit.rate("2026-11-01", "2026-11-05", 1))
+        assertEquals(0.0, habit.rate("2026-12-01", "2026-12-05", 1)!!, 0.0)
     }
 
     @Test fun `week progress counts this week against its target`() = runBlocking {

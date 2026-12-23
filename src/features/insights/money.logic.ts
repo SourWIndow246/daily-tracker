@@ -1,7 +1,7 @@
 import { fromKey, rangeKeys } from '@/core/dates'
 import type { Budget, DateKey, Expense, Income, RecurringExpense } from '@/core/types'
 import { budgetStatus, totalsByCategory, type BudgetStatus } from '@/features/money/logic'
-import { daysInMonth, monthOf } from '@/features/money/recurring.logic'
+import { daysInMonth, monthOf, nextPostingDate } from '@/features/money/recurring.logic'
 import { previousRange, type DateRange } from './insights.logic'
 
 /** Rows only count when they are live and dated inside the range. */
@@ -220,18 +220,29 @@ export function budgetMonth(
   budgets: readonly Budget[],
   expenses: readonly Expense[],
   today: DateKey,
+  recurrings: readonly RecurringExpense[] = [],
 ): BudgetMonth {
   const month = monthOf(today)
   const dim = daysInMonth(month)
   const dayOfMonth = Number(today.slice(8, 10))
   const spentBy = new Map<string, number>()
   // Recurring payments (rent, subscriptions) land once a month, so they are a fixed amount,
-  // not part of the daily pace the projection extends to month end.
+  // not part of the daily pace the projection extends to month end. Neither is one payment of
+  // half the limit or more.
+  const limitOf = new Map(budgets.map((b) => [b.category, b.monthlyLimit]))
   const fixedBy = new Map<string, number>()
   for (const e of expenses) {
     if (e.deletedAt !== null || monthOf(e.date) !== month || e.date > today) continue
     spentBy.set(e.category, (spentBy.get(e.category) ?? 0) + e.amount)
-    if (e.recurringId) fixedBy.set(e.category, (fixedBy.get(e.category) ?? 0) + e.amount)
+    if (e.recurringId || e.amount * 2 >= (limitOf.get(e.category) ?? Infinity))
+      fixedBy.set(e.category, (fixedBy.get(e.category) ?? 0) + e.amount)
+  }
+  // Recurring payments still to come this month.
+  const aheadBy = new Map<string, number>()
+  for (const r of recurrings) {
+    const next = nextPostingDate(r, today, expenses)
+    if (next !== null && monthOf(next) === month)
+      aheadBy.set(r.category, (aheadBy.get(r.category) ?? 0) + r.amount)
   }
   const rows = budgets
     .filter((b) => b.deletedAt === null && b.monthlyLimit > 0)
@@ -241,7 +252,9 @@ export function budgetMonth(
       const projected =
         dayOfMonth < MIN_PROJECTION_DAYS
           ? null
-          : fixed + Math.round(((spent - fixed) / dayOfMonth) * dim)
+          : fixed +
+            (aheadBy.get(b.category) ?? 0) +
+            Math.round(((spent - fixed) / dayOfMonth) * dim)
       return {
         id: b.id,
         category: b.category,

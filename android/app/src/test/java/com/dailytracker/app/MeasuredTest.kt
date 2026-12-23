@@ -24,6 +24,35 @@ class MeasuredTest {
         assertEquals("a corrected watch falls back to the phone", 4000 to "phone-sensor", steps)
     }
 
+    @Test fun `a corrected weigh-in stays corrected`() = runBlocking {
+        val read = listOf(WeighIn(ms("2026-12-21T07:10:00Z"), 0, 71.0))
+        fun one() = snap.live("weightLogs").single().let { Triple(it.str("date"), it.num("weightKg"), it.str("source")) }
+        store.edit { addWeighIns(read) }
+        store.edit { changeWeight(snap.live("weightLogs").single(), 71.0, "2026-12-21", "After a run") }
+        assertEquals("a note alone keeps the reading", Triple("2026-12-21", 71.0, "health-connect"), one())
+        store.edit { changeWeight(snap.live("weightLogs").single(), 70.0, "2026-12-21", "") }
+        store.edit { addWeighIns(read) }
+        assertEquals(Triple("2026-12-21", 70.0, "manual"), one())
+        assertEquals("07:10", snap.live("weightLogs").single().str("time"))
+        store.edit { changeWeight(snap.live("weightLogs").single(), 70.0, DAY, "") }
+        store.edit { addWeighIns(read) }
+        assertEquals(Triple(DAY, 70.0, "manual"), one())
+    }
+
+    @Test fun `a weight typed today is newer than this morning's reading`() = runBlocking {
+        store.edit { addWeighIns(listOf(WeighIn(ms("2026-12-22T07:00:00Z"), 0, 71.0))) }
+        store.edit { logWeight(70.4, DAY, "", "19:30") }
+        assertEquals(70.4, dailyWeights(snap.live("weightLogs")).single().kg, 0.0)
+    }
+
+    @Test fun `a weigh-in moved to another day stays there`() = runBlocking {
+        val read = listOf(WeighIn(ms("2026-12-21T07:10:00Z"), 0, 71.0))
+        store.edit { addWeighIns(read) }
+        store.edit { changeWeight(snap.live("weightLogs").single(), 71.0, "2026-12-20", "") }
+        store.edit { addWeighIns(read) }
+        assertEquals("2026-12-20", snap.live("weightLogs").single().str("date"))
+    }
+
     @Test fun `steps typed by hand are never replaced`() = runBlocking {
         store.edit { create("stepLogs", "date" to DAY, "steps" to 100, "source" to "manual") }
         store.edit { addSteps(DAY, 9000, fromPhone = false) }

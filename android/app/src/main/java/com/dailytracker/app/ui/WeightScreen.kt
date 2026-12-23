@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dailytracker.app.DailyApp
+import java.time.LocalTime
 import com.dailytracker.app.core.*
 import com.dailytracker.app.logic.*
 
@@ -113,8 +114,7 @@ fun WeightForm(app: DailyApp, data: Snapshot, row: Row?, date: DateKey, sheet: S
     Button({
         tried = true
         if (kg != null) {
-            val fields = arrayOf("weightKg" to kg, "date" to day, "note" to noteOf(note))
-            app.edit { if (row == null) create("weightLogs", *fields, "source" to "manual") else update("weightLogs", row.id, *fields) }
+            app.edit { if (row == null) logWeight(kg, day, note, if (day == todayKey()) LocalTime.now().toString().take(5) else null) else changeWeight(row, kg, day, note) }
             sheet.close()
         }
     }, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text(if (row == null) "Log weight" else "Save changes") }

@@ -15,6 +15,8 @@ private const val MONTHS_SHOWN = 12
 private const val USUAL_MONTHS = 6
 /** Too few days in a month make a pace meaningless. */
 private const val PACE_DAYS = 3
+/** A first month logged from this day at the latest is as good as whole. */
+private const val BEGUN_BY = 3
 private val MONTH_YEAR = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
 private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMMM", Locale.UK)
 private val THIRDS = listOf(1..10, 11..20, 21..31)
@@ -35,6 +37,8 @@ fun moneyChange(now: Long, before: Long, days: Int): String? {
     return if (percent == 0) "About the same as $then" else "$percent% ${if (now > before) "more" else "less"} than $then"
 }
 
+fun dayMonth(d: DateKey): String = d.date().format(DAY_MONTH)
+
 /** One category or source. `share` is its whole percent of the period. */
 class Slice(val name: String, val total: Long, val share: Int, val before: Long)
 
@@ -50,7 +54,7 @@ class Side(all: List<Row>, key: String, from: DateKey, to: DateKey) {
     val byDay: Map<DateKey, Long> = rows.groupBy { it.date }.toSortedMap().mapValues { (_, r) -> r.sum() }
 
     private val first = all.minOfOrNull { it.date }
-    /** Whether the period before was logged from about its start, so that the two can be compared. */
+    /** Whether the period before was logged from its start, so that the two can be compared. */
     val fair = coversBefore(first, from, span)
     private val start = maxOf(from, first ?: from)
     /** Days counted in the average: all of them, but none before the first entry ever. */
@@ -105,14 +109,17 @@ class MoneyStudy(s: Snapshot, val from: DateKey, val to: DateKey) {
         generateSequence(maxOf(first, plusMonths(to.month, 1 - MONTHS_SHOWN))) { plusMonths(it, 1) }.takeWhile { it <= to.month }
             .map { MonthLine(it, got[it] ?: 0, paid[it] ?: 0) }.toList()
     }
-    private val whole = months.filter { it.month < to.month }
-    /** Finished months, from the first with income. */
-    private val earning = whole.dropWhile { it.received == 0L }.takeLast(USUAL_MONTHS).takeIf { it.size >= 2 }
+    /** Finished months, from the first with income. The one logging began in counts only when it began in its first days. */
+    val finished: List<MonthLine> = run {
+        val begun = (expenses + incomes).minOfOrNull { it.date }.orEmpty()
+        months.filter { it.month < to.month && !(it.month == begun.month && begun.takeLast(2).toInt() > BEGUN_BY) }.dropWhile { it.received == 0L }
+    }
+    private val earning = finished.takeLast(USUAL_MONTHS).takeIf { it.size >= 2 }
 
     /** An ordinary month's income: the mean of up to six finished ones, or null with fewer than two. */
     val usualIncome: Long? = earning?.map { it.received }?.average()?.roundToLong()
     val incomeRange: Pair<Long, Long>? = earning?.let { e -> e.minOf { it.received } to e.maxOf { it.received } }
-    val bestMonth: MonthLine? = whole.filter { it.received > 0 }.takeIf { it.size >= 2 }?.maxBy { it.received }
+    val bestMonth: MonthLine? = finished.filter { it.received > 0 }.takeIf { it.size >= 2 }?.maxBy { it.received }
 
     /** Share of the period's income up to the 10th of a month, the 20th, and after it. */
     val thirds: List<Int> = THIRDS.map { d -> share(income.rows.filter { it.date.takeLast(2).toInt() in d }.sum(), income.total) }
@@ -146,11 +153,14 @@ class MoneyStudy(s: Snapshot, val from: DateKey, val to: DateKey) {
         val category = b.str("category").orEmpty()
         val mine = expenses.filter { it.date.month == to.month && it.str("category") == category }
         val spent = mine.sum()
-        // Rent and the like land once a month, so they are not part of the daily pace.
-        val fixed = mine.filter { it.str("recurringId") != null }.sum()
+        val limit = b.long("monthlyLimit") ?: 0
+        // Rent and the like land once a month, so they are not part of the daily pace. Neither is one payment of half the limit.
+        val fixed = mine.filter { it.str("recurringId") != null || it.amount * 2 >= limit }.sum()
+        // Repeating payments that are still to come this month.
+        val ahead = repeating.filter { it.str("category") == category && nextPosting(it, s.all("expenses").values, to)?.month == to.month }.sum()
         val day = to.takeLast(2).toInt()
-        val projected = if (day < PACE_DAYS) null else fixed + ((spent - fixed).toDouble() / day * YearMonth.parse(to.month).lengthOfMonth()).roundToLong()
-        BudgetPace(category, b.long("monthlyLimit") ?: 0, spent, projected)
+        val projected = if (day < PACE_DAYS) null else fixed + ahead + ((spent - fixed).toDouble() / day * YearMonth.parse(to.month).lengthOfMonth()).roundToLong()
+        BudgetPace(category, limit, spent, projected)
     }.sortedByDescending { it.spent.toDouble() / it.limit }
 
     /** Share of the period's income a category took. */
@@ -161,7 +171,7 @@ class MoneyStudy(s: Snapshot, val from: DateKey, val to: DateKey) {
         buildList {
             if (income.total > 0) {
                 if (income.fair && income.before > 0) moneyChange(income.total, income.before, span)?.let { add("You received ${money(income.total)}, ${it.replaceFirstChar(Char::lowercase)}.") }
-                income.slices.first().let { add(if (it.share == 100) "All of it came from ${it.name}." else "${it.name} brought in ${it.share}% of it.") }
+                income.slices.first().let { add(if (it.total == income.total) "All of it came from ${it.name}." else if (it.share == 100) "Almost all of it came from ${it.name}." else "${it.name} brought in ${it.share}% of it.") }
             }
             if (usualIncome != null && incomeRange != null) {
                 val (low, high) = incomeRange
@@ -184,7 +194,7 @@ class MoneyStudy(s: Snapshot, val from: DateKey, val to: DateKey) {
             spending.riser?.takeIf { it.before > 0 }?.let { add("${it.name} rose the most, by ${money(it.total - it.before)}.") }
             spending.faller?.let { add("${it.name} fell the most, by ${money(it.before - it.total)}.") }
             spending.study.best?.let { add("You spend the most on ${weekdayName(it)}s, ${roundMoney(spending.study.weekdays.getValue(it))} on average.") }
-            spending.biggestDay?.takeIf { spending.byDay.size > 1 }?.let { (d, n) -> add("Your biggest day was ${d.date().format(DAY_MONTH)}, with ${money(n)}${if (repeatedSpend > 0) " besides repeating payments" else ""}.") }
+            spending.biggestDay?.takeIf { spending.byDay.size > 1 }?.let { (d, n) -> add("Your biggest day was ${dayMonth(d)}, with ${money(n)}${if (repeatedSpend > 0) " besides repeating payments" else ""}.") }
             if (repeatedSpend > 0) add("${share(repeatedSpend, spending.total)}% went on repeating payments.")
         }
     }

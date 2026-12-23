@@ -98,16 +98,20 @@ class Habit(val row: Row, logs: List<Row>, private val pauses: List<Row>) {
         return best
     }
 
-    /** Share (0..1) of what was expected that got done. Days before the habit, and rest, are left out. */
-    fun rate(from: DateKey, to: DateKey, weekStartsOn: Int): Double {
-        val days = daysFrom(maxOf(from, created), to)
+    /**
+     * Share (0..1) of what was expected that got done; null when nothing was. Days before the habit,
+     * and rest, are left out. A weekly habit is judged by whole weeks: one that is only partly in
+     * the range, or still running, counts once its target is met.
+     */
+    fun rate(from: DateKey, to: DateKey, weekStartsOn: Int): Double? {
+        val start = maxOf(from, created)
         if (perWeek == null) {
-            val expected = days.filter { !neutral(it) }
-            return if (expected.isEmpty()) 0.0 else expected.count(::doneOn).toDouble() / expected.size
+            val expected = daysFrom(start, to).filter { !neutral(it) }
+            return if (expected.isEmpty()) null else expected.count(::doneOn).toDouble() / expected.size
         }
-        val weeks = days.groupBy { it.weekStart(weekStartsOn) }
-        val expected = weeks.keys.sumOf { weekTarget(it) }
-        return if (expected == 0) 0.0 else weeks.entries.sumOf { (w, d) -> minOf(d.count(::doneOn), weekTarget(w)) }.toDouble() / expected
+        val weeks = generateSequence(start.weekStart(weekStartsOn)) { it.plusDays(7) }.takeWhile { it <= to }.map { it to weekTarget(it) }
+            .filter { (w, target) -> target > 0 && (created <= w && w.plusDays(6) <= to || doneInWeek(w) >= target) }.toList()
+        return if (weeks.isEmpty()) null else weeks.sumOf { (w, target) -> minOf(doneInWeek(w), target) }.toDouble() / weeks.sumOf { it.second }
     }
 
     /** Days done this week, and how many it asks for (0 when the whole week is paused). */
