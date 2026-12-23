@@ -2,11 +2,14 @@ package com.dailytracker.app.logic
 
 import com.dailytracker.app.core.*
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 // Mirrors src/features/meds. A log's slot is the index of its time in the medicine's `times`.
 
 const val MAX_MED_TIMES = 6
+/** The day each time of a medicine was added, for those added later than the medicine. Kept on this phone. */
+private const val TIMES_ADDED = "medTimesAdded"
 private val TIME_IDEAS = listOf("09:00", "13:00", "18:00", "21:00", "07:00", "15:00")
 
 val Row.times: List<String> get() = (this["times"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
@@ -37,15 +40,19 @@ fun dosesFor(s: Snapshot, date: DateKey, today: DateKey, nowMinutes: Int): List<
 fun nextDose(doses: List<Dose>, nowMinutes: Int): Dose? =
     doses.filter { !it.taken }.let { open -> open.lastOrNull { minutesOf(it.time) <= nowMinutes + 60 } ?: open.firstOrNull() }
 
+/** A time added later was not due before: the day it was added, by time. */
+fun timesAdded(s: Snapshot, med: Row): JsonObject = (s.meta[TIMES_ADDED] as? JsonObject)?.get(med.id) as? JsonObject ?: rowOf()
+
 /** The last 30 days, oldest first. */
 fun medStrip(s: Snapshot, med: Row, today: DateKey, nowMinutes: Int): List<MedDay> {
     val since = dateKeyOf(med.long("createdAt") ?: 0)
+    val added = timesAdded(s, med)
     val logs = s.live("medLogs").filter { it.str("medicationId") == med.id && it.bool("taken") == true }.groupBy { it.str("date") }
     return (29 downTo 0).map { today.plusDays(-it) }.map { date ->
         if (date < since) return@map MedDay(date, 0, 0)
         val taken = logs[date].orEmpty().mapNotNull { it.int("slot") }.toSet()
         val slots = med.times.withIndex()
-        MedDay(date, slots.count { it.index in taken }, slots.count { (i, t) -> i in taken || passed(t, date, today, nowMinutes) })
+        MedDay(date, slots.count { it.index in taken }, slots.count { (i, t) -> i in taken || date >= (added.str(t) ?: since) && passed(t, date, today, nowMinutes) })
     }
 }
 
@@ -77,6 +84,11 @@ fun Edit.saveMed(id: String?, name: String, dose: String, times: List<String>, n
         val free = next.indices.filter { it !in moved.values }.iterator()
         for (slot in before.indices) if (slot !in moved && free.hasNext()) moved[slot] = free.next()
     }
+    val all = meta(TIMES_ADDED) as? JsonObject ?: rowOf()
+    val had = all[id] as? JsonObject ?: rowOf()
+    val origin = moved.entries.associate { (from, to) -> to to before[from] }
+    val has = next.withIndex().mapNotNull { (i, time) -> (origin[i].let { if (it == null) dateKeyOf(now) else had.str(it) })?.let { time to it } }
+    setMeta(TIMES_ADDED, all.with(id to rowOf(*has.toTypedArray())))
     for (log in live("medLogs").filter { it.str("medicationId") == id }) {
         val slot = log.int("slot") ?: continue
         val to = moved[slot]

@@ -61,11 +61,11 @@ private fun MutableList<Tip>.moneyTips(m: MoneyStudy) {
         // One shopping trip in the first days says little about a month.
         else if (m.to.takeLast(2).toInt() >= STEADY_PACE) {
             val so = "${money(it.spent)} of ${money(it.limit)} spent so far"
-            val end = roundMoney((it.projected ?: 0).toDouble())
-            val why = if (it.ahead > 0) "$so, and ${money(it.ahead)} of repeating payments still to come. The month ends near $end." else "$so. At this pace the month ends near $end."
-            // Where only a payment still to come passes the limit, spending slower is not the answer.
-            add(if ((it.projected ?: 0) - it.ahead <= it.limit) Tip(Area.Money, "${it.category} is heading over its limit", "${money(it.ahead)} still to come", why, 62, spending = true)
-                else Tip(Area.Money, "Slow down on ${it.category}", "${it.spent * 100 / it.limit}% of limit", why, 62, spending = true))
+            val coming = "${money(it.ahead)} of repeating payments still to come"
+            // Where what is spent and a payment still to come pass the limit by themselves, spending slower is not the answer.
+            add(if (it.spent + it.ahead > it.limit) Tip(Area.Money, "${it.category} is heading over its limit", "${money(it.ahead)} still to come", "$so, and $coming.", 62, spending = true)
+                else Tip(Area.Money, "Slow down on ${it.category}", "${it.spent * 100 / it.limit}% of limit",
+                    "$so. At this pace${if (it.ahead > 0) ", with $coming," else ""} the month ends near ${roundMoney((it.projected ?: 0).toDouble())}.", 62, spending = true))
         }
     }
     m.spending.riser?.let { r ->
