@@ -111,8 +111,12 @@ export function buildDays(
     if (d) d.spend += e.amount
   }
   const activeHabits = new Set(live(data.habits).map((h) => h.id))
+  // Two devices can each have ticked the same habit and day.
+  const counted = new Set<string>()
   for (const l of live(data.habitLogs)) {
-    if (!l.done || !activeHabits.has(l.habitId)) continue
+    const key = `${l.habitId} ${l.date}`
+    if (!l.done || !activeHabits.has(l.habitId) || counted.has(key)) continue
+    counted.add(key)
     const d = get(l.date)
     if (d) d.habitsDone += 1
   }

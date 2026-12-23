@@ -4,6 +4,7 @@ import type {
   BadHabit,
   BadHabitLog,
   BaseRow,
+  Habit,
   MoodLog,
   SleepLog,
   WaterLog,
@@ -277,5 +278,21 @@ describe('buildDays', () => {
     const days = buildDays('2026-01-01', '2026-01-05', d, settings)
     expect(days.map((x) => x.date)).toEqual(['2026-01-02'])
     expect(days[0]?.spend).toBe(15000)
+  })
+
+  it('counts a habit once a day, however many devices ticked it', () => {
+    const d = empty()
+    const habit = (name: string): Habit => ({
+      ...base(),
+      ...{ name, icon: 'BookOpen', color: 'teal', archived: false, order: 0 },
+      schedule: { kind: 'daily' },
+    })
+    const [read, walk] = [habit('Read'), habit('Walk')]
+    d.habits.push(read, walk)
+    const tick = (h: Habit, date: string) => ({ ...base(), habitId: h.id, date, done: true })
+    d.habitLogs.push(tick(read, '2026-01-02'), tick(read, '2026-01-02'), tick(walk, '2026-01-02'))
+    d.habitLogs.push(tick(read, '2026-01-03'))
+    const days = buildDays('2026-01-01', '2026-01-05', d, settings)
+    expect(days.map((x) => x.habitsDone)).toEqual([2, 1])
   })
 })
