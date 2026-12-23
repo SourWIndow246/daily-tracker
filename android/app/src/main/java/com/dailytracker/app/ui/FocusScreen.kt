@@ -43,7 +43,7 @@ fun FocusOverlay(app: DailyApp, data: Snapshot, open: Boolean, timer: FocusTimer
         Backdrop {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 val (t, done) = shown
-                if (t != null) Running(app, t, onHide) else if (done != null) Finished(app, done, data.settings, onHide)
+                if (t != null) Running(app, t, onHide) else if (done != null) Finished(app, data, done, onHide)
             }
         }
     }
@@ -76,13 +76,22 @@ private fun Running(app: DailyApp, t: FocusTimer, onHide: () -> Unit) {
 }
 
 @Composable
-private fun Finished(app: DailyApp, t: FocusTimer, s: Settings, onHide: () -> Unit) {
+private fun Finished(app: DailyApp, data: Snapshot, t: FocusTimer, onHide: () -> Unit) {
+    val s = data.settings
+    val task = t.taskId?.takeIf { !t.onBreak }?.let { data.all("tasks")[it] }?.takeIf { it.live && it.long("doneAt") == null }
     Text(if (t.onBreak) "Break over" else "Well done", style = MaterialTheme.typography.headlineMedium)
     Text(if (t.onBreak) "Ready for another round?" else "${fmtMinutes(t.minutes(Long.MAX_VALUE / 2))} of focus logged.", Modifier.padding(vertical = 16.dp), textAlign = TextAlign.Center)
+    if (!t.onBreak && t.title.isNotBlank()) Muted(t.title, Modifier.padding(bottom = 16.dp))
+    fun close() { app.focusEnded.value = null; onHide() }
+    if (task != null) Button({ app.edit { update("tasks", task.id, "doneAt" to System.currentTimeMillis()) }; close() }, Modifier.padding(bottom = 12.dp)) { Text("Mark task done") }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (t.onBreak) Button({ app.beginFocus(s.focusMinutes, t.taskId, t.title) }) { Text("Focus again") }
-        else Button({ app.beginFocus(s.breakMinutes, t.taskId, t.title, onBreak = true) }) { Text("Take a ${s.breakMinutes} min break") }
-        OutlinedButton({ app.focusEnded.value = null; onHide() }) { Text("Done") }
+        else {
+            val rest = { app.beginFocus(s.breakMinutes, t.taskId, t.title, onBreak = true) }
+            val label = "Take a ${s.breakMinutes} min break"
+            if (task == null) Button(rest) { Text(label) } else OutlinedButton(rest) { Text(label) }
+        }
+        OutlinedButton(::close) { Text("Done") }
     }
 }
 

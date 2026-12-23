@@ -33,6 +33,10 @@ fun dosesFor(s: Snapshot, date: DateKey, today: DateKey, nowMinutes: Int): List<
     }.sortedBy { minutesOf(it.time) }
 }
 
+/** The one to offer: the latest open dose whose time has come, give or take an hour, or else the first still open. */
+fun nextDose(doses: List<Dose>, nowMinutes: Int): Dose? =
+    doses.filter { !it.taken }.let { open -> open.lastOrNull { minutesOf(it.time) <= nowMinutes + 60 } ?: open.firstOrNull() }
+
 /** The last 30 days, oldest first. */
 fun medStrip(s: Snapshot, med: Row, today: DateKey, nowMinutes: Int): List<MedDay> {
     val since = dateKeyOf(med.long("createdAt") ?: 0)

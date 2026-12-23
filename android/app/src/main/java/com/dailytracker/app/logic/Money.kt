@@ -159,14 +159,20 @@ fun Edit.postRecurring(today: DateKey): Int {
     return added
 }
 
+/** Pauses it, or starts it again from this month: the months it was paused stay empty. */
+fun Edit.setRecurring(r: Row, on: Boolean, today: DateKey) {
+    if (on) update("recurringExpenses", r.id, "active" to true, "startMonth" to maxOf(today.month, r.str("startMonth").orEmpty()))
+    else update("recurringExpenses", r.id, "active" to false)
+}
+
 fun noteOf(text: String): Any = text.trim().ifEmpty { Unset }
 
-fun Edit.addExpense(date: DateKey, amount: Long, category: String, note: String, repeat: Boolean) {
+fun Edit.addExpense(date: DateKey, amount: Long, category: String, note: String, repeat: Boolean): Row {
     val same = arrayOf("amount" to amount, "category" to category, "note" to noteOf(note))
     val r = if (!repeat) null else create(
         "recurringExpenses", *same, "dayOfMonth" to date.takeLast(2).toInt(), "startMonth" to date.month, "active" to true,
     )
-    create("expenses", "date" to date, *same, "recurringId" to (r?.id ?: Unset))
+    return create("expenses", "date" to date, *same, "recurringId" to (r?.id ?: Unset))
 }
 
 /** Null clears a category's limit. */

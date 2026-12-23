@@ -9,6 +9,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -258,6 +259,8 @@ private fun HabitStudy(now: Areas, was: Areas, color: Color, week: Int, today: D
     }
 }
 
+private const val HISTORY_STEP = 30
+
 @Composable
 private fun WorkoutStudy(now: Areas, color: Color, week: Int, onOpen: (String) -> Unit) {
     val rows = now.base.workoutRows
@@ -271,7 +274,7 @@ private fun WorkoutStudy(now: Areas, color: Color, week: Int, onOpen: (String) -
     }
     val weeks = workoutWeeks(rows, week)
     if (weeks.size > 1) Panel("Minutes per week") {
-        Chart(weeks.map { Point(it.key, it.value.toDouble()) }, color, "Workout minutes over ${weeks.size} weeks", { "${it.toInt()} min that week" }, bars = true)
+        Chart(weeks.map { Point(it.key, it.value.toDouble()) }, color, "Workout minutes over ${weeks.size} weeks", { "${it.toInt()} min that week" }, bars = true, axis = { "${it.toInt()} min" })
     }
     WeekdaysPanel(now.workouts, color, week) { "${it.roundToInt()} min" }
     Panel("By type") {
@@ -282,7 +285,8 @@ private fun WorkoutStudy(now: Areas, color: Color, week: Int, onOpen: (String) -
         INTENSITIES.forEach { (k, name) -> rows.count { it.int("intensity") == k }.let { n -> ShareRow(name, plural(n, "workout"), n.toFloat() / rows.size, color) } }
     }
     Panel("History") {
-        rows.sortedWith(compareByDescending<Row> { it.str("date") }.thenByDescending { it.long("createdAt") }).take(30).forEach { w ->
+        var shown by rememberSaveable { mutableIntStateOf(HISTORY_STEP) }
+        rows.sortedWith(compareByDescending<Row> { it.str("date") }.thenByDescending { it.long("createdAt") }).take(shown).forEach { w ->
             PressRow({ onOpen(w.id) }) {
                 Column(Modifier.weight(1f)) {
                     Text("${w.str("type")}, ${w.int("minutes")} min")
@@ -291,6 +295,7 @@ private fun WorkoutStudy(now: Areas, color: Color, week: Int, onOpen: (String) -
                 Arrow()
             }
         }
+        if (rows.size > shown) TextButton({ shown += HISTORY_STEP }) { Text("Show more (${rows.size - shown} left)") }
     }
 }
 

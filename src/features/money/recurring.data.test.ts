@@ -73,10 +73,26 @@ describe('runRecurringPosting', () => {
     await runRecurringPosting('2026-12-10')
     expect(await live()).toHaveLength(1)
     await editRecurring(r.id, { amount: 250, category: 'Bills', dayOfMonth: 1 })
-    await setRecurringActive(r, true)
+    await setRecurringActive(r, true, '2026-12-10')
     await runRecurringPosting('2026-12-10')
     const rows = (await live()).sort((a, b) => a.date.localeCompare(b.date))
     expect(rows.map((e) => e.amount)).toEqual([100, 250])
+  })
+
+  it('leaves the paused months empty when resumed, and keeps a start that is still ahead', async () => {
+    const r = await addRecurring({ amount: 100, category: 'Bills', dayOfMonth: 5 }, '2026-08-05')
+    await runRecurringPosting('2026-09-10')
+    await setRecurringActive(r, false, '2026-09-12')
+    await setRecurringActive(r, true, '2026-12-22')
+    await runRecurringPosting('2026-12-22')
+    expect((await live()).map((e) => e.date).sort()).toEqual([
+      '2026-08-05',
+      '2026-09-05',
+      '2026-12-05',
+    ])
+    const later = await addRecurring({ amount: 1, category: 'Bills', dayOfMonth: 5 }, '2027-03-01')
+    await setRecurringActive(later, true, '2026-12-22')
+    expect((await db.recurringExpenses.get(later.id))?.startMonth).toBe('2027-03')
   })
 
   it('retires duplicates that arrive from another device, keeping the earliest', async () => {

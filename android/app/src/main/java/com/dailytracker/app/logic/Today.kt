@@ -46,6 +46,16 @@ fun movedCard(all: List<String>, seen: List<String>, id: String, by: Int): List<
     return all.map { if (it == id) other else if (it == other) id else it }
 }
 
+/** Energy when only a mood was picked: in the middle, and shown as such until it is changed. */
+private const val USUAL_ENERGY = 3
+
+/** `energy` null keeps what is stored. */
+fun Edit.saveMood(date: DateKey, mood: Int, energy: Int?) {
+    val old = live("moodLogs").firstOrNull { it.str("date") == date }
+    val fresh = if (old == null) arrayOf<Pair<String, Any?>>("tags" to emptyList<String>()) else emptyArray()
+    upsertForDate("moodLogs", date, "mood" to mood, "energy" to (energy ?: old?.int("energy") ?: USUAL_ENERGY), *fresh)
+}
+
 class DayHabit(val habit: Habit, val done: Boolean, val count: Int, val streak: Int, val resting: Boolean, val week: List<Boolean>)
 
 /** Everything the Today screen shows for one day, worked out away from the screen so it can be tested. */
@@ -91,6 +101,10 @@ class Day(s: Snapshot, val date: DateKey, zone: ZoneId = ZoneId.systemDefault())
     val sleep = s.on("sleepLogs", date).firstOrNull()
     val naps = s.on("naps", date).sortedBy { it.long("createdAt") }
     val journal = s.on("journal", date).firstOrNull()?.str("body").orEmpty()
+
+    /** The bed and wake times of the night before this one, to start a new entry from. */
+    val lastNight: Pair<String, String> = s.live("sleepLogs").filter { it.str("date").orEmpty() < date }.maxByOrNull { it.str("date").orEmpty() }
+        .let { (it?.str("bedTime") ?: "23:00") to (it?.str("wakeTime") ?: "07:00") }
     private val napMinutes = naps.sumOf { it.int("minutes") ?: 0 }
 
     /** Naps count toward the day's sleep, but a nap alone is not a night. */

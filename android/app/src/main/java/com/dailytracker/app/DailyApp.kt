@@ -5,6 +5,8 @@ import android.content.Context
 import com.dailytracker.app.core.Backup
 import com.dailytracker.app.core.Edit
 import com.dailytracker.app.core.OLD_TAPS
+import com.dailytracker.app.core.Row
+import com.dailytracker.app.core.id
 import com.dailytracker.app.core.SqlitePersistence
 import com.dailytracker.app.core.Snapshot
 import com.dailytracker.app.core.Store
@@ -311,17 +313,22 @@ class DailyApp : Application() {
     }
 
     /** Saves in the background, says so if it fails, then syncs once things are quiet. */
-    fun edit(block: Edit.() -> Unit): Job = scope.launch {
+    fun edit(block: Edit.() -> Unit): Job = scope.launch { saved(block) }
+
+    /** Adds something, then says so with a way back. Nothing is claimed when it could not be saved. */
+    fun add(table: String, text: String, undo: Edit.(Row) -> Unit = { remove(table, it.id) }, block: Edit.() -> Row): Job =
+        scope.launch { saved(block)?.let { row -> say(text) { undo(row) } } }
+
+    private suspend fun <T : Any> saved(block: Edit.() -> T): T? =
         try {
             ready()
-            store.edit(block)
-            syncSoon()
+            store.edit(block).also { syncSoon() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             say("That could not be saved.")
+            null
         }
-    }
 
     fun syncSoon(waitMs: Long = 2_000) {
         queued?.cancel()

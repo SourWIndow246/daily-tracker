@@ -65,7 +65,7 @@ fun SpanChips(span: Int, onPick: (Int) -> Unit) = Row(Modifier.horizontalScroll(
 
 @Composable
 fun TrendsScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
-    val today = todayKey()
+    val today = rememberToday()
     // Null is the overview.
     var view by rememberSaveable { mutableStateOf<Area?>(null) }
     var span by rememberSaveable { mutableIntStateOf(30) }
@@ -229,7 +229,7 @@ fun WorkoutForm(app: DailyApp, row: Row?, date: DateKey, sheet: SheetActions) {
         tried = true
         if (n != null) {
             val fields = arrayOf("type" to type, "minutes" to n, "intensity" to intensity, "date" to day, "note" to noteOf(note))
-            app.edit { if (row == null) create("workouts", *fields) else update("workouts", row.id, *fields) }
+            if (row != null) app.edit { update("workouts", row.id, *fields) } else app.add("workouts", "$type, ${fmtMinutes(n)}: logged") { create("workouts", *fields) }
             sheet.close()
         }
     }, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text(if (row == null) "Log workout" else "Save changes") }

@@ -3,7 +3,18 @@ package com.dailytracker.app.core
 import java.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** What each table is called where people choose one. */
+val TABLE_LABELS = mapOf(
+    "habits" to "Habits", "habitLogs" to "Habit check-ins", "moodLogs" to "Mood", "sleepLogs" to "Sleep", "naps" to "Naps", "waterLogs" to "Water", "workouts" to "Workouts",
+    "stepLogs" to "Steps", "weightLogs" to "Weight", "expenses" to "Expenses", "incomes" to "Income", "budgets" to "Budgets", "recurringExpenses" to "Repeating expenses", "tasks" to "Tasks",
+    "focusSessions" to "Focus sessions", "journal" to "Journal", "medications" to "Medicines", "medLogs" to "Medicine doses", "periodLogs" to "Cycle", "badHabits" to "Bad habits",
+    "badHabitLogs" to "Bad habit check-ins", "pauses" to "Pauses",
+)
 
 /** Reads and writes the web app's own backup file (Me, "Backup and data"), so data moves either way. */
 object Backup {
@@ -43,6 +54,19 @@ object Backup {
         }
         val settings = (root["settings"] as? JsonObject).orEmpty().filterKeys { it !in DEVICE_ONLY }
         return Parsed(tables, JsonObject(settings))
+    }
+
+    private fun cell(e: JsonElement?): String {
+        val text = when (e) { null, JsonNull -> ""; is JsonPrimitive -> e.content; else -> e.toString() }
+        // Text that starts like a formula would run when a spreadsheet opens it.
+        val safe = if (e is JsonPrimitive && e.isString && text.isNotEmpty() && text[0] in "=+-@\t\r") "'$text" else text
+        return if (safe.any { it in "\",\r\n" }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
+    }
+
+    /** One table for a spreadsheet, live rows only, as the web app writes it. */
+    fun csv(s: Snapshot, table: String): String {
+        val columns = TABLE.getValue(table).columns
+        return (listOf(columns.joinToString(",")) + s.live(table).sortedBy { it.id }.map { row -> columns.joinToString(",") { cell(row[it]) } }).joinToString("") { it + "\r\n" }
     }
 
     /** Merges by id, newest edit wins. Imported rows are queued for sync. */

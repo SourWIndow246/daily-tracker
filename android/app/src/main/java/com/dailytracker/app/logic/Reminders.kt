@@ -74,7 +74,7 @@ fun remindersFrom(s: Snapshot, from: LocalDateTime): List<Reminder> {
         val sleep = s.on("sleepLogs", date).isNotEmpty()
         val onDuty = if (pausedOn(pauses, date)) emptyList() else habits.filter { date >= it.created && date.weekday() !in it.restDays }
         builtIn[MORNING]?.takeIf { !skip || !(mood || sleep) }
-            ?.let { add(minutesOf(it.str("time")!!), "morning", it.str("label")!!, it.str("body")!!) }
+            ?.let { add(minutesOf(it.str("time")!!), "morning", it.str("label")!!, it.str("body")!!, "add:Sleep") }
         builtIn[EVENING]?.takeIf { !skip || !mood || onDuty.any(::open) }
             ?.let { add(minutesOf(it.str("time")!!), "evening", it.str("label")!!, it.str("body")!!) }
         for (h in onDuty) {

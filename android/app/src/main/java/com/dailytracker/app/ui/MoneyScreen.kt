@@ -231,7 +231,7 @@ private fun LazyListScope.recurring(app: DailyApp, data: Snapshot, today: DateKe
             }
             Row {
                 TextButton({ onEdit(r) }) { Text("Edit") }
-                TextButton({ app.edit { update("recurringExpenses", r.id, "active" to !active) } }) { Text(if (active) "Pause" else "Resume") }
+                TextButton({ app.edit { setRecurring(r, !active, today) } }) { Text(if (active) "Pause" else "Resume") }
             }
         }
     }
@@ -256,7 +256,7 @@ fun EntryForm(app: DailyApp, data: Snapshot, table: String, row: Row?, today: Da
 
     Input(
         if (income) "Amount received (₹)" else "Amount (₹)", amount, 20,
-        AMOUNT_ERROR.takeIf { tried && paise == null }, type = KeyboardType.Decimal,
+        AMOUNT_ERROR.takeIf { tried && paise == null }, type = KeyboardType.Decimal, focus = row == null,
     ) { amount = it }
     NamePicker(
         if (income) "Source" else "Category", if (income) "New source" else "New category", names, name,
@@ -272,12 +272,10 @@ fun EntryForm(app: DailyApp, data: Snapshot, table: String, row: Row?, today: Da
         tried = true
         if (paise != null && name.isNotBlank()) {
             val fields = arrayOf("date" to date, "amount" to paise, key to name.trim(), "note" to noteOf(note))
-            val add: Edit.() -> Unit = { addExpense(date, paise, name.trim(), note, repeat) }
-            app.edit {
-                if (row != null) update(table, row.id, *fields)
-                else if (income) create(table, *fields)
-                else add()
-            }
+            val said = "${money(paise)} ${if (income) "from" else "on"} ${name.trim()} added"
+            if (row != null) app.edit { update(table, row.id, *fields) }
+            else if (income) app.add(table, said) { create(table, *fields) }
+            else app.add(table, if (repeat) "$said, and every month" else said, { made -> remove(table, made.id); made.str("recurringId")?.let { remove("recurringExpenses", it) } }) { addExpense(date, paise, name.trim(), note, repeat) }
             sheet.close()
         }
     }, Modifier.fillMaxWidth(), enabled = !sheet.closing) {

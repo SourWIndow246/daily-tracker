@@ -36,7 +36,7 @@ import kotlinx.coroutines.delay
 private enum class Quick(val label: String, val icon: ImageVector) {
     Water("Water +1", Lines.Drops), Expense("Spent money", Lines.Wallet), Income("Got money", Lines.Banknote),
     Task("New task", Lines.Tasks), Dose("Log a dose", Lines.Pill), Weight("Log weight", Lines.Scale),
-    Workout("Log workout", Lines.Dumbbell), Nap("Log nap", Lines.Bed), Period("Log period", Lines.Calendar),
+    Workout("Log workout", Lines.Dumbbell), Sleep("Log sleep", Lines.Moon), Nap("Log nap", Lines.Bed), Period("Log period", Lines.Calendar),
     Journal("Journal", Lines.Journal), Focus("Start focus", Lines.Timer),
 }
 
@@ -44,7 +44,7 @@ private enum class Quick(val label: String, val icon: ImageVector) {
 @Composable
 fun QuickGrid(app: DailyApp, data: Snapshot, onForm: (String) -> Unit, onFocus: () -> Unit, onJournal: () -> Unit, onDone: () -> Unit) {
     val today = todayKey()
-    val dose = dosesFor(data, today, today, 0).firstOrNull { !it.taken }
+    val dose = nextDose(dosesFor(data, today, today, 0), minutesNow())
     val shown = Quick.entries.filter { (it != Quick.Period || data.settings.cycleOn) && (it != Quick.Dose || dose != null) }
     val across = if (LocalDensity.current.fontScale > 1.2f) 3 else 4
     val rows = (shown.size + across - 1) / across
@@ -63,7 +63,7 @@ fun QuickGrid(app: DailyApp, data: Snapshot, onForm: (String) -> Unit, onFocus: 
                 onDone()
                 when (q) {
                     Quick.Water -> { app.edit { addWater(today, 1) }; app.say("Water: ${(data.on("waterLogs", today).firstOrNull()?.int("glasses") ?: 0) + 1} of ${data.settings.waterGoal}") }
-                    Quick.Dose -> if (dose != null) { app.edit { setTaken(dose.med.id, today, dose.slot, true) }; app.say("${dose.med.medTitle} taken") { setTaken(dose.med.id, today, dose.slot, false) } }
+                    Quick.Dose -> if (dose != null) { app.edit { setTaken(dose.med.id, today, dose.slot, true) }; app.say("${dose.med.medTitle}, ${dose.time}: taken") { setTaken(dose.med.id, today, dose.slot, false) } }
                     Quick.Focus -> { if (app.focus.value == null) app.beginFocus(data.settings.focusMinutes); onFocus() }
                     Quick.Journal -> onJournal()
                     else -> onForm(q.name)
@@ -102,11 +102,8 @@ fun QuickForm(app: DailyApp, data: Snapshot, name: String, onClosed: () -> Unit)
             Quick.Weight -> WeightForm(app, data, null, today, sheet)
             Quick.Workout -> WorkoutForm(app, null, today, sheet)
             Quick.Period -> PeriodForm(app, data.on("periodLogs", today).firstOrNull(), today, sheet)
-            Quick.Nap -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NAP_PRESETS.forEach { m ->
-                    AssistChip({ app.edit { create("naps", "date" to today, "minutes" to m) }; app.say("${fmtMinutes(m)} nap added"); sheet.close() }, { Text(fmtMinutes(m)) }, enabled = !sheet.closing)
-                }
-            }
+            Quick.Sleep -> SleepForm(app, remember(data) { Day(data, today) })
+            Quick.Nap -> NapPicker(!sheet.closing) { m -> app.add("naps", "${fmtMinutes(m)} nap added") { create("naps", "date" to today, "minutes" to m) }; sheet.close() }
             else -> Unit
         }
     }

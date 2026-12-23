@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.dailytracker.app.DailyApp
 import com.dailytracker.app.core.*
 import com.dailytracker.app.logic.*
@@ -51,7 +53,7 @@ fun HabitsScreen(app: DailyApp, data: Snapshot) {
 
 @Composable
 private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open: (String) -> Unit) {
-    val today = todayKey()
+    var today by rememberSaveable { mutableStateOf(todayKey()) }
     val wso = data.settings.weekStartsOn
     var tab by rememberSaveable { mutableStateOf(HabitTab.Daily) }
     var ordering by rememberSaveable { mutableStateOf(false) }
@@ -59,8 +61,10 @@ private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open:
     // Sheets: "" adds, an id edits.
     var form by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by rememberSaveable { mutableStateOf<String?>(null) }
-    var picked by rememberSaveable { mutableStateOf(today) }
-    val day = if (picked in today.plusDays(-LOG_BACK_DAYS)..today) picked else today
+    // An earlier day chosen on the strip; null is today. Kept until the next day, never into it: ticks go to the day shown.
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { val now = todayKey(); if (now != today) { today = now; picked = null } }
+    val day = picked?.takeIf { it in today.plusDays(-LOG_BACK_DAYS)..today } ?: today
 
     val quit = tab == HabitTab.Quit
     val table = if (quit) "badHabits" else "habits"
@@ -91,7 +95,7 @@ private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open:
                 HabitTab.Quit -> Empty("Quit something, one clean day at a time", "Add a habit you want to break. Tap to log each clean day and watch the streak grow.", "Add bad habit") { form = "" }
             }
         } else item("count") {
-            if (!ordering) DayRow(today, day) { picked = it }
+            if (!ordering) DayRow(today, day) { d -> picked = d.takeIf { it != today } }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 val line = when (tab) {
                     HabitTab.Daily -> {
@@ -121,7 +125,8 @@ private fun HabitsHome(app: DailyApp, data: Snapshot, habits: List<Habit>, open:
             item("archived") { TextButton({ showArchived = !showArchived }) { Text(if (showArchived) "Hide archived" else "Archived (${archived.size})") } }
             if (showArchived) items(archived, { it.id }) { r ->
                 Slip(Modifier.animateItem()) {
-                    Text(r.str("name").orEmpty(), Modifier.weight(1f).padding(start = 16.dp))
+                    // Its history can be looked at without bringing it back. Bad habits have no page of their own.
+                    Text(r.str("name").orEmpty(), Modifier.weight(1f).then(if (quit) Modifier else Modifier.clickable(onClickLabel = "Statistics") { open(r.id) }).padding(start = 16.dp, top = 18.dp, bottom = 18.dp))
                     TextButton({ app.edit { update(table, r.id, "archived" to false) } }) { Text("Restore") }
                 }
             }

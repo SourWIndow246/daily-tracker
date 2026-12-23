@@ -145,6 +145,9 @@ val TABLE: Map<String, Table> = TABLES.associateBy { it.name }
 private val BASE: Map<String, Check> =
     mapOf("id" to uuid, "createdAt" to whole(), "updatedAt" to whole(), "deletedAt" to orNull(whole()))
 
+/** Every column of a table, without its bookkeeping on this phone. */
+val Table.columns: List<String> get() = (BASE.keys + fields.keys).toList()
+
 /** The first field that is missing or wrong, or null when the row is fine. */
 fun Table.problemWith(row: JsonObject): String? {
     for ((k, ok) in BASE) if (row[k]?.let(ok) != true) return k
