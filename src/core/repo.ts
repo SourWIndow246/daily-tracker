@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { z } from 'zod'
 import { db, tableOf } from './db'
+import { editedAt } from './editedAt'
 import { newId } from './ids'
 import { newRowSchemas } from './schema'
 import { syncBus } from './syncBus'
@@ -42,42 +43,39 @@ export async function create<T extends TableName>(table: T, data: NewRow<T>): Pr
   return row
 }
 
+/** Changes one stored row, reading it in the same transaction. Fields set to `undefined` are removed. */
+async function change(table: TableName, id: ID, patch: Record<string, unknown>): Promise<void> {
+  const changed = await tableOf(table)
+    .where('id')
+    .equals(id)
+    .modify((row) => {
+      row.updatedAt = editedAt(row)
+      row.dirty = 1
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined) Reflect.deleteProperty(row, key)
+        else Reflect.set(row, key, value)
+      }
+    })
+  if (changed === 0) throw new Error(`Row not found: ${table}/${id}`)
+  syncBus.notify()
+}
+
 export async function update<T extends TableName>(
   table: T,
   id: ID,
   patch: Partial<NewRow<T>>,
 ): Promise<void> {
-  const clean = (newRowSchemas[table] as AnyObjectSchema).partial().parse(patch)
-  const changed = await tableOf(table).update(id, {
-    ...clean,
-    updatedAt: Date.now(),
-    dirty: 1,
-  } as never) // Dexie's UpdateSpec cannot express a generic row patch
-  if (changed === 0) throw new Error(`Row not found: ${table}/${id}`)
-  syncBus.notify()
+  await change(table, id, (newRowSchemas[table] as AnyObjectSchema).partial().parse(patch))
 }
 
 /** Soft delete: the row stays so the deletion can sync. */
 export async function remove(table: TableName, id: ID): Promise<void> {
-  const now = Date.now()
-  const changed = await tableOf(table).update(id, {
-    deletedAt: now,
-    updatedAt: now,
-    dirty: 1,
-  } as never)
-  if (changed === 0) throw new Error(`Row not found: ${table}/${id}`)
-  syncBus.notify()
+  await change(table, id, { deletedAt: Date.now() })
 }
 
 /** Undo a soft delete: revives the same row (same id) so the restore syncs as an edit, not a duplicate. */
 export async function restore(table: TableName, id: ID): Promise<void> {
-  const changed = await tableOf(table).update(id, {
-    deletedAt: null,
-    updatedAt: Date.now(),
-    dirty: 1,
-  } as never) // Dexie's UpdateSpec cannot express a generic row patch
-  if (changed === 0) throw new Error(`Row not found: ${table}/${id}`)
-  syncBus.notify()
+  await change(table, id, { deletedAt: null })
 }
 
 /**
@@ -116,7 +114,7 @@ export async function upsertForDate<T extends DailyTable>(
       ...kept,
       ...payload,
       deletedAt: null,
-      updatedAt: Date.now(),
+      updatedAt: editedAt(target),
       dirty: 1 as const,
     }
     for (const [key, value] of Object.entries(data)) if (value === undefined) delete next[key]

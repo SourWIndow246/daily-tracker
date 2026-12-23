@@ -35,6 +35,20 @@ describe('JournalEditor autosave', () => {
     expect(await db.journal.count()).toBe(1)
   })
 
+  it('shows what another device wrote, and builds on it', async () => {
+    const user = userEvent.setup()
+    await upsertForDate('journal', today, { date: today, body: 'Mine' })
+    render(<JournalEditor date={today} />)
+    const box = await screen.findByDisplayValue('Mine')
+    await upsertForDate('journal', today, { date: today, body: 'Mine\n\nFrom the phone' })
+    await waitFor(() => expect(box).toHaveValue('Mine\n\nFrom the phone'))
+    await user.type(box, '!')
+    await waitFor(
+      async () => expect((await db.journal.toArray())[0]?.body).toBe('Mine\n\nFrom the phone!'),
+      { timeout: 3000 },
+    )
+  })
+
   it('does not create a row for an untouched empty entry', async () => {
     render(<JournalEditor date={today} />)
     await screen.findByLabelText('Journal entry')

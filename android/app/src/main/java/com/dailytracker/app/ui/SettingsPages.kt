@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.content.Context
 import android.os.Build
 import android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
 import androidx.activity.ComponentActivity
@@ -35,6 +36,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.dailytracker.app.DailyApp
 import com.dailytracker.app.core.*
 import com.dailytracker.app.logic.*
@@ -187,17 +190,38 @@ fun GoalsPage(app: DailyApp, data: Snapshot, onBack: () -> Unit) = SettingsPage(
     }
 }
 
+/** What the phone allows, read again each time the app comes back to the front: it is changed elsewhere. */
+@Composable
+fun <T> phoneAllows(read: Context.() -> T): T {
+    val context = LocalContext.current
+    var now by remember { mutableStateOf(context.read()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = context.read() }
+    return now
+}
+
+/** Asks for notifications, only when they are needed and not allowed yet. */
+@Composable
+fun askToNotify(app: DailyApp): () -> Unit {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) app.lookAgain() else app.say("Notifications are off for Daily. Turn them on in your phone's settings.")
+    }
+    return { if (!context.mayNotify() && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
+}
+
+/** Says so when reminders cannot ring. */
+@Composable
+fun NotifyLine(app: DailyApp) {
+    val need = askToNotify(app)
+    if (!phoneAllows { mayNotify() }) Panel(null) { Muted("Daily needs your OK to show notifications. Until then no reminder rings."); Button(need, Modifier.padding(top = 8.dp)) { Text("Allow notifications") } }
+}
+
 @Composable
 fun RemindersPage(app: DailyApp, data: Snapshot, onBack: () -> Unit) = SettingsPage("Reminders", onBack) {
     val context = LocalContext.current
     val s = data.settings
-    var allowed by remember { mutableStateOf(context.mayNotify()) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        allowed = ok
-        if (ok) app.lookAgain() else app.say("Notifications are off for Daily. Turn them on in your phone's settings.")
-    }
-    fun need() { if (!context.mayNotify() && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
-    if (!allowed) Panel(null) { Muted("Daily needs your OK to show notifications."); Button(::need, Modifier.padding(top = 8.dp)) { Text("Allow notifications") } }
+    val need = askToNotify(app)
+    NotifyLine(app)
     reminderRows(s).forEach { r ->
         val id = r.int("id") ?: 0
         val on = r.bool("enabled") == true
@@ -218,7 +242,7 @@ fun RemindersPage(app: DailyApp, data: Snapshot, onBack: () -> Unit) = SettingsP
         SwitchRow("Stay quiet when it is already logged", s.skipIfLogged) { app.set("skipIfLogged" to it) }
         Muted("A habit's own reminder is set when you edit the habit.")
     }
-    if (Build.VERSION.SDK_INT >= 31 && !context.mayBeExact()) Panel("On the minute") {
+    if (Build.VERSION.SDK_INT >= 31 && !phoneAllows { mayBeExact() }) Panel("On the minute") {
         Muted("Android may delay reminders by some minutes to save battery. Allow exact alarms to get them on time.")
         Button({ context.startActivity(Intent(ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))) }, Modifier.padding(top = 8.dp)) { Text("Allow exact alarms") }
     }

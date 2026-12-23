@@ -1,6 +1,8 @@
 package com.dailytracker.app
 
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -57,12 +59,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailytracker.app.core.Settings
 import com.dailytracker.app.core.Snapshot
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.dailytracker.app.core.int
 import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.addWater
 import com.dailytracker.app.logic.lockDue
 import com.dailytracker.app.logic.shortcutTarget
 import com.dailytracker.app.phone.SCREEN
+import com.dailytracker.app.phone.saveSteps
+import com.dailytracker.app.phone.syncWhenConnected
 import com.dailytracker.app.sync.Supabase
 import com.dailytracker.app.ui.*
 import kotlinx.coroutines.delay
@@ -82,6 +89,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) follow(intent)
+        // While the app is in front, what is logged elsewhere arrives within a minute.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val network = getSystemService(ConnectivityManager::class.java)
+                val back = object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(n: Network) { if ((app.sync.value as? SyncState.Failed)?.retry == true) app.syncSoon(0) }
+                }
+                network.registerDefaultNetworkCallback(back)
+                try { while (true) { delay(60_000); app.syncSoon(0) } } finally { network.unregisterNetworkCallback(back) }
+            }
+        }
         setContent {
             val snapshot by app.store.snapshot.collectAsStateWithLifecycle()
             val locked by app.locked.collectAsStateWithLifecycle()
@@ -248,6 +266,8 @@ class MainActivity : ComponentActivity() {
 
     /** A notification, a widget, a shortcut on the icon, or Google's answer. */
     private fun follow(intent: Intent) {
+        // Opened again from the list of recent apps, Android hands over the intent it once started with.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val link = intent.dataString
         if (link != null && link.startsWith(Supabase.CALLBACK)) app.finishGoogle(link)
         else (intent.getStringExtra(SCREEN) ?: shortcutTarget(link))?.let { wanted.value = it }
@@ -278,6 +298,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        app.onScreen = true
         val lock = app.store.snapshot.value?.settings?.appLock ?: return
         if (app.leftAt > 0 && lockDue(lock.int("lockAfterMinutes") ?: 0, app.leftAt, System.currentTimeMillis())) app.locked.value = true
         app.leftAt = 0
@@ -285,8 +306,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        app.onScreen = false
         // Turning the phone is not leaving.
         if (!isChangingConfigurations) app.leftAt = System.currentTimeMillis()
+        // The last entries may still be waiting to go out when Android closes the app.
+        app.scope.launch { if (app.account.value != null && (app.store.snapshot.value?.waiting() ?: 0) > 0) app.syncWhenConnected() }
     }
 
     override fun onResume() {
@@ -295,5 +319,8 @@ class MainActivity : ComponentActivity() {
         app.postRecurring()
         app.endFocusIfDue()
         app.readHealth()
+        // Notifications or exact alarms may just have been allowed in the phone's settings.
+        app.lookAgain()
+        app.scope.launch { runCatching { app.saveSteps() } }
     }
 }

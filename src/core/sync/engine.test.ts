@@ -323,10 +323,10 @@ describe('syncOnce', () => {
 
   it('syncs step logs and retires a duplicate day made on two devices (daily table)', async () => {
     const adapter = await signedIn()
-    await create('stepLogs', { date: '2026-03-01', steps: 4000, source: 'manual' })
+    const typed = await create('stepLogs', { date: '2026-03-01', steps: 4000, source: 'manual' })
     expect(await syncOnce(adapter)).toMatchObject({ pushed: 1, rejected: 0, invalid: 0 })
     expect(backend.rows(ME, 'stepLogs')).toHaveLength(1)
-    const second = await create('stepLogs', {
+    await create('stepLogs', {
       date: '2026-03-01',
       steps: 9000,
       source: 'health-connect',
@@ -334,7 +334,7 @@ describe('syncOnce', () => {
     await syncOnce(adapter)
     const live = (await tableOf('stepLogs').toArray()).filter((r) => r.deletedAt === null)
     expect(live).toHaveLength(1)
-    expect(live[0]?.id).toBe(second.id)
+    expect(live[0]?.id).toBe(typed.id) // what the person typed beats a sensor
   })
 
   it('upsertForDate keeps one step row per day', async () => {
@@ -480,5 +480,58 @@ describe('dedupeDailyRows', () => {
     expect(await dedupeDailyRows('waterLogs')).toBe(1)
     expect((await t.get('b'))?.deletedAt).toBeNull()
     expect((await t.get('a'))?.deletedAt).not.toBeNull()
+  })
+
+  it('keeps a night typed by hand over one a phone added later', async () => {
+    const t = tableOf('sleepLogs')
+    const base = {
+      userId: null,
+      createdAt: 1,
+      deletedAt: null,
+      dirty: 0 as const,
+      date: '2026-03-01',
+      wakeTime: '06:00',
+      quality: 3 as const,
+    }
+    await t.bulkAdd([
+      { ...base, id: 'typed', updatedAt: 1, bedTime: '22:00', hours: 8 },
+      {
+        ...base,
+        id: 'read',
+        updatedAt: 9,
+        bedTime: '23:00',
+        hours: 7,
+        source: 'health-connect' as const,
+      },
+    ])
+    await dedupeDailyRows('sleepLogs')
+    expect((await t.get('typed'))?.deletedAt).toBeNull()
+    expect((await t.get('read'))?.deletedAt).not.toBeNull()
+  })
+
+  it('joins two journal entries for one day, the earlier first, once', async () => {
+    const t = tableOf('journal')
+    const base = { userId: null, deletedAt: null, dirty: 0 as const, date: '2026-03-01' }
+    await t.bulkAdd([
+      { ...base, id: 'a', createdAt: 1, updatedAt: 1, body: 'A long morning entry.' },
+      { ...base, id: 'b', createdAt: 2, updatedAt: 9, body: 'One line in the evening.' },
+    ])
+    expect(await dedupeDailyRows('journal')).toBe(1)
+    expect(await dedupeDailyRows('journal')).toBe(0)
+    const kept = await t.get('b')
+    expect(kept?.body).toBe('A long morning entry.\n\nOne line in the evening.')
+    expect(kept?.dirty).toBe(1)
+    expect(kept?.updatedAt).toBeGreaterThan(9)
+  })
+
+  it('does not double text one entry already holds', async () => {
+    const t = tableOf('journal')
+    const base = { userId: null, deletedAt: null, dirty: 0 as const, date: '2026-03-01' }
+    await t.bulkAdd([
+      { ...base, id: 'a', createdAt: 1, updatedAt: 1, body: 'Hello' },
+      { ...base, id: 'b', createdAt: 2, updatedAt: 9, body: 'Hello again' },
+    ])
+    await dedupeDailyRows('journal')
+    expect((await t.get('b'))?.body).toBe('Hello again')
   })
 })

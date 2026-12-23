@@ -25,6 +25,12 @@ class Settings private constructor(val raw: JsonObject) {
     val medicineReminders: Boolean get() = raw.bool("medicineReminders") ?: true
     val skipIfLogged: Boolean get() = raw.bool("skipIfLogged") ?: true
     val appLock: JsonObject? get() = raw["appLock"] as? JsonObject
+
+    /** What the person turned off for Health Connect stays off, whatever Android would still allow. `type` as in HEALTH_TYPES. */
+    fun readsHealth(type: String): Boolean = healthOn && (raw["healthConnect"] as? JsonObject)?.bool(type.lowercase()) != false
+    val healthOn: Boolean get() = (raw["healthConnect"] as? JsonObject)?.bool("enabled") != false
+    fun withHealth(vararg fields: Pair<String, Any?>) = with("healthConnect" to ((raw["healthConnect"] as? JsonObject) ?: rowOf()).with(*fields))
+
     val weatherLocation: JsonObject? get() = raw["weatherLocation"] as? JsonObject
     private fun cards(key: String): List<String>? =
         ((raw["todayCards"] as? JsonObject)?.get(key) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }

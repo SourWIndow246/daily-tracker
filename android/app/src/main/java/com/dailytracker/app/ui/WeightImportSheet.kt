@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.dailytracker.app.DailyApp
 import com.dailytracker.app.core.*
 import com.dailytracker.app.logic.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,7 +28,7 @@ private fun n(count: Int, one: String, many: String = one + "s") = "${grouped(co
 
 /** Weights from a file another app saved. Nothing is written until what was found has been looked at. */
 @Composable
-fun WeightImport(app: DailyApp, data: Snapshot, sheet: SheetActions) {
+fun WeightImport(app: DailyApp, data: Snapshot, chosen: String?, choose: (String?) -> Unit, sheet: SheetActions) {
     val own = data.settings.weightUnit
     var name by remember { mutableStateOf("") }
     var text by remember { mutableStateOf<String?>(null) }
@@ -35,20 +36,22 @@ fun WeightImport(app: DailyApp, data: Snapshot, sheet: SheetActions) {
     var unit by remember { mutableStateOf<String?>(null) }
     var order by remember { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf<Pair<WeightFile, List<WeightRow>>?>(null) }
-    val scope = rememberCoroutineScope()
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) scope.launch {
-            text = null; found = null; problem = null; unit = null; order = null
-            try {
-                val (title, body) = withContext(Dispatchers.IO) {
-                    val bytes = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readNBytesCompat(MOST + 1) }
-                    if (bytes.size > MOST) throw BadFile("That file is bigger than 20 MB, so it was not read.")
-                    val title = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-                    (title ?: "Your file") to bytes.decodeToString()
-                }
-                name = title
-                text = body
-            } catch (e: BadFile) { problem = e.message } catch (e: Exception) { problem = "That file could not be read." }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> if (uri != null) { problem = null; choose(uri.toString()) } }
+    LaunchedEffect(chosen) {
+        val uri = Uri.parse(chosen ?: return@LaunchedEffect)
+        text = null; found = null; problem = null; unit = null; order = null
+        try {
+            val (title, body) = withContext(Dispatchers.IO) {
+                val bytes = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readNBytesCompat(MOST + 1) }
+                if (bytes.size > MOST) throw BadFile("That file is bigger than 20 MB, so it was not read.")
+                val title = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+                (title ?: "Your file") to bytes.decodeToString()
+            }
+            name = title
+            text = body
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            problem = (e as? BadFile)?.message ?: "That file could not be read."
+            choose(null)
         }
     }
     LaunchedEffect(text, unit, order) {

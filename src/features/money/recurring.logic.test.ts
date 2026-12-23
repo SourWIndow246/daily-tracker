@@ -160,7 +160,7 @@ describe('dedupeRecurringPosts', () => {
       post({ id: 'a', date: '2026-11-05', createdAt: 10 }),
       post({ id: 'c', date: '2026-12-05', createdAt: 10 }),
       post({ id: 'd', date: '2026-11-05', createdAt: 5, recurringId: 'r2' }),
-      post({ id: 'gone', date: '2026-11-05', createdAt: 1, deletedAt: 3 }),
+      post({ id: 'gone', date: '2026-11-05', createdAt: 1, deletedAt: 30 }),
       post({ id: 'plain', date: '2026-11-05', recurringId: undefined }),
     ]
     expect(dedupeRecurringPosts(rows)).toEqual(['b'])
@@ -171,6 +171,14 @@ describe('dedupeRecurringPosts', () => {
       post({ id: 'live', date: '2026-11-05', createdAt: 2 }),
     ]
     expect(dedupeRecurringPosts(rows)).toEqual([])
+  })
+  it('drops a month posted by a device that had not heard of its deletion yet', () => {
+    const rows = [
+      post({ id: 'gone', date: '2026-11-05', createdAt: 1, deletedAt: 3 }),
+      post({ id: 'again', date: '2026-11-05', createdAt: 4 }),
+      post({ id: 'other', date: '2026-12-05', createdAt: 4 }),
+    ]
+    expect(dedupeRecurringPosts(rows)).toEqual(['again'])
   })
 })
 

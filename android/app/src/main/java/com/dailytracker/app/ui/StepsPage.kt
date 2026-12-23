@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -18,6 +20,7 @@ import com.dailytracker.app.DailyApp
 import com.dailytracker.app.core.*
 import com.dailytracker.app.logic.grouped
 import com.dailytracker.app.phone.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun StepsPage(app: DailyApp, data: Snapshot, onBack: () -> Unit) = SettingsPage("Steps and Health Connect", onBack) {
@@ -50,12 +53,31 @@ fun StepsPage(app: DailyApp, data: Snapshot, onBack: () -> Unit) = SettingsPage(
             var allowed by remember { mutableStateOf<List<String>?>(null) }
             var look by remember { mutableIntStateOf(0) }
             LaunchedEffect(look) { allowed = runCatching { context.healthClient()?.allowed() }.getOrNull().orEmpty() }
-            val ask = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { look++; app.readHealth(force = true) }
+            val s = data.settings
+            val scope = rememberCoroutineScope()
+            /** Turns on the types that were just allowed; what was switched off here stays off. */
+            fun connect(before: List<String>) = scope.launch {
+                val now = runCatching { context.healthClient()?.allowed() }.getOrNull().orEmpty()
+                look++
+                if (now.isEmpty()) return@launch
+                app.edit { setSettings(settings.withHealth("enabled" to true, *(now - before.toSet()).map { it.lowercase() to true }.toTypedArray())) }.join()
+                app.readHealth(force = true)
+            }
+            val ask = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { connect(if (s.healthOn) allowed.orEmpty() else emptyList()) }
             Muted("Brings in steps, sleep and weight from your watch and other apps. It only reads, and what you typed yourself is never changed.")
             allowed?.let { ok ->
-                Muted(if (ok.isEmpty()) "Not connected" else "Reading: ${ok.joinToString(", ").lowercase()}", Modifier.padding(top = 8.dp))
-                if (ok.size < HEALTH_TYPES.size) Button({ ask.launch(HEALTH_PERMISSIONS) }, Modifier.padding(top = 8.dp)) { Text(if (ok.isEmpty()) "Connect" else "Allow more") }
-                if (ok.isNotEmpty()) OutlinedButton({ app.readHealth(force = true); app.say("Reading from Health Connect") }) { Text("Read now") }
+                val all = ok.size == HEALTH_TYPES.size
+                if (ok.isEmpty() || !s.healthOn) {
+                    Muted("Not connected", Modifier.padding(top = 8.dp))
+                    Button({ if (all) connect(emptyList()) else ask.launch(HEALTH_PERMISSIONS) }, Modifier.padding(top = 8.dp)) { Text("Connect") }
+                } else {
+                    ok.forEach { type -> SwitchRow("Read ${type.lowercase()}", s.readsHealth(type)) { on -> app.edit { setSettings(settings.withHealth(type.lowercase() to on)) }.invokeOnCompletion { if (on) app.readHealth(force = true) } } }
+                    if (!all) Button({ ask.launch(HEALTH_PERMISSIONS) }, Modifier.padding(top = 8.dp)) { Text("Allow more") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton({ app.readHealth(force = true); app.say("Reading from Health Connect") }) { Text("Read now") }
+                        TextButton({ app.edit { setSettings(settings.withHealth("enabled" to false)) }; app.say("Disconnected. What was already brought in stays.") }) { Text("Disconnect") }
+                    }
+                }
             }
         }
     }

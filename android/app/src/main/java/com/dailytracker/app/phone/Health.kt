@@ -54,7 +54,8 @@ suspend fun DailyApp.readFromHealth(client: HealthConnectClient) {
     val from = first.plusDays(-1).date().atStartOfDay(zone).toInstant()
     val to = today.plusDays(1).date().atStartOfDay(zone).toInstant()
     fun offset(recorded: ZoneOffset?, at: Instant) = (recorded ?: zone.rules.getOffset(at)).totalSeconds
-    val allowed = client.allowed()
+    val settings = ready().settings
+    val allowed = client.allowed().filter(settings::readsHealth)
     if ("Steps" in allowed) {
         // Health Connect's own daily sum, so a phone and a watch are not counted twice.
         val days = client.aggregateGroupByPeriod(

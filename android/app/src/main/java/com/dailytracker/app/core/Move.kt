@@ -1,7 +1,12 @@
 package com.dailytracker.app.core
 
+import com.dailytracker.app.logic.addWater
+import com.dailytracker.app.logic.logHabit
+import com.dailytracker.app.logic.logsOn
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 // The update from the old version, whose data sat in the storage of the web page it showed.
 // phone/OldVersion.kt reads that storage; these rules decide what becomes of it.
@@ -21,6 +26,37 @@ fun Edit.takeOver(stores: Map<String, List<JsonObject>>): Int {
     val old = stores["meta"].orEmpty().firstOrNull { it.str("key") == SETTINGS_KEY }?.get("value") as? JsonObject
     if (old != null) setSettings(Settings.from(old).merge(settings.raw))
     return damaged
+}
+
+/** Kept once the old widget's taps have been looked at: the ones that were saved here. */
+const val OLD_TAPS = "oldWidgetTaps"
+
+/** The taps the old version had already saved itself. */
+fun savedTaps(stores: Map<String, List<JsonObject>>): Set<String> = words(stores["meta"].orEmpty().firstOrNull { it.str("key") == "widgetApplied" }?.get("value"))
+
+private fun words(e: Any?): Set<String> = (e as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.toSet()
+
+/**
+ * The old version's widget only queued its taps; they were saved when the app was next opened. This
+ * saves the ones still waiting, each once. Without `water` only habits are done: a glass may have been
+ * added again by hand in the meantime, while a habit's newer log simply wins.
+ */
+fun Edit.takeOverTaps(queue: String?, saved: Set<String>, water: Boolean) {
+    val known = saved + words(meta(OLD_TAPS))
+    val taps = queue?.let { runCatching { Json.parseToJsonElement(it) as JsonArray }.getOrNull() }.orEmpty().filterIsInstance<JsonObject>()
+        .filter { t -> t.str("id").let { it != null && it !in known } && runCatching { t.str("date")!!.date() }.isSuccess }.sortedBy { it.long("ts") ?: 0 }
+    for (t in taps) {
+        val date = t.str("date")!!
+        if (t.str("type") == "addWater") { if (water) t.int("delta")?.takeIf { it in 1..50 }?.let { addWater(date, it) } }
+        else if (t.str("type") == "toggleHabit") {
+            val habit = t.str("habitId")?.let { get("habits", it) }?.takeIf { it.live && it.bool("archived") != true } ?: continue
+            val logs = logsOn(habit.id, date)
+            if (logs.any { it.updatedAt > (t.long("ts") ?: 0) }) continue
+            if (t.bool("done") == true) logHabit(habit.id, date, "done" to true, "skipped" to false)
+            else if (logs.isNotEmpty()) logHabit(habit.id, date, "done" to false)
+        }
+    }
+    setMeta(OLD_TAPS, json((words(meta(OLD_TAPS)) + taps.mapNotNull { it.str("id") }).toList()))
 }
 
 private fun parse(text: String?): JsonObject? = text?.let { runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull() }

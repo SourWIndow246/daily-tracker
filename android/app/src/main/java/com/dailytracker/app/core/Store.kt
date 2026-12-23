@@ -11,6 +11,9 @@ import kotlinx.serialization.json.JsonObject
 class Change(val table: String, val id: String, val row: Row?)
 
 interface Persistence {
+    /** The file was damaged and an empty one took its place: the next write has to hold everything. */
+    val lost: Boolean get() = false
+
     fun load(): Map<String, List<Row>>
     fun loadMeta(): Map<String, JsonElement>
 
@@ -27,7 +30,21 @@ class Snapshot(internal val tables: Map<String, Map<String, Row>>, val meta: Map
     fun all(table: String): Map<String, Row> = tables[table].orEmpty()
     fun live(table: String): List<Row> = all(table).values.filter { it.live }
     fun on(table: String, date: DateKey): List<Row> = all(table).values.filter { it.live && it.str("date") == date }
+
+    /** Whether anything here belongs to an account other than `user`: signing in as `user` would remove it. */
+    fun hasOthers(user: String): Boolean = tables.values.any { t -> t.values.any { r -> r.str("userId").let { it != null && it != user } } }
+
+    /** How many changes have not reached the server yet. */
+    fun waiting(): Int = tables.values.sumOf { t -> t.values.count { it.dirty } }
 }
+
+/** Rows a sensor or another app wrote, rather than the person. */
+private val AUTOMATIC = setOf("health-connect", "phone-sensor")
+private const val LONGEST_ENTRY = 200_000
+
+/** Different texts for one day, the earlier first, each said once. */
+private fun joined(rows: List<Row>): String = rows.sortedBy { it.long("createdAt") ?: 0 }.map { it.str("body").orEmpty().trim() }.filter { it.isNotEmpty() }
+    .fold("") { all, one -> if (one in all) all else if (all in one) one else "$all\n\n$one" }.take(LONGEST_ENTRY)
 
 /**
  * The app's data: memory in front of the database. Edits run one at a time, reach the database
@@ -99,8 +116,11 @@ class Edit internal constructor(private val base: Snapshot, val now: Long) {
 
     fun update(table: String, id: String, vararg fields: Pair<String, Any?>): Row {
         val row = requireNotNull(get(table, id)) { "Row not found: $table/$id" }
-        return save(table, row.with(*fields).with("updatedAt" to now, "dirty" to 1))
+        return save(table, row.with(*fields).with("updatedAt" to after(row), "dirty" to 1))
     }
+
+    /** A change is always newer than what it was made on, also when that came from a device whose clock is ahead. */
+    private fun after(row: Row): Long = maxOf(now, row.updatedAt + 1)
 
     /** Soft delete: the row stays so the deletion can sync. */
     fun remove(table: String, id: String) = update(table, id, "deletedAt" to now)
@@ -115,20 +135,26 @@ class Edit internal constructor(private val base: Snapshot, val now: Long) {
         rows.firstOrNull { it.live }?.let { return update(table, it.id, *fields) }
         val old = rows.firstOrNull() ?: return create(table, "date" to date, *fields)
         val kept = JsonObject(old.filterKeys { it == "id" || it == "userId" || it == "createdAt" })
-        return save(table, kept.with("date" to date, *fields).with("updatedAt" to now, "deletedAt" to null, "dirty" to 1))
+        return save(table, kept.with("date" to date, *fields).with("updatedAt" to after(old), "deletedAt" to null, "dirty" to 1))
     }
 
-    /** Two devices can each create a day's single row before they meet: keep the newest, retire the rest. */
+    /**
+     * Two devices can each create a day's single row before they meet: keep one, retire the rest.
+     * What the person typed beats what a sensor wrote, then the newest wins. Writing is never thrown away.
+     */
     fun dedupeDaily(table: String) {
         live(table).groupBy { it.str("date") }.values.filter { it.size > 1 }.forEach { rows ->
-            rows.sortedWith(compareByDescending<Row> { it.updatedAt }.thenByDescending { it.id })
-                .drop(1).forEach { remove(table, it.id) }
+            val ordered = rows.sortedWith(compareBy<Row> { it.str("source") in AUTOMATIC }.thenByDescending { it.updatedAt }.thenByDescending { it.id })
+            if (table == "journal") joined(rows).let { if (it != ordered.first().str("body").orEmpty().trim()) update(table, ordered.first().id, "body" to it) }
+            ordered.drop(1).forEach { remove(table, it.id) }
         }
     }
 
     internal fun commit(to: Persistence): Snapshot {
         if (changed.isEmpty() && metaChanged.isEmpty()) return base
-        to.write(changed.flatMap { (t, rows) -> rows.map { (id, row) -> Change(t, id, row) } }, metaChanged)
-        return Snapshot(base.tables + changed.keys.associateWith { all(it) }, base.meta + metaChanged)
+        val next = Snapshot(base.tables + changed.keys.associateWith { all(it) }, base.meta + metaChanged)
+        if (to.lost) to.write(next.tables.flatMap { (t, rows) -> rows.values.map { Change(t, it.id, it) } }, next.meta)
+        else to.write(changed.flatMap { (t, rows) -> rows.map { (id, row) -> Change(t, id, row) } }, metaChanged)
+        return next
     }
 }

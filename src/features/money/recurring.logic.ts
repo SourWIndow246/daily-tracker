@@ -136,11 +136,12 @@ export function planPostings(
 /**
  * Duplicates that two devices posting the same month can leave after sync: per recurringId+month
  * keep the earliest-created live expense (id breaks ties) and return the ids of the rest to soft-delete.
+ * One made after that month's expense was deleted goes too: its device had not heard of the deletion yet.
  */
 export function dedupeRecurringPosts(expenses: readonly PostedLike[]): string[] {
   const groups = new Map<string, PostedLike[]>()
   for (const e of expenses) {
-    if (!e.recurringId || e.deletedAt) continue
+    if (!e.recurringId) continue
     const key = `${e.recurringId}|${monthOf(e.date)}`
     const g = groups.get(key) ?? []
     g.push(e)
@@ -148,9 +149,12 @@ export function dedupeRecurringPosts(expenses: readonly PostedLike[]): string[] 
   }
   const drop: string[] = []
   for (const g of groups.values()) {
-    if (g.length < 2) continue
-    g.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-    for (const e of g.slice(1)) drop.push(e.id)
+    const deletedAt = Math.min(...g.map((e) => e.deletedAt ?? Infinity))
+    const live = g
+      .filter((e) => !e.deletedAt)
+      .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+    const kept = live.find((e) => e.createdAt <= deletedAt)
+    for (const e of live) if (e !== kept) drop.push(e.id)
   }
   return drop
 }

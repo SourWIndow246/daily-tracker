@@ -38,10 +38,14 @@ class SyncResult(val signedIn: Boolean, val pushed: Int = 0, val pulled: Int = 0
 /**
  * One pass: pull and merge (last write wins), then push what is still dirty. A port of
  * src/core/sync/engine.ts, so phone and web agree on every rule.
+ *
+ * `version` is the app's own: a new one may understand entries the last one had to leave out, so
+ * everything is read once more after an update.
  */
-class SyncEngine(private val store: Store, private val remote: Remote, private val clock: () -> Long = System::currentTimeMillis) {
+class SyncEngine(private val store: Store, private val remote: Remote, private val version: Int = 0, private val clock: () -> Long = System::currentTimeMillis) {
 
-    suspend fun syncOnce(): SyncResult {
+    /** `first`: tables wanted soonest, for whoever cannot wait for all of them. */
+    suspend fun syncOnce(first: List<String> = emptyList()): SyncResult {
         val user = remote.userId() ?: return SyncResult(signedIn = false)
         val cursors = store.edit { adopt(user); cursors() }
         var pulled = 0
@@ -50,7 +54,7 @@ class SyncEngine(private val store: Store, private val remote: Remote, private v
         val missing = ArrayList<String>()
         val next = HashMap(cursors)
 
-        for (t in TABLES) {
+        for (t in TABLES.sortedBy { t -> first.indexOf(t.name).let { if (it < 0) first.size else it } }) {
             val from = cursors[t.name] ?: 0
             // Server stamps can commit slightly out of order, so re-read a short window. Merging is harmless.
             val page = try { remote.pull(t, maxOf(0, from - OVERLAP_MS)) } catch (_: TableMissing) { missing += t.name; continue }
@@ -105,17 +109,18 @@ class SyncEngine(private val store: Store, private val remote: Remote, private v
             null -> put(t.name, row.with("userId" to user, "dirty" to 1))
             else -> { erase(t.name, row.id); restart = true }
         }
-        if (restart) {
+        if (restart || meta(VERSION) != json(version)) {
             setMeta(USER, json(user))
+            setMeta(VERSION, json(version))
             setMeta(CURSORS, JsonObject(emptyMap()))
         }
     }
 
-    /** Newest edit wins; a tie goes to the server's copy. */
+    /** Newest edit wins; a tie goes to the server's copy. Rows read again unchanged are left alone, so nothing redraws for them. */
     private fun Edit.merge(t: Table, rows: List<Row>): Int {
-        val winners = rows.filter { r -> get(t.name, r.id).let { it == null || r.updatedAt >= it.updatedAt } }
+        val winners = rows.filter { r -> get(t.name, r.id).let { it == null || r.updatedAt >= it.updatedAt && r != it } }
         winners.forEach { put(t.name, it) }
-        if (t.daily) dedupeDaily(t.name)
+        if (t.daily && winners.isNotEmpty()) dedupeDaily(t.name)
         return winners.size
     }
 
@@ -127,6 +132,7 @@ class SyncEngine(private val store: Store, private val remote: Remote, private v
 
     private companion object {
         const val USER = "sync.userId"
+        const val VERSION = "sync.version"
         const val CURSORS = "sync.cursors"
         const val PUSH_CHUNK = 200
         const val OVERLAP_MS = 10_000L

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { db } from '@/core/db'
+import { editedAt } from '@/core/editedAt'
 import { todayKey } from '@/core/dates'
 import { buildRow, useRows } from '@/core/repo'
 import { newRowSchemas } from '@/core/schema'
@@ -36,7 +37,7 @@ export async function saveDay(date: DateKey, v: DayValues): Promise<void> {
       ...target,
       ...clean,
       deletedAt: null,
-      updatedAt: Date.now(),
+      updatedAt: editedAt(target),
       dirty: 1,
     }
     if (clean.note === undefined) delete next.note

@@ -66,6 +66,7 @@ import com.dailytracker.app.core.plusDays
 import com.dailytracker.app.core.str
 import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.*
+import com.dailytracker.app.phone.mayNotify
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -122,9 +123,10 @@ fun TodayScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
     val weather by app.weather.now.collectAsStateWithLifecycle()
     val offer by app.weather.offer.collectAsStateWithLifecycle()
     val sync by app.sync.collectAsStateWithLifecycle()
-    val account by app.account.collectAsStateWithLifecycle()
+    val notices = phoneAllows { mayNotify() }
+    val silent by produceState(false, data, notices) { value = !notices && withContext(Dispatchers.Default) { wantsReminders(data) } }
     fun extras(page: Int) = if (page != DAYS_BACK) emptyList() else listOfNotNull(
-        "sync".takeIf { account != null && sync is SyncState.Failed }, "weather".takeIf { offer && data.settings.weatherLocation == null }, "recap".takeIf { offered != null },
+        "sync".takeIf { sync is SyncState.Failed }, "notify".takeIf { silent }, "weather".takeIf { offer && data.settings.weatherLocation == null }, "recap".takeIf { offered != null },
     )
 
     // A page swept to is ready at its top, under the whole sky; one left half read stays folded.
@@ -160,6 +162,7 @@ fun TodayScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
                     items(extras(page), { it }) { what ->
                         when (what) {
                             "sync" -> LinkCard("Your data is safe on this phone", "Sync problem", Lines.CloudAlert) { open("Sync") }
+                            "notify" -> LinkCard("Your phone does not allow notifications", "Reminders cannot ring", Lines.Bell) { open("Reminders") }
                             "weather" -> WeatherOffer({ open("Weather") }) { app.weather.dismiss() }
                             else -> offered?.let { RecapCard(it, "Last month in a few slides", open) }
                         }

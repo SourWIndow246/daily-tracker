@@ -180,7 +180,7 @@ class SyncTest {
                 s.getOutputStream().run { write("HTTP/1.1 $status X\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray() + bytes); flush() }
             }
         }
-        return Supabase("http://127.0.0.1:${socket.localPort}", "public", box) { now }
+        return Supabase("http://127.0.0.1:${socket.localPort}", "public", box, refused = Box()) { now }
     }
     private fun session(token: String) =
         rowOf("access_token" to token, "refresh_token" to "r-$token", "expires_in" to 3600, "user" to rowOf("id" to ME, "email" to "sam@example.com")).toString()
@@ -205,9 +205,13 @@ class SyncTest {
         c.verifyCode("a", "1"); now += 3_600_000
         assertTrue(runCatching { c.pull(TABLE.getValue("naps"), 0) }.isFailure)
         assertNotNull(box.text)
+        assertFalse(c.ended)
         status = 400
         assertTrue(runCatching { c.pull(TABLE.getValue("naps"), 0) }.isFailure)
         assertNull(box.text)
+        assertTrue("so the person can be told", c.ended)
+        c.signOut()
+        assertFalse("their own doing", c.ended)
     }
 
     @Test fun `pulls every page by position, and tells refusals from faults`() = runBlocking {

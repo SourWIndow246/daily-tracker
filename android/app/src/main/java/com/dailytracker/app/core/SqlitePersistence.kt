@@ -2,13 +2,33 @@ package com.dailytracker.app.core
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteOpenHelper
+import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "daily.db", null, 1), Persistence {
+/** Android would delete a damaged file. This puts it aside, and an empty one takes its place. */
+private class Damage : DatabaseErrorHandler {
+    @Volatile var found = false
+
+    override fun onCorruption(db: SQLiteDatabase) {
+        found = true
+        val path = db.path
+        runCatching { db.close() }
+        val aside = "$path-damaged-${System.currentTimeMillis()}"
+        for (end in listOf("", "-wal", "-shm")) File(path + end).renameTo(File(aside + end))
+    }
+}
+
+class SqlitePersistence private constructor(context: Context, private val damage: Damage) : SQLiteOpenHelper(context, "daily.db", null, 1, damage), Persistence {
+    constructor(context: Context) : this(context, Damage())
+
+    override val lost: Boolean get() = damage.found
+
     override fun onConfigure(db: SQLiteDatabase) { db.enableWriteAheadLogging() }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -18,7 +38,10 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "daily.db"
 
     override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
 
-    override fun load(): Map<String, List<Row>> {
+    // A damaged file is only noticed while reading; the second try reads the new one.
+    override fun load() = try { read() } catch (e: SQLiteDatabaseCorruptException) { read() }
+
+    private fun read(): Map<String, List<Row>> {
         val out = HashMap<String, MutableList<Row>>()
         readableDatabase.rawQuery("select tbl, json from records", null).use { c ->
             while (c.moveToNext()) {
@@ -52,5 +75,6 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "daily.db"
         } finally {
             db.endTransaction()
         }
+        damage.found = false
     }
 }

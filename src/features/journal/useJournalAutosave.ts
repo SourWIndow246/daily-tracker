@@ -9,12 +9,20 @@ export type SaveState = 'idle' | 'saving' | 'saved'
 /**
  * Debounced autosave of one day's journal body. Writes once after `AUTOSAVE_MS` of quiet, and
  * flushes on unmount / day change so the last keystrokes are never lost. `flush` saves now.
+ * `stored` is the day's text as it is now: when another device changes it and nothing here is
+ * waiting to be saved, the editor shows that text instead of writing its own over it later.
  */
-export function useJournalAutosave(date: DateKey, initialBody: string, prompt?: string) {
-  const [body, setBody] = useState(initialBody)
+export function useJournalAutosave(date: DateKey, stored: string, prompt?: string) {
+  const [body, setBody] = useState(stored)
   const [state, setState] = useState<SaveState>('idle')
-  const saved = useRef(initialBody)
+  const saved = useRef(stored)
   const latest = useRef({ body, prompt })
+
+  useEffect(() => {
+    if (latest.current.body !== saved.current) return
+    saved.current = stored
+    setBody(stored)
+  }, [stored])
 
   const write = (b: string, p: string | undefined) =>
     upsertForDate('journal', date, { date, body: b, prompt: p || undefined })
