@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, tableOf } from '../db'
 import { create, remove, update, upsertForDate } from '../repo'
-import { getSettings } from '../settings'
-import type { NewRow } from '../types'
+import { getSettings, setSettings } from '../settings'
+import { TABLE_NAMES, type NewRow } from '../types'
 import { dedupeDailyRows, syncOnce } from './engine'
 import { createMemoryBackend, type MemoryBackend } from './memoryAdapter'
 
@@ -487,6 +487,88 @@ describe('syncOnce', () => {
     expect(res.invalid).toBe(1)
     expect(res.pushed).toBe(1)
     expect(backend.rows(ME, 'habits').map((r) => r.id)).toEqual([good.id])
+  })
+})
+
+describe('moving to another server', () => {
+  const day = '2026-03-01'
+  /** Everything synced to one server, then the app is built for another where the account has the same id. */
+  async function moveServer(from: string | undefined) {
+    backend.server = from
+    await syncOnce(await signedIn())
+    expect(await tableOf('habits').where('dirty').equals(1).count()).toBe(0)
+    const old = backend
+    backend = createMemoryBackend()
+    backend.server = 'https://new.example'
+    return { old, adapter: await signedIn() }
+  }
+
+  it('uploads what only the old server had been given', async () => {
+    const row = await create('habits', habit())
+    const { adapter } = await moveServer('https://old.example')
+    const res = await syncOnce(adapter)
+    expect(res.pushed).toBe(1)
+    expect(backend.rows(ME, 'habits').map((r) => r.id)).toEqual([row.id])
+    expect(await tableOf('habits').get(row.id)).toMatchObject({ dirty: 0 })
+  })
+
+  it('does so for a database from before the server was remembered', async () => {
+    await create('habits', habit())
+    const { adapter } = await moveServer(undefined)
+    expect((await syncOnce(adapter)).pushed).toBe(1)
+    expect(backend.rows(ME, 'habits')).toHaveLength(1)
+  })
+
+  it('never leaves the new server without a live row for a day both had', async () => {
+    await upsertForDate('waterLogs', day, { date: day, glasses: 1 })
+    const { adapter } = await moveServer('https://old.example')
+    const id = '00000000-0000-4000-8000-000000000001'
+    backend.inject(ME, 'waterLogs', {
+      ...{ id, userId: ME, createdAt: 1, updatedAt: 1, deletedAt: null },
+      ...{ date: day, glasses: 6 },
+    })
+    await syncOnce(adapter)
+    const live = backend.rows(ME, 'waterLogs').filter((r) => r.deletedAt === null)
+    expect(live.map((r) => r.glasses)).toEqual([1])
+  })
+
+  it('reads from the start, keeps newer copies there and sends nothing it already has', async () => {
+    const same = await create('habits', habit('Same'))
+    const stale = await create('habits', habit('Old name'))
+    const { old, adapter } = await moveServer('https://old.example')
+    for (const row of old.rows(ME, 'habits')) {
+      const newer = { ...row, name: 'New name', updatedAt: stale.updatedAt + 5 }
+      backend.inject(ME, 'habits', row.id === stale.id ? newer : row)
+    }
+    // How far the old server had been read says nothing about this one.
+    const value = Object.fromEntries(TABLE_NAMES.map((t) => [t, 1_000_000]))
+    await db.meta.put({ key: 'sync.cursors.v2', value })
+    await setSettings({ lastPulledAt: 1_000_000 })
+    const res = await syncOnce(adapter)
+    expect(res.pushed).toBe(0)
+    expect((await tableOf('habits').get(stale.id))?.name).toBe('New name')
+    expect(await tableOf('habits').get(same.id)).toMatchObject({ name: 'Same', dirty: 0 })
+  })
+
+  it('offers everything only once', async () => {
+    await create('habits', habit())
+    const { adapter } = await moveServer('https://old.example')
+    await syncOnce(adapter)
+    const calls = backend.pushCalls
+    const pull = vi.spyOn(adapter, 'pull')
+    expect((await syncOnce(adapter)).pushed).toBe(0)
+    expect(backend.pushCalls).toBe(calls)
+    expect(pull).toHaveBeenCalledTimes(TABLE_NAMES.length)
+    expect(await tableOf('habits').where('dirty').equals(1).count()).toBe(0)
+  })
+
+  it('starts over when the first pass there breaks off', async () => {
+    await create('habits', habit())
+    const { adapter } = await moveServer('https://old.example')
+    backend.online = false
+    await expect(syncOnce(adapter)).rejects.toThrow('Network request failed')
+    backend.online = true
+    expect((await syncOnce(adapter)).pushed).toBe(1)
   })
 })
 

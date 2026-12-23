@@ -16,6 +16,8 @@ type StoredRow = Record<string, unknown> & { id: string; updatedAt: number; sync
  * cursor that only ever grows, and last-write-wins on `updatedAt`. Used by tests; never in the app.
  */
 export interface MemoryBackend {
+  /** Its address, as devices attached from now on see it. */
+  server: string | undefined
   /** Set false to make every call fail like a dropped connection. */
   online: boolean
   /** Runs after a push has been accepted but before it resolves: lets a test edit mid-sync. */
@@ -58,6 +60,7 @@ export function createMemoryBackend(): MemoryBackend {
   }
 
   const backend: MemoryBackend = {
+    server: undefined,
     online: true,
     onPush: null,
     pushCalls: 0,
@@ -94,6 +97,7 @@ export function createMemoryBackend(): MemoryBackend {
           )
       }
       return {
+        server: backend.server,
         currentUser: () => user,
         // The real flow emails a magic link; here "clicking it" is instant.
         signIn(email) {

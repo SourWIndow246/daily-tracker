@@ -46,6 +46,7 @@ describe('createSupabaseAdapter (environment gate)', () => {
       VITE_SUPABASE_ANON_KEY: 'sb_publishable_abc',
     })
     expect(adapter).not.toBeNull()
+    expect(adapter?.server).toBe('https://abc.supabase.co')
   })
 })
 
