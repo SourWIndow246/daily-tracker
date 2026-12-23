@@ -358,7 +358,14 @@ class StudyTest {
         val t = suggestions(snap, NOW).single { it.spending }
         assertEquals("Bills is heading over its limit", t.title)
         assertEquals("₹9,000 still to come", t.fact)
-        assertTrue(t.why, "₹2,000 of ₹10,000 spent so far, and ₹9,000" in t.why && "pace" !in t.why)
+        assertEquals("₹2,000 of ₹10,000 spent so far, and ₹9,000 of repeating payments still to come.", t.why)
+        paid("2026-12-10", 2000, "Food"); paid("2026-12-15", 2000, "Food"); paid("2026-12-20", 3400, "Food")
+        add("budgets", "category" to "Food", "monthlyLimit" to 1_050_000L)
+        add("recurringExpenses", "amount" to 20_000L, "category" to "Food", "note" to "Milk", "dayOfMonth" to 28, "startMonth" to "2026-12", "active" to true)
+        store.edit { remove("budgets", live("budgets").single { it.str("category") == "Bills" }.id) }
+        val slow = suggestions(snap, NOW).single { it.spending }
+        assertEquals("a small payment is not blamed for the pace", "Slow down on Food", slow.title)
+        assertEquals("₹7,400 of ₹10,500 spent so far. At this pace, with ₹200 of repeating payments still to come, the month ends near ₹10,627.", slow.why)
     }
 
     @Test fun `a gap of a few paise is not called nothing`() = runBlocking {
@@ -417,6 +424,27 @@ class StudyTest {
         s.edit { saveMed(id, "D", "", listOf("09:00", "15:00", "21:00"), "") }
         assertEquals("added today, so not due before", listOf("09:00", "21:00"), doses().map { it.first })
         assertNull(tip())
+        val strip = medStrip(s.snapshot.value!!, s.snapshot.value!!.live("medications").single(), NOW, 12 * 60)
+        assertEquals("the strip on Medicines counts the same doses", 29 + 15, strip.dropLast(1).sumOf { it.due })
+    }
+
+    @Test fun `only its times change what a medicine was due`() = runBlocking {
+        var now: DateKey = "2026-06-01"
+        val s = Store(MemoryPersistence()) { at(now) }.also { it.open() }
+        s.edit { saveMed(null, "D", "", listOf("08:00", "20:00"), "") }
+        val id = s.snapshot.value!!.live("medications").single().id
+        s.edit { for (i in 1..40) setTaken(id, NOW.plusDays(-i), 0, true) }
+        fun doses() = Areas(s.snapshot.value!!, NOW.plusDays(-29), NOW, NOW).meds.singleOrNull()?.times.orEmpty().map { Triple(it.time, it.taken, it.due) }
+        val missed = listOf(Triple("08:00", 29, 29), Triple("20:00", 0, 29))
+        assertEquals(missed, doses())
+        now = NOW
+        s.edit { update("medications", id, "order" to 7) }
+        s.edit { saveMed(id, "D3", "", listOf("08:00", "20:00"), "With food") }
+        assertEquals("a new name or place hides no missed dose", missed, doses())
+        s.edit { saveMed(id, "D3", "", listOf("08:00", "20:30"), "") }
+        assertEquals("a moved time is the same dose", listOf(missed[0], Triple("20:30", 0, 29)), doses())
+        s.edit { saveMed(id, "D3", "", listOf("07:00", "12:00", "21:00"), "") }
+        assertEquals("all new today, so none was missed", emptyList<Any>(), doses())
     }
 
     @Test fun `a pattern shows the number of its own sentence`() = runBlocking {

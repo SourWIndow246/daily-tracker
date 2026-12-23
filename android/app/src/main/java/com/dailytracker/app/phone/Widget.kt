@@ -285,7 +285,8 @@ class Painter(private val app: DailyApp, private val data: Snapshot) {
         val shape = shapeFor(w, h)
         val color = if (kind == "water") tone("sky") else if (kind == "steps") tone("emerald") else accent
         val icon = ICONS.getValue(kind)
-        val acts = kind != "steps"
+        // One cell wide there is room for the button or for the number.
+        val acts = kind == "water" || kind == "spent" && w >= 110
         val inner = w - EDGE.toFloat()
         // On one line the number needs the room more than its icon does.
         val iconed = shape != Shape.Low || w >= if (acts) 230 else 170
@@ -305,7 +306,7 @@ class Painter(private val app: DailyApp, private val data: Snapshot) {
             } else {
                 say(R.id.text, f.label)
                 // Money can be long; the others keep one big size.
-                picture(R.id.value, art.words(room, Words(f.value, if (f.value.length > 7) 28f else 36f), Words("  $unit", 14f, serif = false, weight = 500, alpha = 0.7f)), ink, says)
+                picture(R.id.value, art.words(room, Words(f.value, if (inner < 70f) 24f else if (f.value.length > 7) 28f else 36f), Words("  $unit", 14f, serif = false, weight = 500, alpha = 0.7f)), ink, says)
                 if (roomy) say(R.id.line, f.note)
             }
             val thick = if (shape == Shape.Low) 6f else 8f
