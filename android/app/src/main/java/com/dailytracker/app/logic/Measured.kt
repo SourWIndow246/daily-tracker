@@ -10,7 +10,7 @@ import java.time.ZoneOffset
 private const val MOST_STEPS = 200_000
 private const val SHORTEST_NIGHT = 30 * 60_000L
 private const val PHONE = "phone-sensor"
-private const val HEALTH = "health-connect"
+internal const val HEALTH = "health-connect"
 
 /** A recorded sleep, with the clock offset it was recorded in. */
 class SleepSession(val startMs: Long, val endMs: Long, val startOffsetSec: Int, val endOffsetSec: Int, val awakeMs: Long)

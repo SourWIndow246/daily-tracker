@@ -55,7 +55,7 @@ fun ColumnScope.MoneyStudyView(m: MoneyStudy, weekStartsOn: Int, start: MoneySid
     Segments(MoneySide.entries.map { it.name }, side.ordinal) { side = MoneySide.entries[it] }
     when (side) {
         MoneySide.Spending -> Spending(m, weekStartsOn, tips, open)
-        MoneySide.Income -> Income(m, tips, open)
+        MoneySide.Income -> Income(m, tips.filter { !it.spending }, open)
         MoneySide.Saving -> Saving(m, tips, open)
     }
 }
@@ -159,7 +159,7 @@ private fun Spending(m: MoneyStudy, weekStartsOn: Int, tips: List<Tip>, open: (S
 @Composable
 private fun Saving(m: MoneyStudy, tips: List<Tip>, open: (String) -> Unit) {
     if (m.months.none { it.received > 0 }) return Empty("Nothing to compare yet", "Log your income as well as your spending to see what you keep.", "Open Money") { open("Money") }
-    val whole = m.months.dropLast(1).filter { it.received > 0 }
+    val whole = m.finished
     Panel(null) {
         val bad = MaterialTheme.colorScheme.error
         val plain = MaterialTheme.colorScheme.onSurface

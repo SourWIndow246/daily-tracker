@@ -105,7 +105,60 @@ class StudyTest {
         assertEquals(100_000L to 120_000L, m.incomeRange)
     }
 
+    @Test fun `a first month that began late is not a full month`() = runBlocking {
+        got("2026-10-31", 50_000, "Salary"); paid("2026-10-25", 3_000, "Food")
+        got("2026-11-30", 50_000, "Salary"); paid("2026-11-10", 45_000, "Food")
+        val m = money()
+        assertEquals(listOf("2026-11"), m.finished.map { it.month })
+        assertNull("one full month is not enough to call usual", m.usualIncome)
+        assertEquals("it is still shown", "2026-10", m.months.first().month)
+    }
+
+    @Test fun `a full month without income counts in what a month keeps`() = runBlocking {
+        got("2026-09-01", 1000, "Salary"); got("2026-11-01", 1000, "Salary"); paid("2026-10-05", 300, "Food")
+        assertEquals(listOf(100_000L, -30_000L, 100_000L), money().finished.map { it.kept })
+    }
+
+    @Test fun `all of it is said only when it is`() = runBlocking {
+        got("2026-12-01", 50_000, "Salary")
+        assertTrue("All of it came from Salary." in money().incomeNotes)
+        got("2026-12-05", 100, "Interest")
+        assertTrue(money().incomeNotes.toString(), "Almost all of it came from Salary." in money().incomeNotes)
+    }
+
     // Spending
+
+    @Test fun `one odd purchase does not name a weekday`() = runBlocking {
+        for (i in 0..29) paid(NOW.plusDays(-i), 200, "Food")
+        paid("2026-12-11", 6000, "Phone") // a Friday
+        assertNull(money().spending.study.best)
+    }
+
+    @Test fun `rent still to come this month is part of where a budget is heading`() = runBlocking {
+        add("budgets", "category" to "Bills", "monthlyLimit" to 1_200_000L)
+        val r = add("recurringExpenses", "amount" to 1_000_000L, "category" to "Bills", "note" to "Rent", "dayOfMonth" to 25, "startMonth" to "2026-12", "active" to true)
+        repeat(10) { paid("2026-12-${"%02d".format(it + 1)}", 300, "Bills") }
+        fun pace() = MoneyStudy(snap, "2026-11-11", "2026-12-10").budgets.single()
+        assertEquals(1_930_000L, pace().projected)
+        assertTrue(pace().over)
+        store.edit { update("recurringExpenses", r.id, "active" to false) }
+        assertEquals(930_000L, pace().projected)
+    }
+
+    @Test fun `one big payment is not a daily pace`() = runBlocking {
+        add("budgets", "category" to "Bills", "monthlyLimit" to 2_000_000L)
+        paid("2026-12-02", 18_000, "Bills")
+        assertEquals(1_800_000L, MoneyStudy(snap, "2026-11-04", "2026-12-03").budgets.single().projected)
+    }
+
+    @Test fun `slowing down is not advised in the first days of a month`() = runBlocking {
+        add("budgets", "category" to "Food", "monthlyLimit" to 800_000L)
+        paid("2026-12-03", 2_500, "Food"); paid("2026-12-04", 1_000, "Food")
+        fun tips(day: DateKey) = suggestions(snap, day).map { it.title }
+        assertTrue("Slow down on Food" !in tips("2026-12-05"))
+        paid("2026-12-09", 1_500, "Food")
+        assertTrue("Slow down on Food" in tips("2026-12-10"))
+    }
 
     @Test fun `the daily average starts with the first entry ever`() = runBlocking {
         paid("2026-12-13", 100, "Food")
@@ -129,6 +182,30 @@ class StudyTest {
     }
 
     // The other areas
+
+    @Test fun `the usual cycle is the one the Cycle screen goes by`() = runBlocking {
+        var start = NOW.plusDays(-6 * 35 - 6 * 28 - 5)
+        val starts = buildList { add(start); repeat(6) { start = start.plusDays(35); add(start) }; repeat(6) { start = start.plusDays(28); add(start) } }
+        for (d in starts) for (i in 0..3) add("periodLogs", "date" to d.plusDays(i), "flow" to "medium", "symptoms" to emptyList<String>())
+        store.edit { setSettings(settings.with("cycleTracking" to true)) }
+        val a = Areas(snap, NOW.plusDays(-6), NOW, NOW)
+        assertEquals(12, a.cycles.size)
+        assertEquals(28, a.usualCycle)
+    }
+
+    @Test fun `the best weekday needs more than one good day`() {
+        val days = (1..90).associate { NOW.plusDays(-it) to (if (NOW.plusDays(-it).weekday() == 3) 0.9 else 0.5) as Double? }
+        assertEquals(3, bestWeekday(days, NOW))
+        assertNull(bestWeekday(days.filterKeys { it >= NOW.plusDays(-7) }, NOW))
+        assertNull("today is not over", bestWeekday(mapOf(NOW to 1.0), NOW))
+    }
+
+    @Test fun `a night and its naps add up as they do on the web`() = runBlocking {
+        add("sleepLogs", "date" to "2026-12-21", "bedTime" to "23:00", "wakeTime" to "05:20", "hours" to 6.33, "quality" to 3)
+        repeat(2) { add("naps", "date" to "2026-12-21", "minutes" to 20) }
+        assertEquals(7.0, Areas(snap, NOW.plusDays(-6), NOW, NOW).sleep.average!!, 0.0)
+        assertEquals(7.0, dayFacts(snap, NOW.plusDays(-6), NOW).single().sleepHours!!, 0.0)
+    }
 
     @Test fun `an unfinished today does not count against you`() = runBlocking {
         add("waterLogs", "date" to "2026-12-21", "glasses" to 8); add("waterLogs", "date" to NOW, "glasses" to 1)
@@ -168,7 +245,7 @@ class StudyTest {
     @Test fun `short nights suggest an earlier bedtime`() = runBlocking {
         nights(6.0)
         val t = suggestions(snap, NOW).single { it.area == Area.Sleep }
-        assertEquals("Try going to bed around 22:30", t.title)
+        assertEquals("a first step, not the whole way", "Try going to bed around 00:00", t.title)
         assertTrue(t.why, "6 h" in t.why && "8 h" in t.why)
     }
 
@@ -195,6 +272,58 @@ class StudyTest {
         assertTrue(t.why, "₹500" in t.why)
     }
 
+    @Test fun `a salary just outside the last thirty days is not a shortfall`() = runBlocking {
+        for (m in 9..12) got("2026-${"%02d".format(m)}-01", 50_000, "Salary")
+        for (m in 9..12) paid("2026-${"%02d".format(m)}-05", 45_000, "Food")
+        got("2026-12-15", 120, "Interest")
+        fun short(day: DateKey) = suggestions(snap, day).any { it.title == "More went out than came in" }
+        assertFalse(short("2026-12-31"))
+    }
+
+    @Test fun `one slow month end after a good month is not a shortfall`() = runBlocking {
+        got("2026-11-01", 50_000, "Salary"); paid("2026-11-05", 45_000, "Food")
+        got("2026-12-01", 50_000, "Salary"); paid("2026-12-05", 45_000, "Food")
+        got("2026-12-15", 3_800, "Freelance")
+        assertTrue(suggestions(snap, "2026-12-31").none { it.title == "More went out than came in" })
+        // Two short months running are one.
+        paid("2026-11-06", 20_000, "Travel"); paid("2026-12-06", 20_000, "Travel")
+        assertTrue(suggestions(snap, NOW).any { it.title == "More went out than came in" })
+    }
+
+    @Test fun `tips do not ask for reminders that are already on`() = runBlocking {
+        store.open()
+        store.edit {
+            saveMed(null, "D", "", listOf("09:00"), "")
+            val id = live("medications").single().id
+            // Added long ago, ticked on every second day.
+            for (i in 1..28 step 2) setTaken(id, NOW.plusDays(-i), 0, true)
+            for (i in 1..14) create("waterLogs", "date" to NOW.plusDays(-i), "glasses" to 2)
+        }
+        fun tip(a: Area) = suggestions(snap, NOW).singleOrNull { it.area == a }
+        assertEquals("The 09:00 dose is often missed", tip(Area.Medicines)!!.title)
+        assertEquals("Medicines", tip(Area.Medicines)!!.open)
+        assertEquals("Turn on water reminders", tip(Area.Water)!!.title)
+        store.edit { setSettings(settings.with("medicineReminders" to false).withReminder(WATER_REMINDER, "enabled" to true)) }
+        assertEquals("Set a reminder for the 09:00 dose", tip(Area.Medicines)!!.title)
+        assertNull(tip(Area.Water))
+    }
+
+    @Test fun `two weeks of workouts are not compared with two before them`() = runBlocking {
+        for (i in listOf(14, 13, 12, 11, 10)) add("workouts", "date" to NOW.plusDays(-i), "type" to "Run", "minutes" to 40, "intensity" to 2)
+        add("workouts", "date" to NOW.plusDays(-3), "type" to "Run", "minutes" to 30, "intensity" to 2)
+        assertTrue(suggestions(snap, NOW).none { it.area == Area.Workouts })
+    }
+
+    @Test fun `a late payer is asked about, and the advice on spending is marked`() = runBlocking {
+        for (d in listOf("2026-09-15", "2026-10-15", "2026-11-15")) got(d, 1000, "Rent received")
+        val t = suggestions(snap, NOW).single { it.area == Area.Money }
+        assertEquals("Rent received has not come in yet", t.title)
+        assertFalse(t.spending)
+        assertTrue(t.why, "15 December" in t.why)
+        add("budgets", "category" to "Food", "monthlyLimit" to 1000L); paid("2026-12-10", 100, "Food")
+        assertTrue(suggestions(snap, NOW).single { "over its limit" in it.title }.spending)
+    }
+
     @Test fun `a pile of late tasks suggests sorting it`() = runBlocking {
         repeat(4) { add("tasks", "title" to "t$it", "priority" to 1, "dueDate" to "2026-12-0${it + 1}", "doneAt" to null) }
         val t = suggestions(snap, NOW).single()
@@ -206,6 +335,21 @@ class StudyTest {
         val h = add("habits", "name" to "Read", "icon" to "Book", "color" to "teal", "schedule" to rowOf("kind" to "daily"), "archived" to false, "order" to 0)
         repeat(6) { add("habitLogs", "habitId" to h.id, "date" to NOW.plusDays(-1 - it * 4), "done" to true) }
         assertEquals("Make Read easier to keep", suggestions(snap, NOW).single { it.area == Area.Habits }.title)
+        // One given up altogether does not hide it.
+        val gone = add("habits", "name" to "Draw", "icon" to "Book", "color" to "teal", "schedule" to rowOf("kind" to "daily"), "archived" to false, "order" to 1)
+        assertEquals("Make Read easier to keep", suggestions(snap, NOW).single { it.area == Area.Habits }.title)
+        store.edit { remove("habits", h.id) }
+        assertEquals("Make Draw smaller, or archive it", suggestions(snap, NOW).single { it.area == Area.Habits }.title)
+        assertEquals(0, Areas(snap, NOW.plusDays(-29), NOW, NOW).habitRates.single { it.habit.id == gone.id }.now)
+    }
+
+    @Test fun `a paused habit stays listed, last, without a rate`() = runBlocking {
+        val h = add("habits", "name" to "Read", "icon" to "Book", "color" to "teal", "schedule" to rowOf("kind" to "daily"), "archived" to false, "order" to 0)
+        for (i in 8..13) add("habitLogs", "habitId" to h.id, "date" to NOW.plusDays(-i), "done" to true)
+        add("pauses", "from" to NOW.plusDays(-6), "until" to NOW)
+        val r = Areas(snap, NOW.plusDays(-6), NOW, NOW).habitRates.single()
+        assertNull(r.now)
+        assertNotNull(r.before)
     }
 
     // Comparing periods
@@ -215,6 +359,12 @@ class StudyTest {
         assertFalse("the first entry is weeks into the earlier period", money().spending.fair)
         paid("2026-10-25", 100, "Food")
         assertTrue(money().spending.fair)
+    }
+
+    @Test fun `a steady spender who began within the earlier period is not told of a rise`() = runBlocking {
+        for (i in 0..53) paid(NOW.plusDays(-i), 500, "Food")
+        assertFalse(money().spending.fair)
+        assertTrue(suggestions(snap, NOW).none { it.area == Area.Money })
     }
 
     @Test fun `a rise against a half recorded period suggests nothing`() = runBlocking {

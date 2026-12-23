@@ -138,7 +138,7 @@ fun HabitForm(app: DailyApp, habit: Habit?, weekly: Boolean, wso: Int, today: Da
 fun StatsPage(app: DailyApp, h: Habit, wso: Int, onBack: () -> Unit) {
     val today = todayKey()
     var editing by rememberSaveable { mutableStateOf(false) }
-    fun percent(days: Int) = "${Math.round(h.rate(today.plusDays(1 - days), today, wso) * 100)}%"
+    fun percent(days: Int) = h.rate(today.plusDays(1 - days), today, wso)?.let { "${Math.round(it * 100)}%" } ?: "–"
     fun runs(n: Int) = "$n ${if (h.perWeek == null) "day" else "week"}${if (n == 1) "" else "s"}"
     val unit = h.unit?.let { " $it" }.orEmpty()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

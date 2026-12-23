@@ -135,8 +135,9 @@ export function bestStreak(
 /**
  * Share (0..1) of expected completions achieved in the inclusive range. Days before the habit
  * existed are not counted, and neither are neutral days (rest, skipped, paused) unless the habit
- * was done on them. Weekly habits expect the (scaled) weekly target per week touched by the
- * range; a neutral week is left out. 0 when nothing was expected.
+ * was done on them. Weekly habits are judged by whole weeks against their (scaled) target: a week
+ * only partly in the range, or still running, counts once its target is met, and a neutral week is
+ * left out. Null when nothing was expected.
  */
 export function completionRate(
   habit: HabitLike,
@@ -145,31 +146,29 @@ export function completionRate(
   to: DateKey,
   weekStartsOn: WeekStart = 1,
   isNeutral: IsNeutral = noneNeutral,
-): number {
+): number | null {
   const created = toKey(new Date(habit.createdAt))
   const start = from > created ? from : created
   const days = rangeKeys(start, to)
-  if (days.length === 0) return 0
+  if (days.length === 0) return null
   const done = doneDates(habit.id, logs)
   const { schedule } = habit
   if (schedule.kind === 'daily') {
     const expected = days.filter((d) => done.has(d) || !isNeutral(d))
-    if (expected.length === 0) return 0
+    if (expected.length === 0) return null
     return expected.filter((d) => done.has(d)).length / expected.length
-  }
-  const perWeek = new Map<DateKey, number>()
-  for (const d of days) {
-    const w = weekStartOf(d, weekStartsOn)
-    perWeek.set(w, (perWeek.get(w) ?? 0) + (done.has(d) ? 1 : 0))
   }
   let achieved = 0
   let expected = 0
-  for (const [w, c] of perWeek) {
+  for (let w = weekStartOf(start, weekStartsOn); w <= to; w = addDays(w, 7)) {
     const t = weekTarget(schedule.timesPerWeek, w, isNeutral)
+    const c = rangeKeys(w, addDays(w, 6)).filter((d) => done.has(d)).length
+    const whole = created <= w && addDays(w, 6) <= to
+    if (!whole && c < t) continue
     achieved += Math.min(c, t)
     expected += t
   }
-  return expected === 0 ? 0 : achieved / expected
+  return expected === 0 ? null : achieved / expected
 }
 
 /**

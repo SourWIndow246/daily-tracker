@@ -99,8 +99,8 @@ fun TipsPanel(title: String, tips: List<Tip>, few: Int, open: (String) -> Unit, 
     Panel(title, side = "From your last 30 days", action = { if (tips.size > few) TextButton({ all = !all }) { Text(if (all) "Show fewer" else "Show all ${tips.size}") } }) {
         (if (all) tips else tips.take(few)).forEachIndexed { i, t ->
             if (i > 0) Hairline()
-            // Advice about something logged on Today has no screen of its own: it leads to the numbers behind it.
-            val go = if (t.open != "Today") ({ open(t.open) }) else study?.let { { it(t.area) } }
+            // Advice about something logged on Today, or about focus, has no screen of its own: it leads to the numbers behind it.
+            val go = if (t.open != "Today" && t.open != "Focus") ({ open(t.open) }) else study?.let { { it(t.area) } }
             val row: @Composable RowScope.() -> Unit = {
                 Icon(iconOf(t.area), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) { Text(t.title, fontWeight = FontWeight.Medium); Muted(t.why) }
@@ -246,10 +246,10 @@ private fun HabitStudy(now: Areas, was: Areas, color: Color, week: Int, today: D
         now.habitRates.forEach { r ->
             val streak = r.habit.streak(today, week)
             val unit = if (r.habit.perWeek == null) "day" else "week"
-            val by = r.before?.let { r.now - it }
+            val by = r.now?.let { now -> r.before?.let { now - it } }
             ShareRow(
-                r.habit.name, "${r.now}%", r.now / 100f, categoryColor(r.habit.color, isDarkNow()),
-                listOfNotNull(by?.let { if (it == 0) "Same as before" else "${if (it > 0) "Up" else "Down"} ${Math.abs(it)} points" }, if (streak > 0) "${plural(streak, unit)} in a row" else null, "best ${r.habit.best(week)}").joinToString(" · ").replaceFirstChar(Char::uppercase),
+                r.habit.name, r.now?.let { "$it%" } ?: "–", (r.now ?: 0) / 100f, categoryColor(r.habit.color, isDarkNow()),
+                listOfNotNull(if (r.now == null) "Nothing was due" else null, by?.let { if (it == 0) "Same as before" else "${if (it > 0) "Up" else "Down"} ${Math.abs(it)} points" }, if (streak > 0) "${plural(streak, unit)} in a row" else null, "best ${r.habit.best(week)}").joinToString(" · ").replaceFirstChar(Char::uppercase),
             )
         }
     }
@@ -361,7 +361,7 @@ private fun CycleStudy(now: Areas, color: Color) {
     if (lengths.isEmpty()) return Empty("Not enough yet", "Once two periods are logged, the length of your cycles shows here.")
     Panel(null) {
         Figures(
-            { Noted("Usual cycle", "${lengths.average().roundToInt()} days", "Over ${plural(lengths.size, "cycle")}", it) }, { Noted("From shortest to longest", "${lengths.min()} to ${lengths.max()}", "days", it) },
+            { Noted("Usual cycle", now.usualCycle?.let { n -> "$n days" } ?: "–", if (now.usualCycle == null) "Needs 2 cycles" else "Over the last ${now.cyclesUsed} cycles", it) }, { Noted("From shortest to longest", "${lengths.min()} to ${lengths.max()}", "days", it) },
             { m -> now.periodDays?.let { Noted("Usual period", plural(it.roundToInt(), "day"), null, m) } },
         )
     }

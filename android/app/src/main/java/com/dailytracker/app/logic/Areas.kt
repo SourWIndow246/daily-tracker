@@ -21,7 +21,8 @@ enum class Area(val screen: String) {
 class TaskFacts(val done: Int, val dated: Int, val onTime: Int, val overdue: Int, val open: Int, val usualDays: Double?)
 /** `times` is each time of day with its percent taken. */
 class MedRate(val title: String, val taken: Int, val due: Int, val times: List<Pair<String, Int>>)
-class HabitRate(val habit: Habit, val now: Int, val before: Int?)
+/** Percent done of what was due; null when nothing was. */
+class HabitRate(val habit: Habit, val now: Int?, val before: Int?)
 /** `perWeek` is kg a week; `goalOn` is when the goal would be met at that pace. */
 class WeightFacts(val perWeek: Double?, val goalOn: DateKey?)
 
@@ -77,14 +78,14 @@ class Areas(val s: Snapshot, val from: DateKey, val to: DateKey, val today: Date
 
     // Habits
 
-    /** Every active habit, the best kept first. A habit younger than a day has no rate yet. */
+    /** Every active habit, the best kept first and those with nothing due last. A habit younger than a day is left out. */
     val habitRates: List<HabitRate> by lazy {
         val week = settings.weekStartsOn
         val end = minOf(to, today.plusDays(-1))
         habitsOf(s).filter { !it.archived && it.created <= end }.map { h ->
-            fun rate(a: DateKey, b: DateKey) = (h.rate(a, b, week) * 100).roundToInt()
+            fun rate(a: DateKey, b: DateKey) = h.rate(a, b, week)?.let { (it * 100).roundToInt() }
             HabitRate(h, rate(minOf(from, end), end), if (h.created <= from.plusDays(-span)) rate(from.plusDays(-span), from.plusDays(-1)) else null)
-        }.sortedByDescending { it.now }
+        }.sortedByDescending { it.now ?: -1 }
     }
     /** Each bad habit with its clean days in this period. */
     val clean: List<Pair<BadHabit, Int>> by lazy { badHabitsOf(s).filter { it.row.bool("archived") != true }.map { b -> b to base.days.count(b::cleanOn) } }
@@ -148,7 +149,11 @@ class Areas(val s: Snapshot, val from: DateKey, val to: DateKey, val today: Date
 
     // Cycle
 
-    private val periods by lazy { Cycle(s.live("periodLogs"), today).periods }
+    private val cycle by lazy { Cycle(s.live("periodLogs"), today) }
+    private val periods get() = cycle.periods
+    /** The length the Cycle screen goes by, and how many cycles it rests on; null while it only assumes one. */
+    val usualCycle: Int? by lazy { cycle.length.takeIf { cycle.used >= 2 } }
+    val cyclesUsed: Int get() = cycle.used
     /** The first day of each finished cycle, and its length. */
     val cycles: List<Pair<DateKey, Int>> by lazy { periods.zipWithNext { a, b -> a.start to daysBetween(a.start, b.start) }.filter { it.second in 15..90 }.takeLast(12) }
     val periodDays: Double? by lazy { periods.filter { daysBetween(it.end, today) > 1 }.takeLast(6).map { it.length.toDouble() }.meanOrNull() }
@@ -184,7 +189,7 @@ class Areas(val s: Snapshot, val from: DateKey, val to: DateKey, val today: Date
         else -> true
     }
 
-    /** Whether the period before was logged from about its start, so that counts can be compared. */
+    /** Whether the period before was logged from its start, so that counts can be compared. */
     fun fair(first: DateKey?): Boolean = coversBefore(first, from, span)
 
     /** The equally long period just before. */
@@ -223,6 +228,6 @@ fun headlines(now: Areas, before: Areas): List<Headline> = Area.entries.filter(n
         }
         Area.Medicines -> now.medShare?.let { Headline(area, "${it.roundToInt()}% taken", change(it, before.medShare) { d -> "${d.roundToInt()} points" }) }
         Area.Journal -> now.journal.days.size.takeIf { it > 0 }?.let { n -> counted("$n ${if (n == 1) "day" else "days"} written", null, now.firstOf("journal"), n.toDouble(), before.journal.days.size.toDouble()) { "${it.toInt()}" } }
-        Area.Cycle -> now.cycles.map { it.second }.takeIf { it.isNotEmpty() }?.let { Headline(area, "${it.average().roundToInt()} days", "Usual cycle") }
+        Area.Cycle -> now.usualCycle?.let { Headline(area, "$it days", "Usual cycle") }
     } ?: Headline(area, "Nothing yet", null)
 }

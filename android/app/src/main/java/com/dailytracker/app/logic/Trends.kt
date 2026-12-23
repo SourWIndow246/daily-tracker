@@ -10,6 +10,13 @@ import kotlinx.serialization.json.JsonPrimitive
 private fun List<Double>.mean(): Double? = if (isEmpty()) null else average()
 private fun one(n: Double) = "%.1f".format(Locale.ROOT, n)
 
+/** A night's hours with that day's naps, rounded as the web does, so a goal reached there is reached here. */
+fun withNaps(hours: Double, minutes: Int): Double = if (minutes == 0) hours else minOf(24.0, Math.round((hours + minutes / 60.0) * 100) / 100.0)
+
+/** 0 = Sunday. The weekday that clearly goes best over the 90 days up to yesterday, if one does. */
+fun bestWeekday(scores: Map<DateKey, Double?>, today: DateKey): Int? =
+    Study(scores.mapNotNull { (d, n) -> n?.let { d to it } }.filter { it.first in today.plusDays(-90)..today.plusDays(-1) }.sortedBy { it.first }).best
+
 /** Everything the Trends screens show for the days `from`..`to`. */
 class Trends(val s: Snapshot, val from: DateKey, val to: DateKey) {
     val days = generateSequence(from) { it.plusDays(1) }.takeWhile { it <= to }.toList()
@@ -23,7 +30,7 @@ class Trends(val s: Snapshot, val from: DateKey, val to: DateKey) {
     /** Hours slept per logged night, that day's naps included. A nap alone is not a night. */
     val sleepByDay: List<Pair<DateKey, Double>> = rows("sleepLogs").map { r ->
         val date = r.str("date").orEmpty()
-        date to minOf(24.0, (r.num("hours") ?: 0.0) + (napMinutes[date] ?: 0) / 60.0)
+        date to withNaps(r.num("hours") ?: 0.0, napMinutes[date] ?: 0)
     }
     val spendByDay: List<Pair<DateKey, Long>> = rows("expenses").groupBy { it.str("date").orEmpty() }.map { (d, e) -> d to e.sumOf { it.amount } }
 
@@ -49,10 +56,6 @@ class Trends(val s: Snapshot, val from: DateKey, val to: DateKey) {
         habitShare(date), moodOn[date]?.div(5), sleepOn[date]?.div(s.settings.sleepGoalHours)?.coerceAtMost(1.0),
         waterOn[date]?.div(s.settings.waterGoal)?.coerceAtMost(1.0),
     ).mean()
-
-    /** 0 = Sunday. The weekday with the best average score. */
-    fun bestWeekday(): Int? =
-        days.mapNotNull { d -> score(d)?.let { d.weekday() to it } }.groupBy({ it.first }, { it.second }).maxByOrNull { it.value.average() }?.key
 
     /** The equally long period just before this one. */
     fun before(): Trends = Trends(s, from.plusDays(-days.size), from.plusDays(-1))

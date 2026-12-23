@@ -37,6 +37,23 @@ fun weekChange(days: List<DayWeight>, today: DateKey): Double? {
     return if (then.date == now.date || then.date < today.plusDays(-14)) null else now.kg - then.kg
 }
 
+/** `time` is when it was typed, for today only: a weight filled in later has no known time. */
+fun Edit.logWeight(kg: Double, date: DateKey, note: String, time: String?) =
+    create("weightLogs", "weightKg" to kg, "date" to date, "note" to noteOf(note), "time" to (time ?: Unset), "source" to "manual")
+
+/**
+ * A corrected reading from Health Connect becomes the person's own entry, and the reading itself
+ * stays behind as deleted. Changed in place, it would be read again as one that is missing.
+ */
+fun Edit.changeWeight(row: Row, kg: Double, date: DateKey, note: String) {
+    fun hundredths(v: Double) = Math.round(v * 100)
+    val moved = date != row.str("date") || hundredths(kg) != hundredths(row.num("weightKg") ?: 0.0)
+    if (row.str("source") == HEALTH && moved) {
+        remove("weightLogs", row.id)
+        logWeight(kg, date, note, row.str("time"))
+    } else update("weightLogs", row.id, "weightKg" to kg, "date" to date, "note" to noteOf(note))
+}
+
 fun canEditWeight(date: DateKey, today: DateKey): Boolean = date in today.plusDays(-WEIGHT_EDIT_DAYS)..today
 
 /** Typed weight to kg, or null when it is not a number or is not a plausible weight (20 to 500 kg). */

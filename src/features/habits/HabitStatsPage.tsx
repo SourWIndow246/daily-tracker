@@ -68,8 +68,11 @@ export function HabitStatsPage() {
   const isNeutral = neutralFor(habit, logs, pauses)
   const unit = streakUnit(habit)
   const plural = (n: number) => `${n} ${unit}${n === 1 ? '' : 's'}`
-  const rate = (days: number) =>
-    `${Math.round(completionRate(habit, logs, addDays(today, -(days - 1)), today, weekStartsOn, isNeutral) * 100)}%`
+  const rate = (days: number) => {
+    const from = addDays(today, -(days - 1))
+    const share = completionRate(habit, logs, from, today, weekStartsOn, isNeutral)
+    return share === null ? '-' : `${Math.round(share * 100)}%`
+  }
 
   const counting = isCountHabit(habit)
   const cs = counting ? countStats(habit, logs, today, 30, isNeutral) : null

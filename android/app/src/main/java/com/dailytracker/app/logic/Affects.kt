@@ -43,7 +43,7 @@ internal fun dayFacts(s: Snapshot, from: DateKey, to: DateKey): List<DayFacts> {
     each("expenses") { spend += it.amount }
     each("badHabitLogs") { clean[it.str("badHabitId").orEmpty()] = it.bool("clean") == true }
     // A nap counts toward a logged night, and does not make a day of its own.
-    for (n in s.live("naps")) days[n.str("date")]?.let { d -> d.sleepHours = d.sleepHours?.plus((n.int("minutes") ?: 0) / 60.0)?.coerceAtMost(24.0) }
+    for ((date, naps) in s.live("naps").groupBy { it.str("date") }) days[date]?.let { d -> d.sleepHours = d.sleepHours?.let { h -> withNaps(h, naps.sumOf { it.int("minutes") ?: 0 }) } }
     val habits = s.live("habits").map { it.id }.toSet()
     for (l in s.live("habitLogs")) if (l.bool("done") == true && l.str("habitId") in habits) l.str("date")?.takeIf { it in from..to }?.let { days.getOrPut(it) { DayFacts(it, s.settings.waterGoal) }.habitsDone++ }
     for (t in s.live("tasks")) t.long("doneAt")?.let(::dateKeyOf)?.takeIf { it in from..to }?.let { days.getOrPut(it) { DayFacts(it, s.settings.waterGoal) }.tasksDone++ }

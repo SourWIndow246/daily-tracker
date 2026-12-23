@@ -86,7 +86,7 @@ export function MoneyTrends({ range }: { range: DateRange }) {
       daily: dailySpend(data.expenses, range),
       flow: incomeVsSpending(data.incomes, data.expenses, range),
       categories: categoryBreakdown(data.expenses, range),
-      budgets: budgetMonth(data.budgets, data.expenses, today),
+      budgets: budgetMonth(data.budgets, data.expenses, today, data.recurrings),
       split: recurringSplit(data.expenses, data.recurrings, range),
       weekdays: weekdayPattern(data.expenses, range, settings.weekStartsOn),
       top: topExpenses(data.expenses, range),
