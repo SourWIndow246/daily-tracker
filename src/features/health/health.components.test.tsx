@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addDays, todayKey } from '@/core/dates'
 import { db } from '@/core/db'
 import { buildRow } from '@/core/repo'
 import { ToastProvider } from '@/ui/Toast'
@@ -28,6 +29,14 @@ describe('MoodWidget', () => {
     expect(screen.queryByRole('button', { name: 'Add tags or a note' })).toBeNull()
     await new Promise((r) => setTimeout(r, 500))
     expect(await db.moodLogs.count()).toBe(0)
+  })
+
+  it('asks about the day it is for', async () => {
+    const { unmount } = wrap(<MoodWidget date={todayKey()} />)
+    expect(await screen.findByText('How are you today?')).toBeInTheDocument()
+    unmount()
+    wrap(<MoodWidget date={addDays(todayKey(), -2)} />)
+    expect(await screen.findByText('How were you?')).toBeInTheDocument()
   })
 
   it('saves one row per day however often it changes, then collapses to a summary', async () => {

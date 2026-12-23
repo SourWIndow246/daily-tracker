@@ -17,7 +17,7 @@ android {
         targetSdk = 35
         // The release workflow passes both; a build on this computer is only for trying out.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("VERSION_NAME")?.ifBlank { null } ?: "1.0.0"
+        versionName = System.getenv("VERSION_NAME")?.ifBlank { null } ?: "1.1.0"
         buildConfigField("String", "SUPABASE_URL", env("VITE_SUPABASE_URL"))
         buildConfigField("String", "SUPABASE_ANON_KEY", env("VITE_SUPABASE_ANON_KEY"))
     }

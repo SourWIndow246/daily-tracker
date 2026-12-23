@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Smile } from 'lucide-react'
+import { todayKey } from '@/core/dates'
 import { upsertForDate, useForDate, useRows } from '@/core/repo'
 import type { DateKey, MoodLog } from '@/core/types'
 import { Button } from '@/ui/Button'
@@ -43,7 +44,7 @@ function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
         setOpen(o)
         if (!o) finishEditing()
       }}
-      heading="How are you today?"
+      heading={date === todayKey() ? 'How are you today?' : 'How were you?'}
     >
       <MoodFields
         compact

@@ -89,6 +89,17 @@ class QuickTest {
         assertEquals("a half emoji is left out", "abcd", keptOf("abcd", "abcd\uD83D\uDE00", 5, true))
     }
 
+    @Test fun `the mood card asks about the day it is for`() {
+        assertEquals("How are you today?", moodQuestion("2026-12-22", "2026-12-22"))
+        assertEquals("How were you?", moodQuestion("2026-12-21", "2026-12-22"))
+    }
+
+    @Test fun `a spreadsheet starts with the oldest day, whenever it was logged`() = runBlocking {
+        val days = (10..19).map { "2026-12-$it" }
+        store.edit { for (d in days.reversed()) create("waterLogs", "date" to d, "glasses" to 3) }
+        assertEquals(days, Backup.csv(snap, "waterLogs").trimEnd().split("\r\n").drop(1).map { Regex("2026-12-1\\d").find(it)?.value })
+    }
+
     @Test fun `a table opens in a spreadsheet as the web writes it`() = runBlocking {
         store.edit {
             create("moodLogs", "date" to DAY, "mood" to 4, "energy" to 3, "tags" to listOf("calm", "outdoors"), "note" to "Good \"walk\", then tea")
@@ -98,7 +109,7 @@ class QuickTest {
         val lines = Backup.csv(snap, "moodLogs").trimEnd().split("\r\n")
         assertEquals("id,createdAt,updatedAt,deletedAt,date,mood,energy,tags,note", lines[0])
         assertEquals(3, lines.size)
-        assertTrue(lines[1], lines.any { it.endsWith("""2026-12-22,4,3,"[""calm"",""outdoors""]","Good ""walk"", then tea"""") })
-        assertTrue(lines[2], lines.any { it.endsWith("2026-12-21,4,3,[],'=SUM(A1)") })
+        assertTrue(lines[1], lines[1].endsWith("2026-12-21,4,3,[],'=SUM(A1)"))
+        assertTrue(lines[2], lines[2].endsWith("""2026-12-22,4,3,"[""calm"",""outdoors""]","Good ""walk"", then tea""""))
     }
 }

@@ -277,6 +277,15 @@ describe('tableToCsv', () => {
     expect((await tableToCsv('tasks')).trim().split('\r\n')).toHaveLength(2) // header + 1 live task
   })
 
+  it('puts the oldest day first, whenever it was logged', async () => {
+    const day = (date: string) => create('moodLogs', { date, mood: 4, energy: 3, tags: [], note: '' })
+    await day('2026-07-03')
+    await day('2026-07-01')
+    await day('2026-07-02')
+    const [, ...lines] = (await tableToCsv('moodLogs')).trim().split('\r\n')
+    expect(lines.map((l) => /2026-07-0\d/.exec(l)?.[0])).toEqual(['2026-07-01', '2026-07-02', '2026-07-03'])
+  })
+
   it('defuses spreadsheet formulas in text cells', async () => {
     await seed()
     const csv = await tableToCsv('expenses')

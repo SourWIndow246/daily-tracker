@@ -66,7 +66,7 @@ object Backup {
     /** One table for a spreadsheet, live rows only, as the web app writes it. */
     fun csv(s: Snapshot, table: String): String {
         val columns = TABLE.getValue(table).columns
-        return (listOf(columns.joinToString(",")) + s.live(table).sortedBy { it.id }.map { row -> columns.joinToString(",") { cell(row[it]) } }).joinToString("") { it + "\r\n" }
+        return (listOf(columns.joinToString(",")) + s.live(table).sortedWith(compareBy({ it.str("date").orEmpty() }, { it.long("createdAt") ?: 0 }, { it.id })).map { row -> columns.joinToString(",") { cell(row[it]) } }).joinToString("") { it + "\r\n" }
     }
 
     /** Merges by id, newest edit wins. Imported rows are queued for sync. */

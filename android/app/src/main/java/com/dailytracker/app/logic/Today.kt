@@ -14,6 +14,8 @@ fun greeting(hour: Int, name: String): String {
     return if (name.isBlank()) base else "$base, ${name.trim()}"
 }
 
+fun moodQuestion(date: DateKey, today: DateKey): String = if (date == today) "How are you today?" else "How were you?"
+
 /** Minutes as "20 m", "1 h" or "1 h 35 m". */
 fun fmtMinutes(total: Int): String {
     val h = total / 60
