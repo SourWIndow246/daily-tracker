@@ -124,7 +124,7 @@ fun DaysPanel(title: String, s: Study, color: Color, show: (Double) -> String, b
     }
     val notes = listOfNotNull(
         "The ${if (bars) "" else "strong "}line is the 7-day average.".takeIf { smooth != null }, "The dashes mark your goal.".takeIf { s.goal != null },
-        when (s.drift) { Drift.Up -> "It has been going up."; Drift.Down -> "It has been going down."; Drift.Steady -> "It has been holding steady."; null -> null },
+        when (s.drift) { Drift.Up -> "It has been going up overall."; Drift.Down -> "It has been going down overall."; Drift.Steady -> "No clear rise or fall overall."; null -> null },
     )
     if (notes.isNotEmpty()) Muted(notes.joinToString(" "), Modifier.padding(top = 8.dp))
 }

@@ -130,6 +130,12 @@ export function exportFileName(now: Date = new Date(), suffix = 'json'): string 
 // CSV (one table, live rows only)
 // ---------------------------------------------------------------------------------------------
 
+/** Oldest day first; rows without a day, such as habits, by when they were made. */
+const byDay = (a: RowOf<TableName>, b: RowOf<TableName>) => {
+  const day = (r: RowOf<TableName>) => ('date' in r && typeof r.date === 'string' ? r.date : '')
+  return day(a).localeCompare(day(b)) || a.createdAt - b.createdAt || byId(a, b)
+}
+
 function csvCell(value: unknown): string {
   let text: string
   if (value === null || value === undefined) text = ''
@@ -148,7 +154,7 @@ export async function tableToCsv(table: TableName): Promise<string> {
     await tableOf(table)
       .filter((r) => r.deletedAt === null)
       .toArray()
-  ).sort(byId)
+  ).sort(byDay)
   const lines = [columns.join(',')]
   for (const row of rows) {
     const record = row as unknown as Record<string, unknown>

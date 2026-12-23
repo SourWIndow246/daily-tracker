@@ -60,6 +60,7 @@ import com.dailytracker.app.core.id
 import com.dailytracker.app.core.int
 import com.dailytracker.app.core.long
 import com.dailytracker.app.core.str
+import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.Day
 import com.dailytracker.app.logic.DayHabit
 import com.dailytracker.app.logic.ENERGIES
@@ -69,6 +70,7 @@ import com.dailytracker.app.logic.MOODS
 import com.dailytracker.app.logic.MOOD_TAGS
 import com.dailytracker.app.logic.addWater
 import com.dailytracker.app.logic.iconFor
+import com.dailytracker.app.logic.moodQuestion
 import com.dailytracker.app.logic.noteOf
 import com.dailytracker.app.logic.saveHabit
 import com.dailytracker.app.logic.saveMood
@@ -78,7 +80,7 @@ import com.dailytracker.app.logic.tapHabit
 import kotlinx.coroutines.delay
 
 @Composable
-fun MoodCard(app: DailyApp, day: Day) = Panel("How are you today?") {
+fun MoodCard(app: DailyApp, day: Day) = Panel(moodQuestion(day.date, todayKey())) {
     val view = LocalView.current
     var mood by remember(day.date, day.mood) { mutableStateOf(day.mood?.int("mood")) }
     val energy = day.mood?.int("energy")
