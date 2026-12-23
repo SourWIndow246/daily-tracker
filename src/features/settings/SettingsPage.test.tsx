@@ -101,7 +101,8 @@ describe('preferences', () => {
     await waitFor(() => expect(document.documentElement.dataset.accent).toBe('violet'), {
       timeout: 5000,
     })
-    expect(screen.getByRole('radio', { name: 'Violet' })).toBeChecked()
+    // The page's colour changes at once, the choice when the saved setting comes back.
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Violet' })).toBeChecked())
     expect((await getSettings()).accent).toBe('violet')
   }, 15_000)
 
