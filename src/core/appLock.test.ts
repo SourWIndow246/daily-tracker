@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { backAction } from '@/app/backAction'
 import { buildExport, parseImport } from '@/features/settings/dataTransfer'
 import { db } from './db'
 import {
@@ -116,15 +115,6 @@ describe('lock after', () => {
 
   it('treats a clock that went backwards as long enough', () => {
     expect(lockDueOnReturn(5, 1_000_000, 900_000)).toBe(true)
-  })
-})
-
-describe('Android back on the lock screen', () => {
-  it('only ever leaves the app, whatever the history', () => {
-    for (const hasHistory of [true, false]) {
-      expect(backAction({ pathname: '/settings/lock', hasHistory, locked: true })).toBe('minimize')
-    }
-    expect(backAction({ pathname: '/habits', hasHistory: true, locked: false })).toBe('back')
   })
 })
 

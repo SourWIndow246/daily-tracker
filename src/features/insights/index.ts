@@ -30,7 +30,7 @@ export const module: FeatureModule = {
       ),
     },
     {
-      // Full-screen recap; closing it (or Android back) returns to where it was opened from.
+      // Full-screen recap; closing it (or Back) returns to where it was opened from.
       path: '/recap',
       element: createElement(Suspense, { fallback: null }, createElement(MonthRecap)),
     },

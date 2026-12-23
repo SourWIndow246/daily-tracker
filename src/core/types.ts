@@ -262,7 +262,7 @@ export interface Settings {
   /** Goal body weight in kg, or null when none is set. */
   goalWeightKg: number | null
   lastPulledAt: number // sync cursor
-  /** Android app only; lives in this device's settings, not in the synced tables. */
+  /** Only the Android app reminds; kept here so stored settings and old backups still load. */
   reminders: Reminder[]
   /** Reminders for each dose of each medicine (this device). */
   medicineReminders: boolean
@@ -283,18 +283,17 @@ export interface Settings {
   cycleTracking: boolean | null
   /** Where the Today island looks up the weather; null = weather off. Stays on this device. */
   weatherLocation: WeatherLocation | null
-  /** App lock (PIN, optional fingerprint). null = off. Stays on this device: never synced or exported. */
+  /** App lock (PIN). null = off. Stays on this device: never synced or exported. */
   appLock: AppLock | null
   /** Focus timer lengths in minutes. Stays on this device. */
   focus: { minutes: number; breakMinutes: number }
   /** Daily steps goal for the Steps card. */
   stepsGoal: number
-  /** Android Health Connect sync. Stays on this device: never exported, never synced. */
+  /** From the first Android app, kept so its stored settings still load. Never exported or synced. */
   healthConnect: HealthConnectSettings
 }
 
 export interface HealthConnectSettings {
-  /** Connected: sync runs at start and on resume. */
   enabled: boolean
   steps: boolean
   sleep: boolean
@@ -316,7 +315,7 @@ export interface AppLock {
   /** Digits in the PIN (4 to 6), so the lock screen knows how many dots to show. */
   length: number
   lockAfterMinutes: LockAfter
-  /** Android only: offer the fingerprint prompt before the PIN. */
+  /** From the first Android app (fingerprint before the PIN); always false in a browser. */
   biometric: boolean
   /** Wrong PIN tries since the last unlock; survives a reload so the wait cannot be skipped. */
   failed: number

@@ -399,24 +399,3 @@ describe('install', () => {
     expect(screen.getByText(/Add to Home Screen/)).toBeInTheDocument()
   })
 })
-
-describe('inside the Android app', () => {
-  afterEach(() => {
-    delete (window as Window & { Capacitor?: unknown }).Capacitor
-  })
-
-  it('hides install help and still offers only Google sign-in', async () => {
-    ;(window as Window & { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true }
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone)')
-    stopSync?.()
-    stopSync = startSync(backend.device())
-    renderPage('about')
-    expect(screen.getByText(/using the Daily Tracker Android app/i)).toBeInTheDocument()
-    expect(screen.queryByText(/Add to Home Screen/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument()
-    cleanup()
-    renderPage('sync')
-    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
-  })
-})

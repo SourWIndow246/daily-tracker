@@ -4,7 +4,6 @@ import { MotionConfig } from 'motion/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppLock } from '@/core/appLockCrypto'
 import { db } from '@/core/db'
-import { isLocked } from '@/core/lockState'
 import { getSettings, setSettings } from '@/core/settings'
 import type { LockAfter } from '@/core/types'
 import { AppLockGate } from './AppLockGate'
@@ -66,7 +65,6 @@ describe('AppLockGate', () => {
     await renderGate()
     expect(await screen.findByText(/Dear diary/)).toBeInTheDocument()
     expect(locked()).toBeNull()
-    expect(isLocked()).toBe(false)
   })
 
   it('renders none of the app while locked, and the screen is a modal dialog', async () => {
@@ -76,7 +74,6 @@ describe('AppLockGate', () => {
     expect(screen.queryByText(/Dear diary/)).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Journal' })).toBeNull()
     expect(document.getElementById('root')).toHaveProperty('inert', true)
-    expect(isLocked()).toBe(true)
     expect(screen.getByText('Your day, in your pocket.')).toBeInTheDocument()
   })
 
@@ -108,7 +105,6 @@ describe('AppLockGate', () => {
     await tapPin(user, '2468')
     expect(await screen.findByText(/Dear diary/)).toBeInTheDocument()
     await waitFor(() => expect(locked()).toBeNull())
-    expect(isLocked()).toBe(false)
     expect((await getSettings()).appLock?.failed).toBe(0)
   })
 

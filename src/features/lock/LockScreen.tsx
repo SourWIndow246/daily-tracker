@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
-import { Delete, Fingerprint } from 'lucide-react'
+import { Delete } from 'lucide-react'
 import { afterWrongTry, formatWait, remainingWaitMs, triesLeft } from '@/core/appLockPolicy'
 import { verifyPin } from '@/core/appLockCrypto'
-import { verifyBiometric } from '@/core/biometric'
-import { isNative } from '@/core/platform'
 import { getSettings, setSettings } from '@/core/settings'
 import type { AppLock } from '@/core/types'
 import { Button } from '@/ui/Button'
@@ -27,7 +25,7 @@ export interface LockScreenProps {
   onUnlock: () => void
 }
 
-/** Full-screen PIN pad (and fingerprint on Android). Rendered by AppLockGate, above everything. */
+/** Full-screen PIN pad. Rendered by AppLockGate, above everything. */
 export function LockScreen({ lock, onUnlock }: LockScreenProps) {
   const root = useRef<HTMLDivElement>(null)
   const [entered, setEntered] = useState('')
@@ -41,7 +39,6 @@ export function LockScreen({ lock, onUnlock }: LockScreenProps) {
 
   const waitMs = remainingWaitMs(lock, now)
   const waiting = waitMs > 0
-  const showFingerprint = lock.biometric && isNative()
 
   // Count the pause down once a second, only while there is one.
   useEffect(() => {
@@ -125,19 +122,6 @@ export function LockScreen({ lock, onUnlock }: LockScreenProps) {
     if (busy || waiting) return
     setEntered((e) => e.slice(0, -1))
   }
-
-  async function fingerprint() {
-    if (await verifyBiometric()) await succeed((await getSettings()).appLock ?? lock)
-  }
-
-  // Ask for the fingerprint once when the screen opens.
-  const asked = useRef(false)
-  useEffect(() => {
-    if (asked.current || !showFingerprint) return
-    asked.current = true
-    void fingerprint()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
-  }, [])
 
   // Physical keyboard: digits and Backspace, as on the on-screen pad.
   useEffect(() => {
@@ -250,12 +234,6 @@ export function LockScreen({ lock, onUnlock }: LockScreenProps) {
             </div>
 
             <div className="flex w-full flex-col items-stretch gap-1">
-              {showFingerprint && (
-                <Button variant="secondary" block onClick={() => void fingerprint()}>
-                  <Fingerprint aria-hidden="true" className="size-5" />
-                  Unlock with fingerprint
-                </Button>
-              )}
               <Button variant="ghost" block onClick={() => setView('forgot')}>
                 Forgot PIN?
               </Button>

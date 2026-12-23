@@ -1,6 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
-import { isNative } from '@/core/platform'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Chip'
 import type { Gender } from '@/core/types'
@@ -175,15 +174,9 @@ export function NudgeStep({ onFinish }: { onFinish: (to?: string) => void }) {
   return (
     <div className="flex flex-col gap-3">
       <Row title="Daily reminder" body="A gentle prompt to log your day.">
-        {isNative() ? (
-          <Button variant="secondary" onClick={() => onFinish('/settings/reminders')}>
-            Set up
-          </Button>
-        ) : (
-          <span className="block text-right text-sm text-ink-muted text-balance">
-            Android app only
-          </span>
-        )}
+        <span className="block text-right text-sm text-ink-muted text-balance">
+          Android app only
+        </span>
       </Row>
       <Row title="Sync across devices" body="Sign in to keep your phone and laptop in step.">
         <Button

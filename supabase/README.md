@@ -20,7 +20,7 @@ After an update of the app, run the migrations it added **before** using it. Unt
 1. **Authentication > Providers > Email**: keep it enabled. The app uses a magic link (one-time email link), so no password is stored.
 2. **Authentication > URL configuration**:
    - **Site URL**: your production address, for example `https://daily.example.com`.
-   - **Redirect URLs**: exactly your production origin plus `http://localhost:4173` and `http://localhost:5173` (preview and dev). No wildcards. The app sends the sign-in link back to the page you are on, so every address you use must be listed, and nothing else should be.
+   - **Redirect URLs**: exactly your production origin plus `http://localhost:4173` and `http://localhost:5173` (preview and dev), and `dailytracker://auth-callback`, which Google sign-in in the Android app comes back to. No wildcards. The app sends the sign-in link back to the page you are on, so every address you use must be listed, and nothing else should be.
 3. The built-in mail sender is rate limited (a few emails per hour). Fine for one person; configure your own SMTP if you hit the limit.
 
 > **IMPORTANT, do this right after you have signed in once.** This is a personal app, and the public anon key in the bundle lets anyone who finds your project URL ask for a sign-up link.

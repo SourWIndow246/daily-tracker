@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Long-press the app icon. Each shortcut is an explicit VIEW intent to MainActivity carrying a
-  dailytracker://open/<action> URI; the app whitelists the actions (see src/app/shortcuts.ts).
+  dailytracker://open/<action> URI; the app whitelists the actions (see logic/Shortcuts.kt).
   Explicit component, so no intent-filter (and no new exported entry point) is needed.
 -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">

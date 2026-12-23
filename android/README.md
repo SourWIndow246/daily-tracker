@@ -45,7 +45,8 @@ Also done: weather, weight file import, chart zoom, the month recap, "what affec
 the Your day widget shows, and logging earlier days from the Habits screen.
 
 `ParityTest.kt` compares the weight file import, "what affects what", the month recap, the weather, the sky and the medals with
-`golden.json`, which `src/parity.test.ts` checks against the web app. The other rules have tests of their own on each side.
+`golden.json`, which `src/parity.test.ts` checks against the web app. The other shared rules have tests of their own on each side.
+Reminders, measured steps and sleep, and the widgets exist only in this app and are tested only here.
 
 Never tried on real hardware: the step counter, reading from Health Connect, fingerprint unlock, and sync with
 the real server.

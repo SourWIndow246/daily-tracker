@@ -114,21 +114,7 @@ export function createMemoryBackend(): MemoryBackend {
           emit()
           return Promise.resolve()
         },
-        // Google: in-page sign-in is instant; external returns a stand-in URL that finishOAuth accepts.
-        startGoogleSignIn(redirectTo, external) {
-          if (external) {
-            return Promise.resolve(
-              `https://accounts.google.test/auth?redirect_to=${encodeURIComponent(redirectTo)}`,
-            )
-          }
-          user = { id: 'user:google', email: MEMORY_GOOGLE_EMAIL }
-          emit()
-          return Promise.resolve(null)
-        },
-        finishOAuth(callbackUrl) {
-          if (!new URL(callbackUrl).searchParams.get('code')) {
-            return Promise.reject(new Error('No sign-in code in the callback'))
-          }
+        startGoogleSignIn() {
           user = { id: 'user:google', email: MEMORY_GOOGLE_EMAIL }
           emit()
           return Promise.resolve()

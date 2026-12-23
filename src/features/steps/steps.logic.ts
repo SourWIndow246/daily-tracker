@@ -17,19 +17,17 @@ export function stepsProgress(steps: number, goal: number): StepsProgress {
 }
 
 /** The line under the number: what is left, or that the goal is done. */
-export function stepsSub(steps: number | null, goal: number): string {
-  if (steps === null) return 'Nothing recorded for this day'
+export function stepsSub(steps: number, goal: number): string {
   const { reached, percent } = stepsProgress(steps, goal)
   if (reached) return 'Goal reached'
   return `${percent}% of ${formatSteps(goal)} · ${formatSteps(goal - steps)} to go`
 }
 
 /**
- * True when a live count crosses the goal from below. A first reading, an empty start (0 or null,
- * which is how a still-loading day looks) or a count that was already past the goal never counts,
- * so opening the card on a finished day stays quiet.
+ * True when a live count crosses the goal from below. A start from 0 or a count that was already past
+ * the goal never counts, so opening the card on a finished day stays quiet.
  */
-export function crossedGoal(prev: number | null, next: number | null, goal: number): boolean {
-  if (goal <= 0 || prev === null || prev <= 0 || next === null) return false
+export function crossedGoal(prev: number, next: number, goal: number): boolean {
+  if (goal <= 0 || prev <= 0) return false
   return prev < goal && next >= goal
 }

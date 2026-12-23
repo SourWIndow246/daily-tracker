@@ -1,16 +1,7 @@
 import { useState } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const mocks = vi.hoisted(() => ({
-  native: false,
-  requestReminderPermission: vi.fn(() => Promise.resolve(true)),
-}))
-vi.mock('@/core/platform', () => ({ isNative: () => mocks.native }))
-vi.mock('@/core/reminders.native', () => ({
-  requestReminderPermission: mocks.requestReminderPermission,
-}))
+import { describe, expect, it } from 'vitest'
 
 import { HabitReminderField } from './HabitReminderField'
 
@@ -23,12 +14,6 @@ function Harness({ initial }: { initial?: string }) {
     </>
   )
 }
-
-beforeEach(() => {
-  vi.clearAllMocks()
-  mocks.native = false
-  mocks.requestReminderPermission.mockResolvedValue(true)
-})
 
 describe('HabitReminderField', () => {
   it('starts off with no time field', () => {
@@ -64,23 +49,5 @@ describe('HabitReminderField', () => {
     render(<Harness initial="18:30" />)
     fireEvent.change(screen.getByLabelText('Reminder time'), { target: { value: '' } })
     expect(screen.getByTestId('value')).toHaveTextContent('18:30')
-  })
-
-  it('in the app, asks for notification permission and explains a refusal', async () => {
-    mocks.native = true
-    mocks.requestReminderPermission.mockResolvedValue(false)
-    const user = userEvent.setup()
-    render(<Harness />)
-    await user.click(screen.getByRole('switch', { name: 'Remind me' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/notifications are off/i)
-    expect(mocks.requestReminderPermission).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('value')).toHaveTextContent('09:00')
-  })
-
-  it('on the web, never asks for permission', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-    await user.click(screen.getByRole('switch', { name: 'Remind me' }))
-    expect(mocks.requestReminderPermission).not.toHaveBeenCalled()
   })
 })

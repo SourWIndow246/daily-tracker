@@ -2,12 +2,10 @@ import type { ReactNode } from 'react'
 import { ChevronRight, HeartPulse, UserRound, type LucideIcon } from 'lucide-react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { useRegistry } from '@/app/registry'
-import { isNative } from '@/core/platform'
 import { useSettings } from '@/core/settings'
 import { useSyncSession } from '@/core/sync'
 import { PageHeader } from '@/ui/PageHeader'
-import { usePhoneStepStatus } from '@/features/steps/phoneSteps'
-import { COLOR_NAMES, sectionPath, sectionsFor, type SectionId } from './sections'
+import { COLOR_NAMES, SECTIONS, sectionPath, type SectionId } from './sections'
 
 const rowClass =
   'flex min-h-14 items-center gap-3 px-4 py-2 transition-[background-color,scale] hover:bg-surface-2 active:bg-surface-2'
@@ -56,28 +54,18 @@ export function SettingsPage() {
   const registry = useRegistry()
   const settings = useSettings()
   const { configured, user } = useSyncSession()
-  const phone = usePhoneStepStatus()
 
   // The island's "Show weather" chip used to link to a section of this page.
   if (hash === '#weather') return <Navigate to={sectionPath('weather')} replace />
 
   const name = settings.name.trim()
   const status = user ? `Synced as ${user.email ?? 'your account'}` : 'On this device'
-  const enabledReminders = settings.reminders.filter((r) => r.enabled).length
 
   const values: Partial<Record<SectionId, string>> = {
     profile: settings.gender ? undefined : 'Not set',
     appearance: `${settings.theme[0]?.toUpperCase()}${settings.theme.slice(1)}, ${COLOR_NAMES[settings.accent]}`,
-    goals:
-      typeof phone === 'object' && phone.available
-        ? 'Phone steps'
-        : `${settings.waterGoal} glasses`,
-    reminders: isNative()
-      ? enabledReminders > 0
-        ? `${enabledReminders} on`
-        : 'Off'
-      : 'Android app',
-    healthConnect: settings.healthConnect.enabled ? 'On' : 'Off',
+    goals: `${settings.waterGoal} glasses`,
+    reminders: 'Android app',
     weather: settings.weatherLocation ? settings.weatherLocation.name : 'Off',
     lock: settings.appLock ? 'On' : 'Off',
     sync: user ? (user.email ?? 'Signed in') : configured ? 'Signed out' : 'This device only',
@@ -118,7 +106,7 @@ export function SettingsPage() {
         </Group>
 
         <Group title="Settings">
-          {sectionsFor(isNative()).map((s) => (
+          {SECTIONS.map((s) => (
             <Row
               key={s.id}
               to={sectionPath(s.id)}

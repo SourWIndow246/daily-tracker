@@ -4,8 +4,7 @@ import com.dailytracker.app.core.*
 import java.time.Instant
 import java.time.ZoneOffset
 
-// What the phone's step counter and Health Connect may write. Mirrors src/features/healthConnect
-// and src/features/steps: nothing typed by hand is ever changed.
+// What the phone's step counter and Health Connect may write. Nothing typed by hand is ever changed.
 
 private const val MOST_STEPS = 200_000
 private const val SHORTEST_NIGHT = 30 * 60_000L

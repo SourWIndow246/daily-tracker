@@ -1,4 +1,3 @@
-import { isNative } from '@/core/platform'
 import { formatMoney } from '@/core/settings'
 import { formatHours } from './recap.slides'
 import type { Recap } from './recap.logic'
@@ -187,19 +186,8 @@ function download(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-function toBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(reader.error)
-    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
-    reader.readAsDataURL(blob)
-  })
-}
-
 /**
- * Hands the image to the phone's share sheet. In the Android app the WebView has no Web Share
- * API for files, so it goes through the Capacitor Share and Filesystem plugins (loaded only
- * then). In a browser it uses the Web Share API when it can send files, and downloads otherwise.
+ * Hands the image to the share sheet when the browser can send files, and downloads it otherwise.
  * `saveOnly` skips sharing and downloads.
  */
 export async function shareRecap(
@@ -213,19 +201,6 @@ export async function shareRecap(
     return 'saved'
   }
   try {
-    if (isNative()) {
-      const [{ Filesystem, Directory }, { Share }] = await Promise.all([
-        import('@capacitor/filesystem'),
-        import('@capacitor/share'),
-      ])
-      const written = await Filesystem.writeFile({
-        path: filename,
-        data: await toBase64(blob),
-        directory: Directory.Cache,
-      })
-      await Share.share({ title, files: [written.uri], dialogTitle: title })
-      return 'shared'
-    }
     const file = new File([blob], filename, { type: 'image/png' })
     if (typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title })

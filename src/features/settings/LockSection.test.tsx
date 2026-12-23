@@ -47,8 +47,6 @@ describe('App lock settings', () => {
     )
     expect(screen.queryByRole('radiogroup', { name: 'Lock after' })).toBeNull()
     expect(screen.getByText(/only way back in is to erase this device/)).toBeInTheDocument()
-    // No fingerprint option on the web.
-    expect(screen.queryByRole('switch', { name: 'Use fingerprint' })).toBeNull()
   })
 
   it('turns on with a PIN entered twice and stores only a hash', async () => {

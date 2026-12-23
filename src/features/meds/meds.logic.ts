@@ -72,10 +72,6 @@ export function nextTimeIdea(used: readonly string[]): string {
   return TIME_IDEAS.find((t) => !used.includes(t)) ?? '12:00'
 }
 
-/** "Vitamin D · 1000 IU" or just the name. */
-export const medTitle = (m: Pick<MedLike, 'name' | 'dose'>): string =>
-  m.dose ? `${m.name} · ${m.dose}` : m.name
-
 /** Slots that have a live "taken" log for one medication on one day. */
 export function takenSlots(
   logs: readonly MedLogLike[],

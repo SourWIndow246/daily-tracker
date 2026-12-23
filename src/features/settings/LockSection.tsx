@@ -1,8 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { LOCK_AFTER_OPTIONS } from '@/core/appLockPolicy'
 import { createAppLock, isValidPin, verifyPin } from '@/core/appLockCrypto'
-import { biometricAvailable, verifyBiometric } from '@/core/biometric'
-import { isNative } from '@/core/platform'
 import { getSettings, setSettings, useSettings } from '@/core/settings'
 import type { AppLock, LockAfter } from '@/core/types'
 import { Button } from '@/ui/Button'
@@ -44,20 +42,11 @@ const TITLES: Record<Mode, string> = {
 }
 
 /** Set, change or confirm-to-remove the PIN. The hash is made here; the PIN itself is never kept. */
-function PinSheet({
-  mode,
-  canFingerprint,
-  onClose,
-}: {
-  mode: Mode | null
-  canFingerprint: boolean
-  onClose: () => void
-}) {
+function PinSheet({ mode, onClose }: { mode: Mode | null; onClose: () => void }) {
   const { toast } = useToast()
   const [current, setCurrent] = useState('')
   const [pin, setPin] = useState('')
   const [again, setAgain] = useState('')
-  const [fingerprint, setFingerprint] = useState(true)
   const [errors, setErrors] = useState<{ current?: string; pin?: string; again?: string }>({})
   const [busy, setBusy] = useState(false)
 
@@ -90,20 +79,7 @@ function PinSheet({
         await setSettings({ appLock: null })
         toast('App lock is off.')
       } else {
-        let biometric =
-          mode === 'enable' ? canFingerprint && fingerprint : (stored?.biometric ?? false)
-        if (
-          mode === 'enable' &&
-          biometric &&
-          !(await verifyBiometric('Confirm your fingerprint'))
-        ) {
-          biometric = false
-          toast('Fingerprint was not set up, so the PIN alone unlocks Daily.')
-        }
-        const made = await createAppLock(pin, {
-          lockAfterMinutes: stored?.lockAfterMinutes ?? 0,
-          biometric,
-        })
+        const made = await createAppLock(pin, { lockAfterMinutes: stored?.lockAfterMinutes ?? 0 })
         await setSettings({ appLock: made })
         toast({ tone: 'success', message: mode === 'enable' ? 'App lock is on.' : 'PIN changed.' })
       }
@@ -140,17 +116,6 @@ function PinSheet({
             </Field>
           </>
         )}
-        {mode === 'enable' && canFingerprint && (
-          <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={fingerprint}
-              onChange={(e) => setFingerprint(e.target.checked)}
-              className="size-5 shrink-0 accent-accent"
-            />
-            Use fingerprint (the PIN is the fallback)
-          </label>
-        )}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={close}>
             Cancel
@@ -164,29 +129,13 @@ function PinSheet({
   )
 }
 
-/** Me > App lock: ask for a PIN (or fingerprint on Android) whenever Daily opens. Off by default. */
+/** Me > App lock: ask for a PIN whenever Daily opens. Off by default. */
 export function LockSection() {
   const { appLock: lock } = useSettings()
   const [mode, setMode] = useState<Mode | null>(null)
-  const [canFingerprint, setCanFingerprint] = useState(false)
-  const native = isNative()
-
-  useEffect(() => {
-    if (!native) return
-    let live = true
-    void biometricAvailable().then((ok) => live && setCanFingerprint(ok))
-    return () => {
-      live = false
-    }
-  }, [native])
 
   function patch(changes: Partial<AppLock>) {
     if (lock) void setSettings({ appLock: { ...lock, ...changes } })
-  }
-
-  async function toggleFingerprint(on: boolean) {
-    if (on && !(await verifyBiometric('Confirm your fingerprint'))) return
-    patch({ biometric: on })
   }
 
   return (
@@ -214,14 +163,6 @@ export function LockSection() {
                 </p>
               </div>
 
-              {native && canFingerprint && (
-                <Toggle
-                  label="Use fingerprint"
-                  pressed={lock.biometric}
-                  onPressedChange={(on) => void toggleFingerprint(on)}
-                />
-              )}
-
               <div>
                 <Button variant="secondary" onClick={() => setMode('change')}>
                   Change PIN
@@ -244,15 +185,10 @@ export function LockSection() {
             this device&apos;s data and start again; whatever you already synced returns when you
             sign in.
           </p>
-          {native && (
-            <p>
-              While the lock is on, Daily is hidden in your recent apps and screenshots are blocked.
-            </p>
-          )}
         </div>
       </Card>
 
-      <PinSheet mode={mode} canFingerprint={canFingerprint} onClose={() => setMode(null)} />
+      <PinSheet mode={mode} onClose={() => setMode(null)} />
     </>
   )
 }

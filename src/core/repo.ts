@@ -80,7 +80,7 @@ export async function restore(table: TableName, id: ID): Promise<void> {
 
 /**
  * Create or update the single live row for `date`; revives a soft-deleted one rather than duplicating.
- * A live row keeps fields the caller leaves out (so a Health Connect sleep import keeps a typed quality);
+ * A live row keeps fields the caller leaves out (so changing a mood keeps its note);
  * pass a key as `undefined` to clear it. A revived row starts fresh: none of the deleted entry's
  * values come back.
  */

@@ -19,8 +19,7 @@
 }
 
 /* Design tokens. Light is the default; dark applies via [data-theme='dark'] or, for
-   data-theme='system' / unset, via the phone's setting: [data-os-theme] (set by the Android
-   app, whose WebView does not report it) or else prefers-color-scheme. */
+   data-theme='system' / unset, prefers-color-scheme. */
 :root {
   color-scheme: light;
 
@@ -103,8 +102,7 @@
   --accent: var(--cat-orange);
 }
 
-:root[data-theme='dark'],
-:root[data-os-theme='dark']:not([data-theme='light']) {
+:root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #14171a;
   --surface: #1c2024;
@@ -144,7 +142,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']):not([data-theme='dark']):not([data-os-theme='light']) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
     color-scheme: dark;
     --bg: #14171a;
     --surface: #1c2024;

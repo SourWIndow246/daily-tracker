@@ -184,6 +184,7 @@ class Supabase(
         }
 
     companion object {
+        /** Where Google sends the person back to. Must be listed in Supabase's Redirect URLs. */
         const val CALLBACK = "dailytracker://auth-callback"
         private val NO_TABLE = setOf("PGRST205", "42P01")
         private const val PAGE = 1000

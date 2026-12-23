@@ -41,8 +41,8 @@ function emit(): void {
 /** Keep the OS alert in step with the timer: scheduled while running, cancelled otherwise. */
 function syncAlert(t: FocusTimer | null): void {
   const at = t ? endAt(t) : null
-  if (t && at !== null) void scheduleEnd({ at, phase: t.phase, title: t.title })
-  else void cancelEnd()
+  if (t && at !== null) scheduleEnd({ at, phase: t.phase, title: t.title })
+  else cancelEnd()
 }
 
 function set(next: FocusTimer | null): void {
