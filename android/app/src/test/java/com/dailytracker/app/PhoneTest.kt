@@ -86,6 +86,26 @@ class PhoneTest {
         assertEquals(9, waterTimes(rowOf("time" to "09:00")).size)
     }
 
+    @Test fun `after hours without power, only the last three hours are shown`() = runBlocking {
+        on(1, "time" to "08:00")
+        store.edit { saveMed(null, "Iron", "", listOf("12:00"), "") }
+        fun missed(due: String, now: String) = missedReminders(snap, LocalDateTime.parse("${DAY}T$due"), LocalDateTime.parse("${DAY}T$now")).map { it.title }
+        assertEquals(listOf("Iron"), missed("08:00", "12:10"))
+        assertEquals(listOf("Morning check-in"), missed("08:00", "08:05"))
+        assertTrue(missed("12:00", "15:30").isEmpty())
+    }
+
+    @Test fun `what was turned off for Health Connect stays off`() {
+        fun set(h: Any?) = Settings.from(rowOf("healthConnect" to h))
+        assertTrue("never asked: the phone's own permission decides", Settings.from(null).readsHealth("Sleep"))
+        val some = set(rowOf("enabled" to true, "steps" to true, "sleep" to false, "weight" to true, "lastSyncAt" to 5))
+        assertTrue(some.readsHealth("Steps")); assertFalse(some.readsHealth("Sleep"))
+        assertFalse(set(rowOf("enabled" to false, "steps" to true)).readsHealth("Steps"))
+        val now = some.withHealth("sleep" to true)
+        assertTrue(now.readsHealth("Sleep"))
+        assertEquals("the rest is kept", 5L, (now.raw["healthConnect"] as kotlinx.serialization.json.JsonObject).long("lastSyncAt"))
+    }
+
     // App lock
 
     @Test fun `only the right PIN opens it`() {

@@ -13,6 +13,7 @@
  * older `updatedAt`, which covers the race between our pull and our push.
  */
 import { db, tableOf } from '../db'
+import { editedAt } from '../editedAt'
 import { rowSchemas } from '../schema'
 import { getSettings, setSettings } from '../settings'
 import { TABLE_NAMES, type DailyTable, type RowOf, type TableName } from '../types'
@@ -173,9 +174,30 @@ async function mergeRemote(table: TableName, remote: RowOf<TableName>[]): Promis
   })
 }
 
+/** True for a row a sensor or another app wrote, rather than the person. */
+const isAutomatic = (row: object): boolean =>
+  'source' in row && (row.source === 'health-connect' || row.source === 'phone-sensor')
+
+const LONGEST_ENTRY = 200_000
+
+/** Different texts for one day, the earlier first, each said once. */
+function joinedBodies(rows: readonly { createdAt: number; body: string }[]): string {
+  return [...rows]
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map((r) => r.body.trim())
+    .filter(Boolean)
+    .reduce((all, one) => {
+      if (all.includes(one)) return all
+      return one.includes(all) ? one : `${all}\n\n${one}`
+    }, '')
+    .slice(0, LONGEST_ENTRY)
+}
+
 /**
- * Two devices can each create the single row for a day before they have met. Keep the newest live
- * row, soft-delete the rest (and queue those deletions). Returns how many rows were retired.
+ * Two devices can each create the single row for a day before they have met. Keep one live row and
+ * soft-delete the rest (and queue those deletions): what the person typed beats what a sensor wrote,
+ * then the newest wins. Writing is never thrown away: journal texts are joined. Returns how many
+ * rows were retired.
  */
 export async function dedupeDailyRows(table: DailyTable): Promise<number> {
   const t = tableOf(table)
@@ -187,11 +209,19 @@ export async function dedupeDailyRows(table: DailyTable): Promise<number> {
     let retired = 0
     for (const group of byDate.values()) {
       if (group.length < 2) continue
-      const [, ...losers] = [...group].sort(
-        (a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : -1),
+      const [kept, ...losers] = [...group].sort(
+        (a, b) =>
+          Number(isAutomatic(a)) - Number(isAutomatic(b)) ||
+          b.updatedAt - a.updatedAt ||
+          (a.id < b.id ? 1 : -1),
       )
+      if (table === 'journal' && kept && 'body' in kept) {
+        const body = joinedBodies(group as RowOf<'journal'>[])
+        if (body !== kept.body.trim())
+          await t.update(kept.id, { body, updatedAt: editedAt(kept), dirty: 1 } as never)
+      }
       for (const row of losers) {
-        await t.update(row.id, { deletedAt: now, updatedAt: now, dirty: 1 } as never)
+        await t.update(row.id, { deletedAt: now, updatedAt: editedAt(row), dirty: 1 } as never)
         retired++
       }
     }

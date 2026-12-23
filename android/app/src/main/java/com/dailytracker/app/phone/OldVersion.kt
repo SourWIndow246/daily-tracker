@@ -7,6 +7,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.dailytracker.app.core.DateKey
+import com.dailytracker.app.core.date
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -92,10 +94,20 @@ suspend fun Context.readOldVersion(): OldData = withContext(Dispatchers.Main) {
     }
 }
 
-/** Steps counted by the old version today, and whether it was counting. */
+/** Taps on the old version's widget that it had not saved yet, as it wrote them down. */
+fun Context.oldTaps(): String? = getSharedPreferences("daily_widget", Context.MODE_PRIVATE).getString("actions", null)
+
+/** Whole days the old version had counted but not saved yet. */
+fun Context.oldStepDays(): Map<DateKey, Int> = getSharedPreferences("phone_pedometer", Context.MODE_PRIVATE).all.entries
+    .filter { (k, n) -> k.startsWith("pending:") && n is Int && runCatching { k.removePrefix("pending:").date() }.isSuccess }
+    .associate { (k, n) -> k.removePrefix("pending:") to n as Int }
+
+/** Goes on counting where the old version stopped, if it was counting. */
 fun Context.takeOverSteps() {
     val old = getSharedPreferences("phone_pedometer", Context.MODE_PRIVATE)
-    val edit = getSharedPreferences("steps", Context.MODE_PRIVATE).edit()
-    for ((key, value) in old.all) if (key.startsWith("day:") && value is Int) edit.putInt(key.removePrefix("day:"), value)
-    edit.putBoolean("on", old.getBoolean("enabled", false)).commit()
+    val own = getSharedPreferences("steps", Context.MODE_PRIVATE)
+    val edit = own.edit()
+    for ((key, value) in old.all) if (key.startsWith("day:") && value is Int) key.removePrefix("day:").let { edit.putInt(it, maxOf(value, own.getInt(it, 0))) }
+    if (!own.contains("on")) edit.putBoolean("on", old.getBoolean("enabled", false))
+    edit.commit()
 }

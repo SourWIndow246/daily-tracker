@@ -2,21 +2,28 @@ package com.dailytracker.app
 
 import android.app.Application
 import android.content.Context
+import com.dailytracker.app.core.Backup
 import com.dailytracker.app.core.Edit
+import com.dailytracker.app.core.OLD_TAPS
 import com.dailytracker.app.core.SqlitePersistence
 import com.dailytracker.app.core.Snapshot
 import com.dailytracker.app.core.Store
 import com.dailytracker.app.core.oldFocus
 import com.dailytracker.app.core.oldSession
+import com.dailytracker.app.core.savedTaps
 import com.dailytracker.app.core.takeOver
+import com.dailytracker.app.core.takeOverTaps
 import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.*
 import com.dailytracker.app.phone.*
+import com.dailytracker.app.sync.ServerError
 import com.dailytracker.app.sync.SessionStore
 import com.dailytracker.app.sync.Supabase
 import com.dailytracker.app.sync.SyncEngine
 import com.dailytracker.app.ui.Medal
+import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +44,8 @@ sealed interface SyncState {
     data object Idle : SyncState
     data object Running : SyncState
     data class Done(val at: Long) : SyncState
-    data class Failed(val why: String) : SyncState
+    /** `retry`: the connection or the server was the problem, so trying again later may be enough. */
+    data class Failed(val why: String, val retry: Boolean = false) : SyncState
 }
 
 class Message(val text: String, val undo: (Edit.() -> Unit)?)
@@ -55,6 +63,12 @@ class DailyApp : Application() {
 
     /** Counts up each time there is something to cheer. */
     val cheers = MutableStateFlow(0)
+
+    /** Whether the app is in front, for work that only matters while someone looks. */
+    @Volatile var onScreen = false
+
+    /** While a due reminder waits to hear whether it was already logged on the web. */
+    @Volatile var askingFirst = false
 
     /** The medal dropping in right now, for a streak of 30 or more. */
     val medal = MutableStateFlow<Medal?>(null)
@@ -97,17 +111,28 @@ class DailyApp : Application() {
      */
     suspend fun ready(): Snapshot = opening.withLock {
         if (moves.getString("state", null) == null) {
+            // Only "Try again" repeats a move that failed, not everyone waiting for the data.
+            moveProblem.value?.let { error(it) }
             if (hasOldVersion()) bringOver()
             moves.edit().putString("state", "done").commit()
         }
+        val data = store.open()
+        // Version 1.0.0 left these behind on phones it had already moved.
+        if (data.meta[OLD_TAPS] == null && moves.getString("state", null) == "done") runCatching { store.edit { takeOverUnsaved(emptySet(), water = false) } }
         store.open()
+    }
+
+    /** What the old version had been told or had counted, but not put among its entries yet. */
+    private fun Edit.takeOverUnsaved(saved: Set<String>, water: Boolean) {
+        takeOverTaps(oldTaps(), saved, water)
+        oldStepDays().forEach { (day, steps) -> addSteps(day, steps, fromPhone = true) }
     }
 
     private suspend fun bringOver() {
         moving.value = true
         try {
             val old = readOldVersion()
-            val damaged = store.edit { takeOver(old.stores) }
+            val damaged = store.edit { takeOver(old.stores).also { takeOverUnsaved(savedTaps(old.stores), water = true) } }
             // The rest only once the entries are safely saved.
             if (server.userId() == null) oldSession(old.localStorage)?.let(sessions::write)
             oldFocus(old.localStorage)?.let { loadFocus(it) }?.let { if (!it.finished(System.currentTimeMillis())) setFocus(it) }
@@ -123,12 +148,14 @@ class DailyApp : Application() {
     }
 
     fun start() = scope.launch {
+        moveProblem.value = null
         try {
             if (ready().settings.appLock == null) locked.value = false
         } catch (e: Exception) {
             if (moveProblem.value == null) say("Your data could not be opened: ${e.message}")
             return@launch
         }
+        if (file.lost) say("Your data file was damaged and has been put aside. Sign in, or import a backup, to get your entries back.")
         keepCountingSteps()
         scope.launch { store.snapshot.filterNotNull().collectLatest { delay(700); lookAgain() } }
         scope.launch { store.snapshot.filterNotNull().distinctUntilChanged { a, b -> a.settings.weatherLocation == b.settings.weatherLocation }.collect { weather.refresh(it.settings.weatherLocation) } }
@@ -208,9 +235,9 @@ class DailyApp : Application() {
         healthReadAt = now
         scope.launch {
             try {
-                ready()
+                val settings = ready().settings
                 val client = healthClient() ?: return@launch
-                if (client.allowed().isEmpty()) return@launch
+                if (client.allowed().none(settings::readsHealth)) return@launch
                 readFromHealth(client)
                 syncSoon()
             } catch (e: CancellationException) {
@@ -224,15 +251,23 @@ class DailyApp : Application() {
 
     /** Reminders and widgets follow the data; also call it when notifications are allowed. */
     fun lookAgain() = scope.launch {
-        val data = ready()
-        lookAtReminders(data)
-        updateWidgets(this@DailyApp, data)
+        try {
+            val data = ready()
+            if (!askingFirst) lookAtReminders(data)
+            updateWidgets(this@DailyApp, data)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The data is not here yet; the first change after it arrives looks again.
+        }
     }
+
+    private val file by lazy { SqlitePersistence(this) }
 
     override fun onCreate() {
         super.onCreate()
-        store = Store(SqlitePersistence(this))
-        server = Supabase(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, sessions, Kept("google"))
+        store = Store(file)
+        server = Supabase(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, sessions, Kept("google"), Kept("refused"))
         start()
     }
 
@@ -271,7 +306,7 @@ class DailyApp : Application() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            say("Monthly expenses could not be added. Will try again.")
+            if (moveProblem.value == null) say("Monthly expenses could not be added. Will try again.")
         }
     }
 
@@ -293,26 +328,61 @@ class DailyApp : Application() {
         queued = scope.launch {
             delay(waitMs)
             // Its own job: a newer edit may cancel the wait, never a pass that is under way.
-            scope.launch { syncNow() }
+            scope.launch { syncNow(); if ((sync.value as? SyncState.Failed)?.retry == true) syncWhenConnected() }
         }
     }
 
-    suspend fun syncNow() = syncing.withLock {
-        try { ready() } catch (e: Exception) { return@withLock }
+    /** The person asked for it, so it shows at once that something happens. */
+    fun syncByHand() { sync.value = SyncState.Running; syncSoon(0) }
+
+    /** Files with the entries of an account that was signed in here before. */
+    val aside: List<File> get() = filesDir.listFiles { f -> f.name.startsWith(ASIDE) }.orEmpty().sortedBy { it.name }
+
+    /** Signing in to another account removes the entries of the last one. They are written to a file first. */
+    private fun putAside(data: Snapshot) {
+        val part = File(filesDir, "part-$ASIDE")
+        part.writeText(Backup.export(data))
+        check(part.renameTo(File(filesDir, "$ASIDE${System.currentTimeMillis()}.json")))
+    }
+
+    private val waiting = AtomicBoolean()
+
+    /** One pass at a time, and never more than one in line: it does whatever the others would have done. */
+    suspend fun syncNow(first: List<String> = emptyList()) {
+        if (!waiting.compareAndSet(false, true)) return syncing.withLock { }
+        try { syncing.lock() } finally { waiting.set(false) }
+        try { pass(first) } finally { syncing.unlock() }
+    }
+
+    private suspend fun pass(first: List<String>) {
+        val data = try { ready() } catch (e: CancellationException) { throw e } catch (e: Exception) { return }
         account.value = server.email()
-        if (server.userId() == null) { sync.value = SyncState.Idle; return@withLock }
-        sync.value = SyncState.Running
+        val user = server.userId()
+        if (user == null) {
+            sync.value = if (server.ended) SyncState.Failed("You were signed out. Sign in again to keep syncing.") else SyncState.Idle
+            return
+        }
+        if (data.hasOthers(user)) try { putAside(data) } catch (e: Exception) {
+            sync.value = SyncState.Failed("Nothing was synced: the entries of the account that was here before could not be put aside.")
+            return
+        }
+        // A problem stays on screen until it is solved, rather than blinking with every new try.
+        if (sync.value !is SyncState.Failed) sync.value = SyncState.Running
         sync.value = try {
-            val r = SyncEngine(store, server).syncOnce()
+            val r = SyncEngine(store, server, BuildConfig.VERSION_CODE).syncOnce(first)
             if (r.rejected > 0) SyncState.Failed("${r.rejected} entries were refused by the server. They stay safe on this phone.")
             else if (r.missing.isNotEmpty()) SyncState.Failed("Synced, except ${r.missing.joinToString()}: the server needs its latest update first. Those entries stay safe on this phone.")
             else SyncState.Done(System.currentTimeMillis())
         } catch (e: CancellationException) {
             throw e
+        } catch (e: ServerError) {
+            SyncState.Failed(e.message.orEmpty(), retry = e.status >= 500)
         } catch (e: IOException) {
-            SyncState.Failed(e.message ?: "No connection. Will try again.")
+            SyncState.Failed("No connection. Will try again.", retry = true)
         } catch (e: Exception) {
             SyncState.Failed("Sync stopped: ${e.message}")
         }
     }
+
+    private companion object { const val ASIDE = "other-account-" }
 }

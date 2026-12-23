@@ -65,6 +65,7 @@ fun MedsScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
         if (active.isEmpty()) item("empty") {
             Empty("Keep track of your doses", "Add a medicine or supplement and the times you take it, then tick each dose off.", "Add medicine") { open = "" }
         }
+        if (active.isNotEmpty() && data.settings.medicineReminders) item("notify") { NotifyLine(app) }
         if (doses.isNotEmpty() && !ordering) item("today") { Panel("Today", side = "${doses.count { it.taken }} of ${doses.size} taken") { DoseList(app, doses, today) } }
         if (active.size > 1) item("order") { TextButton({ ordering = !ordering }) { Text(if (ordering) "Done" else "Edit order") } }
         items(active, { it.id }) { m ->
@@ -99,7 +100,8 @@ fun MedsScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
     }
     open?.let { id ->
         val med = remember(id) { data.all("medications")[id] }
-        FormSheet(if (med == null) "Add medicine" else "Edit medicine", { open = null }) { MedForm(app, med, it) }
+        val need = askToNotify(app)
+        FormSheet(if (med == null) "Add medicine" else "Edit medicine", { open = null }) { MedForm(app, med, it) { if (data.settings.medicineReminders) need() } }
     }
 }
 
@@ -120,7 +122,7 @@ private fun Strip(days: List<MedDay>) {
 }
 
 @Composable
-private fun MedForm(app: DailyApp, med: Row?, sheet: SheetActions) {
+private fun MedForm(app: DailyApp, med: Row?, sheet: SheetActions, onSaved: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(med?.str("name").orEmpty()) }
     var dose by rememberSaveable { mutableStateOf(med?.str("dose").orEmpty()) }
     var note by rememberSaveable { mutableStateOf(med?.str("note").orEmpty()) }
@@ -141,6 +143,7 @@ private fun MedForm(app: DailyApp, med: Row?, sheet: SheetActions) {
         if (name.isNotBlank()) {
             val all = times.toList()
             app.edit { saveMed(med?.id, name, dose, all, note) }
+            onSaved()
             sheet.close()
         }
     }, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text(if (med == null) "Add medicine" else "Save") }

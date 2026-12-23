@@ -42,6 +42,8 @@ fun WeightScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
     var days by rememberSaveable { mutableIntStateOf(90) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by rememberSaveable { mutableStateOf(false) }
+    // Kept here and not in the sheet: with an app lock, coming back from choosing the file asks for the PIN first.
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val rows = data.live("weightLogs")
     val daily = remember(data) { dailyWeights(rows) }
     val latest = daily.lastOrNull()
@@ -78,7 +80,7 @@ fun WeightScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
         }
         OutlinedButton({ importing = true }, Modifier.fillMaxWidth()) { Label(Lines.Upload, "Import from another app") }
     }
-    if (importing) FormSheet("Import weight", { importing = false }) { WeightImport(app, data, it) }
+    if (importing) FormSheet("Import weight", { importing = false; chosen = null }) { WeightImport(app, data, chosen, { chosen = it }, it) }
     open?.let { id ->
         val row = data.all("weightLogs")[id]
         FormSheet(if (row == null) "Log weight" else "Edit weight", { open = null }) { WeightForm(app, data, row, today, it) }

@@ -143,6 +143,27 @@ class MoneyTest {
         assertEquals("the first one stays", 500L, snap.live("expenses").single().long("amount"))
     }
 
+    @Test fun `a month deleted on one device is not posted again by the other`() = runBlocking {
+        val r = rent(1, "2026-12")
+        val gone = spend("2026-12-01", 500, "Bills", "recurringId" to r.id)
+        store.edit { remove("expenses", gone.id) }
+        // The other device had not heard of it when it posted the month itself.
+        now += 1000
+        spend("2026-12-01", 500, "Bills", "recurringId" to r.id)
+        assertEquals(0, store.edit { postRecurring(DAY) })
+        assertTrue(snap.live("expenses").isEmpty())
+    }
+
+    @Test fun `the copy kept when someone deletes a double by hand stays`() = runBlocking {
+        val r = rent(1, "2026-12")
+        val a = spend("2026-12-01", 500, "Bills", "recurringId" to r.id)
+        val b = spend("2026-12-01", 500, "Bills", "recurringId" to r.id)
+        now += 1000
+        store.edit { remove("expenses", a.id) }
+        store.edit { postRecurring(DAY) }
+        assertEquals(b.id, snap.live("expenses").single().id)
+    }
+
     @Test fun `the next posting skips months already logged`() = runBlocking {
         val r = rent(25, "2026-01")
         assertEquals("2026-12-25", nextPosting(r, emptyList(), DAY))

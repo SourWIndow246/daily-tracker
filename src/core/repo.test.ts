@@ -70,6 +70,19 @@ describe('update', () => {
     expect(next?.updatedAt).toBeGreaterThan(1)
     expect(next?.createdAt).toBe(row.createdAt)
   })
+  it('is always newer than the version it was made on, also one from a clock that is ahead', async () => {
+    const row = await create('habits', habit({ target: 3, unit: 'pages' }))
+    const ahead = Date.now() + 180_000
+    await db.habits.update(row.id, { updatedAt: ahead })
+    await update('habits', row.id, { name: 'Meditate', unit: undefined })
+    const next = await db.habits.get(row.id)
+    expect(next?.updatedAt).toBe(ahead + 1)
+    expect(next && 'unit' in next).toBe(false)
+    await remove('habits', row.id)
+    expect((await db.habits.get(row.id))?.updatedAt).toBe(ahead + 2)
+    await restore('habits', row.id)
+    expect((await db.habits.get(row.id))?.updatedAt).toBe(ahead + 3)
+  })
   it('rejects invalid patches and unknown ids', async () => {
     const row = await create('habits', habit())
     await expect(update('habits', row.id, { name: '' })).rejects.toThrow()
@@ -119,6 +132,13 @@ describe('upsertForDate', () => {
     expect(b.id).toBe(a.id)
     expect(b.glasses).toBe(5)
     expect(await db.waterLogs.where('date').equals('2026-06-01').count()).toBe(1)
+  })
+  it('is newer than the row it replaces', async () => {
+    const a = await upsertForDate('waterLogs', '2026-06-01', water('2026-06-01', 2))
+    const ahead = Date.now() + 180_000
+    await db.waterLogs.update(a.id, { updatedAt: ahead })
+    const b = await upsertForDate('waterLogs', '2026-06-01', water('2026-06-01', 5))
+    expect(b.updatedAt).toBe(ahead + 1)
   })
   it('keeps days separate', async () => {
     await upsertForDate('waterLogs', '2026-06-01', water('2026-06-01', 2))

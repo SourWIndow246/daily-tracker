@@ -3,6 +3,8 @@
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To sync again as soon as there is a connection. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Optional "Use my location" for the weather on Today: approximate only, asked on first use. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Reminders: asked for when the first one is turned on. Exact alarms are the person's own choice. -->
@@ -70,6 +72,7 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <service android:name=".phone.RetrySync" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".phone.StepService" android:exported="false" android:foregroundServiceType="health" />
         <!-- These names must never change: widgets already on a home screen are tied to them. -->
         <receiver android:name=".widget.TodayWidgetProvider" android:exported="true" android:label="@string/widget_today">

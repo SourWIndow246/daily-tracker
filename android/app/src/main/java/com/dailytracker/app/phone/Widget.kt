@@ -13,7 +13,9 @@ import android.widget.RemoteViews
 import com.dailytracker.app.DailyApp
 import com.dailytracker.app.R
 import com.dailytracker.app.core.Snapshot
+import com.dailytracker.app.core.bool
 import com.dailytracker.app.core.date
+import com.dailytracker.app.core.id
 import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.*
 import com.dailytracker.app.widget.*
@@ -56,9 +58,12 @@ class WidgetTaps : BroadcastReceiver() {
         val data = app.ready()
         val habit = habitsOf(data).firstOrNull { it.id == intent.getStringExtra("habit") }
         if (intent.action == WATER) app.store.edit { addWater(todayKey(), 1) }
-        else if (intent.action == HABIT && habit != null) app.store.edit { tapHabit(habit, todayKey()) }
+        // Only habits still to do are listed, so a second tap while it is being saved must not take the first one back.
+        else if (intent.action == HABIT && habit != null) app.store.edit { if (logsOn(habit.id, todayKey()).none { it.bool("done") == true }) tapHabit(habit, todayKey()) }
         updateWidgets(app, app.ready())
         app.syncSoon()
+        // This process may be gone before that.
+        app.syncWhenConnected()
     }
 }
 
@@ -76,6 +81,7 @@ fun updateWidgets(app: DailyApp, data: Snapshot) {
     val water = ids(WaterWidgetProvider::class.java)
     val spent = ids(SpentWidgetProvider::class.java)
     if (habits.isEmpty() && own.isEmpty() && water.isEmpty() && spent.isEmpty()) return
+    app.alarmForNewDay()
     val day = Day(data, todayKey())
     val locked = data.settings.appLock != null
     fun big(id: Int, sections: List<String>) {

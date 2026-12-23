@@ -130,8 +130,12 @@ fun cappedBefore(r: Row, expenses: Collection<Row>, today: DateKey): String? {
  */
 fun Edit.postRecurring(today: DateKey): Int {
     val linked = all("expenses").values.filter { it.str("recurringId") != null }
-    linked.filter { it.live }.groupBy { it.str("recurringId") to it.day.month }.values.filter { it.size > 1 }.forEach { twins ->
-        twins.sortedWith(compareBy<Row> { it.long("createdAt") }.thenBy { it.id }).drop(1).forEach { remove("expenses", it.id) }
+    linked.groupBy { it.str("recurringId") to it.day.month }.values.filter { it.size > 1 }.forEach { month ->
+        val (kept, gone) = month.partition { it.live }
+        val deleted = gone.minOfOrNull { it.long("deletedAt") ?: Long.MAX_VALUE } ?: Long.MAX_VALUE
+        // Made after the month was deleted: another device posted it before it had heard of that.
+        val (again, twins) = kept.partition { (it.long("createdAt") ?: 0) > deleted }
+        (again + twins.sortedWith(compareBy<Row> { it.long("createdAt") }.thenBy { it.id }).drop(1)).forEach { remove("expenses", it.id) }
     }
     var added = 0
     for (r in live("recurringExpenses")) {

@@ -36,9 +36,13 @@ class Supabase(
     private val key: String,
     private val sessions: SessionStore,
     private val secret: SessionStore? = null,
+    private val refused: SessionStore? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : Remote {
     private val refreshing = Mutex()
+
+    /** True when the server ended the session itself, until the person signs in or out. */
+    val ended: Boolean get() = refused?.read() != null
 
     val configured: Boolean
         get() = key.isNotBlank() && (url.startsWith("https://") || url.startsWith("http://127.0.0.1"))
@@ -85,7 +89,7 @@ class Supabase(
     /** Forgets the session here even when the server cannot be told. */
     suspend fun signOut() {
         val token = session()?.str("access_token")
-        withContext(Dispatchers.IO) { sessions.write(null) }
+        withContext(Dispatchers.IO) { sessions.write(null); refused?.write(null) }
         if (token != null) try { call("POST", "/auth/v1/logout?scope=local", "", token) } catch (_: IOException) { }
     }
 
@@ -93,6 +97,7 @@ class Supabase(
         val s = Json.parseToJsonElement(body) as JsonObject
         if (s.str("access_token") == null || s.str("refresh_token") == null) throw IOException("The server sent no session back.")
         sessions.write(s.with("expires_at_ms" to clock() + (s.long("expires_in") ?: 3600) * 1000).toString())
+        refused?.write(null)
     }
 
     /** A token good for at least another minute. */
@@ -103,7 +108,7 @@ class Supabase(
                 keep(call("POST", "/auth/v1/token?grant_type=refresh_token", rowOf("refresh_token" to s.str("refresh_token")).toString(), key))
             } catch (e: ServerError) {
                 // The session itself was refused (not a bad connection): the person has to sign in again.
-                if (e.status in 400..403) sessions.write(null)
+                if (e.status in 400..403) { refused?.write("yes"); sessions.write(null) }
                 throw e
             }
         }

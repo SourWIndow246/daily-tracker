@@ -31,12 +31,24 @@ fun reminderRows(s: Settings): List<Row> {
 fun Settings.withReminder(id: Int, vararg fields: Pair<String, Any?>): Settings =
     with("reminders" to reminderRows(this).map { if (it.int("id") == id) it.with(*fields) else it })
 
+/** Whether anything is meant to ring, so someone should know when the phone does not allow it. */
+fun wantsReminders(s: Snapshot): Boolean =
+    reminderRows(s.settings).any { it.bool("enabled") == true } || s.settings.medicineReminders && medsOf(s).any { it.bool("archived") != true } ||
+        habitsOf(s).any { !it.archived && it.row.str("reminderTime") != null }
+
 /** Minutes of the day the water reminder fires: from `time` to `until`. A window cannot cross midnight. */
 fun waterTimes(r: Row): List<Int> {
     val start = minutesOf(r.str("time") ?: "09:00")
     val end = maxOf(start, minutesOf(r.str("until") ?: "21:00"))
     return (start..end step maxOf(30, r.int("everyMinutes") ?: 90)).toList()
 }
+
+/** A reminder this many hours late is no longer worth showing (the phone was off). */
+private const val TOO_LATE = 3L
+
+/** What has come due since the alarm that was set for `due`, leaving out only what is too late by now. */
+fun missedReminders(s: Snapshot, due: LocalDateTime, now: LocalDateTime): List<Reminder> =
+    remindersFrom(s, maxOf(due, now.minusHours(TOO_LATE)).minusSeconds(1)).takeWhile { !it.at.isAfter(now) }
 
 class Reminder(val at: LocalDateTime, val key: String, val title: String, val body: String, val screen: String)
 

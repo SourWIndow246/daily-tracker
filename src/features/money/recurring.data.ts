@@ -3,6 +3,7 @@ import { liveQuery } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { todayKey } from '@/core/dates'
 import { db } from '@/core/db'
+import { editedAt } from '@/core/editedAt'
 import { buildRow, create, remove, restore, update } from '@/core/repo'
 import { syncBus } from '@/core/syncBus'
 import type { DateKey, Expense, RecurringExpense } from '@/core/types'
@@ -53,9 +54,13 @@ export async function runRecurringPosting(today: DateKey = todayKey()): Promise<
     const linked = await db.expenses.where('recurringId').above('').toArray()
 
     const drop = dedupeRecurringPosts(linked)
-    const now = Date.now()
-    for (const id of drop) {
-      await db.expenses.update(id, { deletedAt: now, updatedAt: now, dirty: 1 })
+    for (const row of linked) {
+      if (!drop.includes(row.id)) continue
+      await db.expenses.update(row.id, {
+        deletedAt: Date.now(),
+        updatedAt: editedAt(row),
+        dirty: 1,
+      })
     }
 
     const plan: PlannedPost[] = planPostings(recurrings, linked, today)

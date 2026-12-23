@@ -12,16 +12,16 @@ import { useJournalAutosave } from './useJournalAutosave'
 
 function Editor({
   date,
-  initialBody,
+  stored,
   initialPrompt,
 }: {
   date: DateKey
-  initialBody: string
+  stored: string
   initialPrompt: string | undefined
 }) {
   const [prompt, setPrompt] = useState(initialPrompt)
   const [mode, setMode] = useState('edit')
-  const { body, setBody, state } = useJournalAutosave(date, initialBody, prompt)
+  const { body, setBody, state } = useJournalAutosave(date, stored, prompt)
   const area = useRef<HTMLTextAreaElement>(null)
   const todaysPrompt = dailyPrompt(date)
 
@@ -91,5 +91,5 @@ export function JournalEditor({ date }: { date: DateKey }) {
   const row = useForDate('journal', date)
   if (row === undefined) return <Skeleton className="h-40 w-full" />
   // key resets editor state when the day changes.
-  return <Editor key={date} date={date} initialBody={row?.body ?? ''} initialPrompt={row?.prompt} />
+  return <Editor key={date} date={date} stored={row?.body ?? ''} initialPrompt={row?.prompt} />
 }

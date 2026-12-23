@@ -301,7 +301,12 @@ private fun MoodExtras(app: DailyApp, day: Day, tags: List<String>) = Column(ver
         (MOOD_TAGS + day.knownTags + tags).distinct().forEach { t -> FilterChip(t in tags, { change("tags" to if (t in tags) tags - t else tags + t) }, { Text(t) }) }
     }
     AddLine("Add a tag", 24) { t -> t.lowercase().let { if (it !in tags) change("tags" to tags + it) } }
-    var note by remember(day.date) { mutableStateOf(day.mood?.str("note").orEmpty()) }
-    LaunchedEffect(note) { if (note != day.mood?.str("note").orEmpty()) { delay(500); change("note" to noteOf(note)) } }
-    Field("Note (optional)", note, { note = it.take(5000) }, Modifier.padding(top = 10.dp), single = false)
+    val stored = day.mood?.str("note").orEmpty()
+    val typing = remember(day.date) { Typing() }
+    fun save() { typing.toSave()?.let { change("note" to noteOf(it)) } }
+    LaunchedEffect(typing.text) { if (typing.text != null) { delay(500); save() } }
+    LaunchedEffect(stored) { typing.changed() }
+    DisposableEffect(day.date) { onDispose { save() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { save() }
+    Field("Note (optional)", typing.text ?: stored, { typing.type(it.take(5000), stored) }, Modifier.padding(top = 10.dp), single = false)
 }

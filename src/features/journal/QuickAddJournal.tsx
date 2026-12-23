@@ -7,16 +7,8 @@ import { TextArea } from '@/ui/TextArea'
 import { useToast } from '@/ui/Toast'
 import { useJournalAutosave } from './useJournalAutosave'
 
-function Form({
-  date,
-  initialBody,
-  onDone,
-}: {
-  date: DateKey
-  initialBody: string
-  onDone: () => void
-}) {
-  const { body, setBody, flush } = useJournalAutosave(date, initialBody)
+function Form({ date, stored, onDone }: { date: DateKey; stored: string; onDone: () => void }) {
+  const { body, setBody, flush } = useJournalAutosave(date, stored)
   const { toast } = useToast()
   const area = useRef<HTMLTextAreaElement>(null)
   // The sheet opens for writing, so put the cursor in the box.
@@ -52,5 +44,5 @@ function Form({
 export function QuickAddJournal({ date, onDone }: { date: DateKey; onDone: () => void }) {
   const entry = useForDate('journal', date)
   if (entry === undefined) return <Skeleton className="h-40 w-full" />
-  return <Form key={date} date={date} initialBody={entry?.body ?? ''} onDone={onDone} />
+  return <Form key={date} date={date} stored={entry?.body ?? ''} onDone={onDone} />
 }

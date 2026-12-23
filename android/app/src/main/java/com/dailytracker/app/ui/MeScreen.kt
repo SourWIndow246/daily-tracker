@@ -53,7 +53,10 @@ import com.dailytracker.app.core.str
 import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.reminderRows
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private class Go(val label: String, val icon: ImageVector, val value: String? = null, val to: String = label)
 
@@ -93,7 +96,7 @@ fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
         Go("Weather", Lines.CloudSun, s.weatherLocation?.str("name")?.substringBefore(',') ?: "Off"),
         Go("Reminders", Lines.Bell, if (on > 0) "$on on" else "Off"),
         Go("App lock", Lines.Lock, if (s.appLock != null) "On" else "Off", "Lock"),
-        if (account != null && sync is SyncState.Failed) Go("Sync and account", Lines.CloudAlert, "Problem", "Sync") else Go("Sync and account", Lines.Cloud, if (account != null) "On" else "Off", "Sync"),
+        if (sync is SyncState.Failed) Go("Sync and account", Lines.CloudAlert, "Problem", "Sync") else Go("Sync and account", Lines.Cloud, if (account != null) "On" else "Off", "Sync"),
         Go("Backup and data", Lines.Data, to = "Backup"),
     ), open)
     Muted("Daily ${com.dailytracker.app.BuildConfig.VERSION_NAME}", Modifier.align(Alignment.CenterHorizontally))
@@ -115,7 +118,9 @@ fun SyncPanel(app: DailyApp) = Panel("Sync") {
     var sent by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var waiting by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
+    suspend fun leave() { app.server.signOut(); app.account.value = null; app.sync.value = SyncState.Idle }
     fun attempt(block: suspend () -> Unit) {
         busy = true
         problem = null
@@ -129,6 +134,7 @@ fun SyncPanel(app: DailyApp) = Panel("Sync") {
         return@Panel
     }
     if (account == null) {
+        (state as? SyncState.Failed)?.let { Text(it.why, Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.error) }
         Muted("Sign in the same way as on the web to share your data.", Modifier.padding(bottom = 8.dp))
         Button({
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.server.googleUrl()))) }.onFailure { problem = "No browser was found to sign in with." }
@@ -154,28 +160,51 @@ fun SyncPanel(app: DailyApp) = Panel("Sync") {
             },
         )
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ app.syncSoon(0) }, enabled = state != SyncState.Running) { Text("Sync now") }
-            OutlinedButton({ attempt { app.server.signOut(); app.account.value = null } }, enabled = !busy) { Text("Sign out") }
+            Button({ app.syncByHand() }, enabled = state != SyncState.Running) { Text("Sync now") }
+            OutlinedButton({
+                attempt {
+                    // What is still only here goes first.
+                    app.syncNow()
+                    app.ready().waiting().let { if (it > 0) waiting = it else leave() }
+                }
+            }, enabled = !busy) { Text("Sign out") }
         }
+    }
+    waiting?.let { n ->
+        AlertDialog(
+            onDismissRequest = { waiting = null },
+            title = { Text(if (n == 1) "One change is only on this phone" else "$n changes are only on this phone") },
+            text = { Text("They could not be uploaded just now. They stay here and go up when you sign in to this account again.") },
+            confirmButton = { TextButton({ waiting = null; attempt { leave() } }) { Text("Sign out anyway") } },
+            dismissButton = { TextButton({ waiting = null }) { Text("Stay signed in") } },
+        )
     }
     problem?.let { Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error) }
 }
 
 @Composable
 fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
+    // The chosen file outlives this page: with an app lock, coming back from choosing it asks for the PIN first.
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf<Backup.Parsed?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) app.scope.launch {
-            problem = null
-            try {
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> if (uri != null) { problem = null; chosen = uri.toString() } }
+    LaunchedEffect(chosen) {
+        val uri = Uri.parse(chosen ?: return@LaunchedEffect)
+        try {
+            found = withContext(Dispatchers.IO) {
                 val bytes = app.contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(Backup.MAX_BYTES + 1) }
                     ?: throw Backup.Problem("That file could not be opened.")
                 if (bytes.size > Backup.MAX_BYTES) throw Backup.Problem("That file is bigger than 20 MB, so it was not read.")
-                found = Backup.parse(bytes.decodeToString())
-            } catch (e: Backup.Problem) { problem = e.message } catch (e: Exception) { problem = "That file could not be read." }
+                Backup.parse(bytes.decodeToString())
+            }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            problem = (e as? Backup.Problem)?.message ?: "That file could not be read."
+            chosen = null
         }
     }
+    fun done() { found = null; chosen = null }
+    var aside by remember { mutableStateOf(app.aside) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) app.scope.launch {
             try {
@@ -189,6 +218,11 @@ fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
         Text("Your data from the previous version has not been brought over yet.")
         Button({ app.bringOverNow() }, Modifier.padding(vertical = 8.dp)) { Text("Bring it over now") }
     }
+    aside.lastOrNull()?.let { file ->
+        Text("Entries from another account are kept on this phone.")
+        Muted("They were put aside when a different account signed in. Sign in to the account they belong to before you bring them back.")
+        Button({ problem = null; chosen = Uri.fromFile(file).toString() }, Modifier.padding(vertical = 8.dp)) { Text("Bring them back") }
+    }
     Muted("A backup is one file with everything you have logged. It also opens in the web app.")
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Import backup") }
@@ -197,22 +231,25 @@ fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
     problem?.let { Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error) }
     found?.let { file ->
         AlertDialog(
-            onDismissRequest = { found = null },
+            onDismissRequest = ::done,
             title = { Text("Import ${file.total} entries?") },
             text = { Text("They are added to what is already here. If both have the same entry, the newer one is kept.") },
             confirmButton = {
                 TextButton({
-                    found = null
+                    val own = app.aside.firstOrNull { Uri.fromFile(it).toString() == chosen }
+                    done()
                     app.scope.launch {
                         try {
                             val r = Backup.restore(app.store, file)
+                            own?.delete()
+                            aside = app.aside
                             app.say("Imported: ${r.added} new, ${r.updated} updated, ${r.kept} already newer here")
                             app.syncSoon()
                         } catch (e: Exception) { problem = "Nothing was imported: ${e.message}" }
                     }
                 }) { Text("Import") }
             },
-            dismissButton = { TextButton({ found = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(::done) { Text("Cancel") } },
         )
     }
 }
