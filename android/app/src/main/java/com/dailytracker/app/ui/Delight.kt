@@ -232,7 +232,7 @@ fun WaterGlass(glasses: Int, goal: Int, modifier: Modifier = Modifier) {
     }
 }
 
-private val WEATHER_COLORS = listOf("violet", "sky", "slate", "amber", "teal")
+internal val WEATHER_COLORS = listOf("violet", "sky", "slate", "amber", "teal")
 
 /** Mood as weather, from a storm to a sparkling day. The chosen one grows, takes on its colour and does what its weather does. */
 @Composable

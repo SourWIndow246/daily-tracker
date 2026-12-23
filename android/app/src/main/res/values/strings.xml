@@ -9,8 +9,20 @@
     <string name="shortcut_task_long">Add a new task</string>
     <string name="shortcut_weight_short">Log weight</string>
     <string name="shortcut_weight_long">Log your weight</string>
-    <string name="widget_today">Daily: habits</string>
-    <string name="widget_day">Daily: your day</string>
-    <string name="widget_water">Daily: water</string>
-    <string name="widget_spent">Daily: spent today</string>
+    <string name="widget_sky">Today</string>
+    <string name="widget_sky_say">The sky of the hour, a flower for each habit, and how far the day has come</string>
+    <string name="widget_today">Habits</string>
+    <string name="widget_today_say">Tick today\'s habits</string>
+    <string name="widget_day">Your day</string>
+    <string name="widget_day_say">The parts of your day you choose</string>
+    <string name="widget_water">Water</string>
+    <string name="widget_water_say">Today\'s glasses, and one more with a tap</string>
+    <string name="widget_spent">Spending</string>
+    <string name="widget_spent_say">What you spent today and this month</string>
+    <string name="widget_steps">Steps</string>
+    <string name="widget_steps_say">Today\'s steps and the week behind them</string>
+    <string name="widget_mood">Mood</string>
+    <string name="widget_mood_say">Log how you feel with one tap</string>
+    <string name="widget_quick">Quick add</string>
+    <string name="widget_quick_say">Log something without looking for it</string>
 </resources>
