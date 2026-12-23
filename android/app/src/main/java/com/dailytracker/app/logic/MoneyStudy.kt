@@ -22,7 +22,7 @@ private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMMM", Locale.UK)
 private val THIRDS = listOf(1..10, 11..20, 21..31)
 
 private val Row.date: DateKey get() = str("date").orEmpty()
-private fun share(part: Long, whole: Long): Int = if (whole > 0) (part * 100.0 / whole).roundToInt() else 0
+internal fun share(part: Long, whole: Long): Int = if (whole > 0) (part * 100.0 / whole).roundToInt() else 0
 private fun List<Row>.sum() = sumOf { it.amount }
 
 /** Averages read better without paise. */
@@ -87,8 +87,8 @@ class MonthLine(val month: String, val received: Long, val spent: Long) {
 /** A source that pays about once a month. `next` is a guess from the days it came before. */
 class Rhythm(val source: String, val usual: Long, val last: DateKey, val next: DateKey)
 
-/** Where a budget is heading by the end of the month; `projected` is null in its first days. */
-class BudgetPace(val category: String, val limit: Long, val spent: Long, val projected: Long?) {
+/** Where a budget is heading by the end of the month; `projected` is null in its first days. `ahead` is the part of it that repeating payments will still take. */
+class BudgetPace(val category: String, val limit: Long, val spent: Long, val projected: Long?, val ahead: Long) {
     val over = spent > limit || (projected ?: 0) > limit
 }
 
@@ -160,7 +160,7 @@ class MoneyStudy(s: Snapshot, val from: DateKey, val to: DateKey) {
         val ahead = repeating.filter { it.str("category") == category && nextPosting(it, s.all("expenses").values, to)?.month == to.month }.sum()
         val day = to.takeLast(2).toInt()
         val projected = if (day < PACE_DAYS) null else fixed + ahead + ((spent - fixed).toDouble() / day * YearMonth.parse(to.month).lengthOfMonth()).roundToLong()
-        BudgetPace(category, limit, spent, projected)
+        BudgetPace(category, limit, spent, projected, ahead)
     }.sortedByDescending { it.spent.toDouble() / it.limit }
 
     /** Share of the period's income a category took. */

@@ -91,10 +91,12 @@ fun waterStreak(rows: List<Row>, goal: Int, today: DateKey): Int {
 fun workoutWeeks(rows: List<Row>, weekStartsOn: Int): Map<DateKey, Int> =
     rows.groupBy { it.str("date").orEmpty().weekStart(weekStartsOn) }.toSortedMap().mapValues { (_, w) -> w.sumOf { it.int("minutes") ?: 0 } }
 
+const val VS_PREVIOUS = " vs previous"
+
 /** "Up 0.5 vs previous". Null when there is nothing worth saying. */
 fun change(now: Double?, before: Double?, show: (Double) -> String): String? {
     if (now == null || before == null || (now == 0.0 && before == 0.0)) return null
     if (before == 0.0) return "First this period"
     val size = show(Math.abs(now - before))
-    return if (size.none { it in '1'..'9' }) "No change vs previous" else "${if (now > before) "Up" else "Down"} $size vs previous"
+    return if (size.none { it in '1'..'9' }) "No change$VS_PREVIOUS" else "${if (now > before) "Up" else "Down"} $size$VS_PREVIOUS"
 }

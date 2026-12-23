@@ -16,6 +16,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -41,6 +43,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * The soft light behind everything. Over it a see-through card already looks like frosted glass, with
@@ -114,15 +117,21 @@ fun mayMove(): Boolean {
     return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
 }
 
-/** Seconds since it came on screen, a tick every `every` milliseconds, and only while the app is in front. */
+/**
+ * Seconds since it came on screen, a tick every `every` milliseconds, and only while the app is in front and `going` holds.
+ * All of them tick on one beat, so two that share a multiple redraw in the same picture.
+ */
 @Composable
-fun gentleClock(every: Long = 33): State<Float> {
+fun gentleClock(every: Long, going: () -> Boolean = { true }): State<Float> {
     val time = remember { mutableFloatStateOf(0f) }
     val owner = LocalLifecycleOwner.current
+    val on by rememberUpdatedState(going)
     if (mayMove()) LaunchedEffect(owner, every) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val start = System.nanoTime() - (time.floatValue * 1e9).toLong()
-            while (true) { time.floatValue = (System.nanoTime() - start) / 1e9f; delay(every) }
+            snapshotFlow { on() }.collectLatest { go ->
+                val start = System.nanoTime() - (time.floatValue * 1e9).toLong()
+                while (go) { time.floatValue = (System.nanoTime() - start) / 1e9f; delay(every - System.nanoTime() / 1_000_000 % every) }
+            }
         }
     }
     return time

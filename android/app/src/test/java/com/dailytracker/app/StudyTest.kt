@@ -234,7 +234,7 @@ class StudyTest {
         store.edit { setTaken(id, "2026-12-21", 0, true); setTaken(id, "2026-12-21", 1, true); setTaken(id, "2026-12-20", 0, true) }
         val m = Areas(snap, "2026-12-20", NOW, NOW).meds.single()
         assertEquals(3 to 4, m.taken to m.due)
-        assertEquals(listOf("08:00" to 100, "20:00" to 50), m.times.map { it.first to it.second })
+        assertEquals(listOf("08:00" to 100, "20:00" to 50), m.times.map { it.time to it.percent })
     }
 
     // Suggestions
@@ -247,6 +247,7 @@ class StudyTest {
         val t = suggestions(snap, NOW).single { it.area == Area.Sleep }
         assertEquals("a first step, not the whole way", "Try going to bed around 00:00", t.title)
         assertTrue(t.why, "6 h" in t.why && "8 h" in t.why)
+        assertEquals("6 h, goal 8 h", t.fact)
     }
 
     @Test fun `nothing is suggested from a few days or when all is well`() = runBlocking {
@@ -260,7 +261,10 @@ class StudyTest {
     @Test fun `a jump in one category without a limit suggests a budget`() = runBlocking {
         paid("2026-10-01", 10, "Food") // logging began before both periods
         repeat(6) { paid("2026-12-0${it + 2}", 500, "Food"); paid("2026-11-0${it + 2}", 200, "Food") }
-        assertEquals("Set a limit for Food", suggestions(snap, NOW).single { it.area == Area.Money }.title)
+        val t = suggestions(snap, NOW).single { it.area == Area.Money }
+        assertEquals("Set a limit for Food", t.title)
+        assertEquals("₹1,800 more", t.fact)
+        assertTrue(t.why, "₹1,800 more" in t.why && "no limit" in t.why)
         add("budgets", "category" to "Food", "monthlyLimit" to 900_000L)
         assertTrue(suggestions(snap, NOW).none { it.area == Area.Money })
     }
@@ -270,6 +274,7 @@ class StudyTest {
         val t = suggestions(snap, NOW).first()
         assertEquals("More went out than came in", t.title)
         assertTrue(t.why, "₹500" in t.why)
+        assertEquals("₹500 short", t.fact)
     }
 
     @Test fun `a salary just outside the last thirty days is not a shortfall`() = runBlocking {
@@ -300,11 +305,13 @@ class StudyTest {
             for (i in 1..14) create("waterLogs", "date" to NOW.plusDays(-i), "glasses" to 2)
         }
         fun tip(a: Area) = suggestions(snap, NOW).singleOrNull { it.area == a }
-        assertEquals("The 09:00 dose is often missed", tip(Area.Medicines)!!.title)
+        assertEquals("what is known is ticks, not doses taken", "Remember the 09:00 dose", tip(Area.Medicines)!!.title)
+        assertTrue(tip(Area.Medicines)!!.fact, Regex("\\d+% ticked").matches(tip(Area.Medicines)!!.fact))
         assertEquals("Medicines", tip(Area.Medicines)!!.open)
         assertEquals("Turn on water reminders", tip(Area.Water)!!.title)
+        assertEquals("0 days at goal", tip(Area.Water)!!.fact)
         store.edit { setSettings(settings.with("medicineReminders" to false).withReminder(WATER_REMINDER, "enabled" to true)) }
-        assertEquals("Set a reminder for the 09:00 dose", tip(Area.Medicines)!!.title)
+        assertEquals("there is one switch for every dose", "Turn on medicine reminders", tip(Area.Medicines)!!.title)
         assertNull(tip(Area.Water))
     }
 
@@ -320,8 +327,11 @@ class StudyTest {
         assertEquals("Rent received has not come in yet", t.title)
         assertFalse(t.spending)
         assertTrue(t.why, "15 December" in t.why)
+        assertEquals("Expected 15 Dec", t.fact)
         add("budgets", "category" to "Food", "monthlyLimit" to 1000L); paid("2026-12-10", 100, "Food")
-        assertTrue(suggestions(snap, NOW).single { "over its limit" in it.title }.spending)
+        val over = suggestions(snap, NOW).single { "over its limit" in it.title }
+        assertTrue(over.spending)
+        assertEquals("₹90 over", over.fact)
     }
 
     @Test fun `a pile of late tasks suggests sorting it`() = runBlocking {
@@ -329,6 +339,92 @@ class StudyTest {
         val t = suggestions(snap, NOW).single()
         assertEquals("Tasks", t.open)
         assertTrue(t.title, "4" in t.title)
+        assertEquals("the number is in the title already", "", t.fact)
+    }
+
+    @Test fun `a budget says what is spent, and only the reason says where it is heading`() = runBlocking {
+        add("budgets", "category" to "Food", "monthlyLimit" to 800_000L)
+        for (d in 1..22) paid("2026-12-${"%02d".format(d)}", 300, "Food")
+        val t = suggestions(snap, NOW).single { it.area == Area.Money }
+        assertEquals("Slow down on Food", t.title)
+        assertEquals("82% of limit", t.fact)
+        assertTrue(t.why, "₹6,600 of ₹8,000" in t.why && "₹9,300" in t.why)
+    }
+
+    @Test fun `a limit that only a coming payment passes is not blamed on the pace`() = runBlocking {
+        add("budgets", "category" to "Bills", "monthlyLimit" to 1_000_000L)
+        paid("2026-12-05", 1000, "Bills"); paid("2026-12-09", 1000, "Bills")
+        add("recurringExpenses", "amount" to 900_000L, "category" to "Bills", "note" to "Rent", "dayOfMonth" to 28, "startMonth" to "2026-12", "active" to true)
+        val t = suggestions(snap, NOW).single { it.spending }
+        assertEquals("Bills is heading over its limit", t.title)
+        assertEquals("₹9,000 still to come", t.fact)
+        assertTrue(t.why, "₹2,000 of ₹10,000 spent so far, and ₹9,000" in t.why && "pace" !in t.why)
+    }
+
+    @Test fun `a gap of a few paise is not called nothing`() = runBlocking {
+        add("budgets", "category" to "Food", "monthlyLimit" to 10_000L)
+        add("expenses", "date" to "2026-12-10", "amount" to 10_040L, "category" to "Food")
+        assertEquals("₹0.40 over", suggestions(snap, NOW).single { it.spending }.fact)
+    }
+
+    @Test fun `repeating payments take the same share here as on the income page`() = runBlocking {
+        for (m in 9..11) got("2026-${"%02d".format(m)}-01", 30_000, "Salary")
+        add("recurringExpenses", "amount" to 2_000_000L, "category" to "Bills", "note" to "Rent", "dayOfMonth" to 5, "startMonth" to "2026-09", "active" to true)
+        val t = suggestions(snap, NOW).single { it.title == "Check your repeating payments" }
+        assertEquals("67% of income", t.fact)
+        assertTrue(money().incomeNotes.any { "67%" in it })
+    }
+
+    @Test fun `the first aim for steps is always above what is walked`() = runBlocking {
+        for (i in 1..14) add("stepLogs", "date" to NOW.plusDays(-i), "steps" to 1000, "source" to "manual")
+        assertEquals("Aim for 1,500 steps first", suggestions(snap, NOW).single { it.area == Area.Steps }.title)
+        store.edit { setSettings(settings.with("stepsGoal" to 1500)) }
+        assertTrue("the goal itself is no nearer goal", suggestions(snap, NOW).none { it.area == Area.Steps })
+    }
+
+    @Test fun `a habit picked up again today is not called undone`() = runBlocking {
+        val h = add("habits", "name" to "Draw", "icon" to "Book", "color" to "teal", "schedule" to rowOf("kind" to "daily"), "archived" to false, "order" to 0)
+        fun tip() = suggestions(snap, NOW).singleOrNull { it.area == Area.Habits }?.title
+        assertEquals("Make Draw smaller, or archive it", tip())
+        add("habitLogs", "habitId" to h.id, "date" to NOW, "done" to true)
+        assertNull(tip())
+    }
+
+    @Test fun `one task on time is said in the singular`() = runBlocking {
+        fun at(day: DateKey) = day.date().atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        for (i in 1..8) add("tasks", "title" to "t$i", "priority" to 1, "dueDate" to "2026-12-05", "doneAt" to at(if (i == 1) "2026-12-04" else "2026-12-08"))
+        val t = suggestions(snap, NOW).single { it.area == Area.Tasks }
+        assertEquals("1 of 8 on time", t.fact)
+        assertTrue(t.why, "1 was done by its day" in t.why)
+    }
+
+    @Test fun `a dose time added later is due from then on`() = runBlocking {
+        var now: DateKey = "2026-06-01"
+        val s = Store(MemoryPersistence()) { at(now) }.also { it.open() }
+        s.edit { saveMed(null, "D", "", listOf("09:00"), "") }
+        val id = s.snapshot.value!!.live("medications").single().id
+        s.edit { for (i in 1..40) setTaken(id, NOW.plusDays(-i), 0, true) }
+        fun doses() = Areas(s.snapshot.value!!, NOW.plusDays(-29), NOW, NOW).meds.single().times.map { Triple(it.time, it.taken, it.due) }
+        fun tip() = suggestions(s.snapshot.value!!, NOW).singleOrNull { it.area == Area.Medicines }
+        now = NOW.plusDays(-15)
+        s.edit { saveMed(id, "D", "", listOf("09:00", "21:00"), "") }
+        assertEquals("never ticked, so due from the day it was added", listOf(Triple("09:00", 29, 29), Triple("21:00", 0, 15)), doses())
+        assertEquals("The 21:00 dose of D was ticked on 0 of 15 days.", tip()!!.why)
+        s.edit { for (i in 1..15) setTaken(id, NOW.plusDays(-i), 1, true) }
+        assertEquals(Triple("21:00", 15, 15), doses().last())
+        assertNull(tip())
+        now = NOW
+        s.edit { saveMed(id, "D", "", listOf("09:00", "15:00", "21:00"), "") }
+        assertEquals("added today, so not due before", listOf("09:00", "21:00"), doses().map { it.first })
+        assertNull(tip())
+    }
+
+    @Test fun `a pattern shows the number of its own sentence`() = runBlocking {
+        val found = Finding("workout:mood", "On days you worked out, your mood was 1.0 higher.", 2.0, Group("", 5, ""), Group("", 5, ""), more = true, by = 1.0)
+        store.open()
+        val t = suggestions(snap, NOW, listOf(found)).single()
+        assertEquals("Mood 1.0 higher", t.fact)
+        assertTrue(t.why, "90 days" in t.why)
     }
 
     @Test fun `a habit that keeps being missed is named`() = runBlocking {

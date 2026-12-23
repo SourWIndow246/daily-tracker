@@ -171,7 +171,7 @@ fun SkyHeader(
             }.drawWithContent { drawContent(); drawRoundRect(Color.White, style = Stroke(1.dp.toPx()), cornerRadius = CornerRadius(26.dp.toPx()), alpha = if (dark) 0.14f else 0.35f) },
         content = {
             Box {
-                Landscape(sky, shown, kind, held, { lean }, { slide.value }, woken, star, { starAt }, birds, Modifier.fillMaxSize().semantics {
+                Landscape(sky, shown, kind, { fold.share < 0.95f }, { lean }, { slide.value }, woken, star, { starAt }, birds, Modifier.fillMaxSize().semantics {
                     contentDescription = "Sky preview"
                     stateDescription = "${clockText(shown)}, ${PHASE_WORDS.getValue(sky.phase)}"
                     progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1439f)
@@ -180,7 +180,7 @@ fun SkyHeader(
                 })
                 if (dark) Box(Modifier.fillMaxSize().background(Color(0x330A0E10)))
                 val flowers = day?.habits.orEmpty().filter { !it.resting }.take(9).map { Flower(it.habit.id, categoryColor(it.habit.color, true), it.done) }
-                Flowers(flowers, sky.phase == Phase.day, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(80.dp).graphicsLayer { alpha = (1f - 1.7f * fold.share).coerceIn(0f, 1f); translationY = fold.share * 20.dp.toPx() })
+                Flowers(flowers, sky.phase == Phase.day, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(80.dp).graphicsLayer { alpha = (1f - 1.7f * fold.share).coerceIn(0f, 1f); translationY = fold.share * 20.dp.toPx() }) { fold.share < 0.6f }
             }
             Box(Modifier.drawBehind {
                 // Strong under the words, gone over the land; as it folds the words need it everywhere.
@@ -322,13 +322,13 @@ private val FALLING = setOf("rain", "drizzle", "snow", "thunder")
 
 @Composable
 private fun Landscape(
-    sky: Sky, minute: Float, kind: String, held: Boolean, lean: () -> Float, slide: () -> Float,
+    sky: Sky, minute: Float, kind: String, seen: () -> Boolean, lean: () -> Float, slide: () -> Float,
     woken: Animatable<Float, *>, star: Animatable<Float, *>, starAt: () -> Int, birds: Animatable<Float, *>, modifier: Modifier,
 ) {
     val glow = if (kind == "clear" || kind == "partly-cloudy") fireflies(minute) else 0f
     val falling = kind in FALLING
     // Quick only while something quick is moving: drifting clouds need very few pictures.
-    val time = gentleClock(if (falling || glow > 0.02f) 33 else if (sky.stars > 0.05f) 80 else 200)
+    val time = gentleClock(if (falling) 33 else if (glow > 0.02f) 66 else if (sky.stars > 0.05f) 99 else 198) { falling || seen() }
     Canvas(modifier) { land(sky, minute, kind, time.value, lean(), slide().dp.toPx(), woken.value, star.value, starAt(), birds.value) }
 }
 

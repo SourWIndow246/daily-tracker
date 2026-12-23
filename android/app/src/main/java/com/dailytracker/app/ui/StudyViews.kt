@@ -1,5 +1,6 @@
 package com.dailytracker.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -14,9 +15,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -92,24 +95,48 @@ fun ShareRow(name: String, value: String, share: Float, color: Color, under: Str
 @Composable
 fun Says(title: String, lines: List<String>) { if (lines.isNotEmpty()) Panel(title) { lines.forEach { Text(it, Modifier.padding(vertical = 4.dp)) } } }
 
-/** Suggestions, each opening the screen that helps with it. */
+/** One suggestion is read in full. More are short lines: touching one opens its reason and the way to help, and closes the last. */
 @Composable
 fun TipsPanel(title: String, tips: List<Tip>, few: Int, open: (String) -> Unit, study: ((Area) -> Unit)? = null) {
     if (tips.isEmpty()) return
     var all by rememberSaveable { mutableStateOf(false) }
-    Panel(title, side = "From your last 30 days", action = { if (tips.size > few) TextButton({ all = !all }) { Text(if (all) "Show fewer" else "Show all ${tips.size}") } }) {
-        (if (all) tips else tips.take(few)).forEachIndexed { i, t ->
-            if (i > 0) Hairline()
-            // Advice about something logged on Today, or about focus, has no screen of its own: it leads to the numbers behind it.
-            val go = if (t.open != "Today" && t.open != "Focus") ({ open(t.open) }) else study?.let { { it(t.area) } }
-            val row: @Composable RowScope.() -> Unit = {
-                Icon(iconOf(t.area), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) { Text(t.title, fontWeight = FontWeight.Medium); Muted(t.why) }
-                if (go != null) Arrow()
+    var reading by rememberSaveable { mutableStateOf<String?>(tips.first().title) }
+    val shown = if (all) tips else tips.take(few)
+    val alone = shown.size == 1
+    val more = if (tips.size == 2) "Show both" else "Show all ${tips.size}"
+    Panel(title, side = "Mostly the last 30 days", action = { if (tips.size > few) TextButton({ all = !all }) { Text(if (all) "Show fewer" else more) } }) {
+        shown.forEachIndexed { i, t ->
+            key(t.title) {
+                if (i > 0) Hairline()
+                TipLine(t, alone, alone || reading == t.title, { reading = if (reading == t.title) null else t.title }, open, study)
             }
-            if (go != null) PressRow(go, content = row) else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, content = row)
         }
-        Muted(TIPS_EXPLAINED, Modifier.padding(top = 8.dp))
+        // Under one of several there is nothing yet to explain.
+        if (all) Muted(TIPS_EXPLAINED, Modifier.padding(top = 10.dp)) else if (tips.size <= few) Muted(NOT_ADVICE, Modifier.padding(top = 10.dp))
+    }
+}
+
+@Composable
+private fun ColumnScope.TipLine(t: Tip, alone: Boolean, on: Boolean, onTouch: () -> Unit, open: (String) -> Unit, study: ((Area) -> Unit)?) {
+    val turn by animateFloatAsState(if (on) 180f else 0f, label = "turn")
+    val words: @Composable RowScope.() -> Unit = {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t.title, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                if (!alone) Icon(Lines.Down, null, Modifier.padding(start = 8.dp).size(17.dp).rotate(turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // The reason is a stop of its own for a screen reader, not part of the line's name.
+            AnimatedVisibility(on) { Muted(t.why, Modifier.padding(top = 2.dp).semantics(mergeDescendants = true) {}) }
+            AnimatedVisibility(!on && t.fact.isNotEmpty()) { Muted(t.fact) }
+        }
+    }
+    if (alone) Row(content = words) else PressRow(onTouch, Modifier.semantics { stateDescription = if (on) "Reason shown" else "Reason hidden" }, words)
+    // Advice about something logged on Today, or about focus, has no screen of its own: it leads to the numbers behind it.
+    val own = t.open != "Today" && t.open != "Focus"
+    if (own || study != null) AnimatedVisibility(on) {
+        OutlinedButton({ if (own) open(t.open) else study?.invoke(t.area) }, Modifier.padding(top = 2.dp, bottom = if (alone) 0.dp else 10.dp)) {
+            Text(if (own) "Open ${t.open}" else "See your ${t.area.name.lowercase()}")
+        }
     }
 }
 
@@ -355,7 +382,7 @@ private fun MedStudy(now: Areas, color: Color) {
     val share = now.medShare ?: return Empty("No doses due in this period", "Doses you tick on Today will add up here.")
     Panel(null) { Figures({ Noted("Taken", "${share.roundToInt()}%", "${now.meds.sumOf { m -> m.taken }} of ${now.meds.sumOf { m -> m.due }} doses", it) }) }
     now.meds.forEach { m ->
-        Panel(m.title, side = "${m.taken} of ${m.due} doses ticked") { m.times.forEach { (time, percent) -> ShareRow(time, "$percent%", percent / 100f, color) } }
+        Panel(m.title, side = "${m.taken} of ${m.due} doses ticked") { m.times.forEach { ShareRow(it.time, "${it.percent}%", it.percent / 100f, color) } }
     }
     Muted("This counts what you ticked. For anything about the medicine itself, ask your doctor or pharmacist.", Modifier.padding(horizontal = 4.dp))
 }
