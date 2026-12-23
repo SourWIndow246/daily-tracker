@@ -207,6 +207,12 @@ class StudyTest {
         assertEquals(7.0, dayFacts(snap, NOW.plusDays(-6), NOW).single().sleepHours!!, 0.0)
     }
 
+    @Test fun `a habit counts once a day, however many devices ticked it`() = runBlocking {
+        val (read, walk) = listOf("Read", "Walk").map { add("habits", "name" to it, "icon" to "BookOpen", "color" to "teal", "schedule" to rowOf("kind" to "daily"), "archived" to false, "order" to 0) }
+        for ((h, date) in listOf(read to "2026-12-20", read to "2026-12-20", walk to "2026-12-20", read to "2026-12-21")) add("habitLogs", "habitId" to h.id, "date" to date, "done" to true)
+        assertEquals(listOf(2, 1), dayFacts(snap, NOW.plusDays(-6), NOW).map { it.habitsDone })
+    }
+
     @Test fun `an unfinished today does not count against you`() = runBlocking {
         add("waterLogs", "date" to "2026-12-21", "glasses" to 8); add("waterLogs", "date" to NOW, "glasses" to 1)
         assertEquals(8.0, Areas(snap, NOW.plusDays(-6), NOW, NOW).water.average!!, 0.0)
