@@ -119,7 +119,12 @@ export function createSyncController(opts: ControllerOptions): SyncController {
       const delay = Math.min(backoffMax, backoffBase * 2 ** (failures - 1))
       retryAt = Date.now() + delay
       clearTimeout(retryTimer)
-      if (!stopped) retryTimer = setTimeout(() => void run(false), delay)
+      // This timer is the end of the wait, even when it fires a moment early by the clock.
+      if (!stopped)
+        retryTimer = setTimeout(() => {
+          retryAt = 0
+          void run(false)
+        }, delay)
       networkFailures = isNetworkError(e) ? networkFailures + 1 : 0
       const quietNetworkFailure = networkFailures > 0 && networkFailures < QUIET_NETWORK_FAILURES
       setSyncStatus(

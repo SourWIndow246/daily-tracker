@@ -121,6 +121,15 @@ describe('createSyncController', () => {
     expect(getSyncStatus().error).toBeNull()
   }, 25_000)
 
+  it('keeps retrying when the timer fires early by the clock', async () => {
+    await adapter.signInAs('me@example.com')
+    backend.online = false
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+    start()
+    await vi.waitFor(() => expect(getSyncStatus().status).toBe('error'), { timeout: 3000 })
+  })
+
   it('reports offline and makes no calls while the browser is offline', async () => {
     await adapter.signInAs('me@example.com')
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
