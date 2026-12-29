@@ -153,10 +153,12 @@ class MainActivity : ComponentActivity() {
         // A page starts fresh each time; the tabs keep their place.
         // Letting go of the text field first stops the next screen's from taking the keyboard.
         val focus = LocalFocusManager.current
-        fun back() { focus.clearFocus(); page?.let(screens::removeState); page = null }
+        fun leave(to: String?) { focus.clearFocus(); page?.let(screens::removeState); page = to }
+        // An entry found by the search leads back to what was found.
+        fun back() = leave("Search".takeIf { page?.startsWith("Journal:") == true })
         val open = { to: String ->
             val t = Tab.entries.firstOrNull { it.name == to }
-            if (to == "Focus") focusing = true else if (to.startsWith("Recap:")) recap = to.removePrefix("Recap:") else if (to == "add:Water") { app.edit { addWater(todayKey(), 1) }; app.say("Water +1") } else if (to.startsWith("add:")) form = to.removePrefix("add:") else if (t != null) { back(); tab = t } else page = to
+            if (to == "Focus") focusing = true else if (to.startsWith("Recap:")) recap = to.removePrefix("Recap:") else if (to == "add:Water") { app.edit { addWater(todayKey(), 1) }; app.say("Water +1") } else if (to.startsWith("add:")) form = to.removePrefix("add:") else if (t != null) { leave(null); tab = t } else page = to
         }
         LaunchedEffect(going) { going?.let { open(it); wanted.value = null } }
         LaunchedEffect(ended) { if (ended != null) focusing = true }
@@ -176,7 +178,7 @@ class MainActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
         val pull = remember { Animatable(0f) }
         PredictiveBackHandler(page != null) { swipe ->
-            try { swipe.collect { pull.snapTo(it.progress) }; if (page?.startsWith("Journal:") == true) open("Search") else back() } finally { scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 400f)) } }
+            try { swipe.collect { pull.snapTo(it.progress) }; back() } finally { scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 400f)) } }
         }
         BackHandler(adding) { adding = false }
 
@@ -210,7 +212,7 @@ class MainActivity : ComponentActivity() {
             )
             IslandBar(
                 tab, adding, message, timer, fresh = !app.arrived, modifier = Modifier.align(Alignment.BottomCenter),
-                onTab = { adding = false; back(); tab = it }, onAdd = { focus.clearFocus(); adding = !adding }, onAnswer = answer, onFocus = { focusing = true },
+                onTab = { adding = false; leave(null); tab = it }, onAdd = { focus.clearFocus(); adding = !adding }, onAnswer = answer, onFocus = { focusing = true },
             ) { QuickGrid(app, data, { form = it }, { focusing = true }, { page = "Journal" }) { adding = false } }
             RecapOverlay(app, data, recap) { recap = null }
             message?.takeIf { recap != null }?.let { Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).widthIn(max = 520.dp).floating(MaterialTheme.shapes.large)) { Saying(it, answer) } }
@@ -236,8 +238,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Screen(to: String, data: Snapshot, open: (String) -> Unit, back: () -> Unit) {
-        // An entry found by the search; back leads to what was found.
-        if (to.startsWith("Journal:")) return JournalScreen(app, data, { open("Search") }, to.removePrefix("Journal:"))
+        if (to.startsWith("Journal:")) return JournalScreen(app, data, back, to.removePrefix("Journal:"))
         when (to) {
             "Search" -> SearchScreen(app, data, back, open)
             "Habits" -> HabitsScreen(app, data)

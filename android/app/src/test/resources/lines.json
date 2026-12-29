@@ -37,6 +37,9 @@
     { "text": "5 books to read", "task": ["5 books to read", "2026-12-29"], "money": ["out", 500, "Shopping", "Books to read", "2026-12-29"], "first": "task" },
     { "text": "gym at 7", "task": ["Gym at 7", "2026-12-29"], "money": null, "first": "task" },
     { "text": "finish essay by 9", "task": ["Finish essay by 9", "2026-12-29"], "money": null, "first": "task" },
-    { "text": "zzz ₹99", "task": ["Zzz ₹99", "2026-12-29"], "money": ["out", 9900, "Other", "Zzz", "2026-12-29"], "first": "money" }
+    { "text": "zzz ₹99", "task": ["Zzz ₹99", "2026-12-29"], "money": ["out", 9900, "Other", "Zzz", "2026-12-29"], "first": "money" },
+    { "text": "spent 1200 on iphone 15", "task": ["Spent 1200 on iphone 15", "2026-12-29"], "money": ["out", 120000, "Other", "Iphone 15", "2026-12-29"], "first": "money" },
+    { "text": "paid 3 months rent 15000", "task": ["Paid 3 months rent 15000", "2026-12-29"], "money": ["out", 1500000, "Bills", "3 months rent", "2026-12-29"], "first": "money" },
+    { "text": "चाय २०", "task": ["चाय २०", "2026-12-29"], "money": null, "first": "task" }
   ]
 }

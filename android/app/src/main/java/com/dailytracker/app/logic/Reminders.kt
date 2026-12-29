@@ -63,13 +63,13 @@ fun Edit.answer(act: String, date: DateKey) {
     }
 }
 
-/** Whether it has been logged by now, so asking again would be pointless. */
+/** Whether asking again would be pointless: it has been logged by now, or the thing itself is gone. */
 fun answered(s: Snapshot, act: String?, date: DateKey): Boolean {
     val (what, id, slot) = act.orEmpty().split(" ") + listOf("", "")
     return when (what) {
         "water" -> (s.on("waterLogs", date).firstOrNull()?.int("glasses") ?: 0) >= s.settings.waterGoal
-        "habit" -> s.on("habitLogs", date).any { it.str("habitId") == id && it.bool("done") == true }
-        "med" -> s.on("medLogs", date).any { it.str("medicationId") == id && it.int("slot") == slot.toIntOrNull() && it.bool("taken") == true }
+        "habit" -> s.live("habits").none { it.id == id } || s.on("habitLogs", date).any { it.str("habitId") == id && it.bool("done") == true }
+        "med" -> s.live("medications").none { it.id == id } || s.on("medLogs", date).any { it.str("medicationId") == id && it.int("slot") == slot.toIntOrNull() && it.bool("taken") == true }
         else -> false
     }
 }
@@ -111,4 +111,10 @@ fun remindersFrom(s: Snapshot, from: LocalDateTime): List<Reminder> {
             ?.let { r -> waterTimes(r).forEach { add(it, "water", r.str("label")!!, r.str("body")!!, act = "water") } }
     }
     return out.sortedBy { it.at }
+}
+
+/** Whether a reminder of `day` that was put off until `due` is still worth showing. Only a dose or a habit can be logged for a day that has just ended. */
+fun asksAgain(s: Snapshot, act: String?, day: DateKey, due: LocalDateTime, now: LocalDateTime): Boolean {
+    val ownDay = act != null && act != "water"
+    return !now.isAfter(due.plusHours(TOO_LATE)) && (ownDay || now.toLocalDate().toString() == day) && !answered(s, act, day)
 }

@@ -14,7 +14,7 @@ class Hit(val table: String, val row: Row) {
     /** All that can be found in it. */
     internal val text: String get() = when (table) {
         "tasks" -> row.str("title").orEmpty()
-        "expenses", "incomes" -> "${row.str("category") ?: row.str("source")} ${row.str("note").orEmpty()} ${row.amount / 100.0}"
+        "expenses", "incomes" -> "${row.str("category") ?: row.str("source")} ${row.str("note").orEmpty()} ₹${amountInput(row.amount)} ${money(row.amount)}"
         "journal" -> row.str("body").orEmpty()
         "workouts" -> "${row.str("type")} ${row.str("note").orEmpty()}"
         else -> row.str("note").orEmpty()

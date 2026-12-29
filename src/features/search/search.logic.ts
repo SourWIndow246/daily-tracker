@@ -1,3 +1,5 @@
+import { formatMoney } from '@/core/settings'
+import { toAmountInput } from '@/features/money/logic'
 import type { Expense, Income, JournalEntry, MoodLog, Task, Workout } from '@/core/types'
 
 export interface SearchData {
@@ -19,7 +21,8 @@ export type Hit =
 /** The most that is listed at once. */
 export const MAX_HITS = 100
 
-const rupees = (paise: number) => String(paise / 100)
+/** As it is typed and as it is shown: "₹1250.50 ₹1,250.50". */
+const rupees = (paise: number) => `₹${toAmountInput(paise)} ${formatMoney(paise)}`
 
 function textOf(h: Hit): string {
   switch (h.kind) {

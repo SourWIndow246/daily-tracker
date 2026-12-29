@@ -40,6 +40,7 @@ class HandyTest {
         assertEquals(listOf(j.id, e.id, t.id), search(snap, "chai").map { it.row.id })
         assertEquals(listOf(e.id), search(snap, "work chai").map { it.row.id })
         assertEquals(listOf(e.id), search(snap, "20.5").map { it.row.id })
+        for (shown in listOf("₹20.50", "20.50", "₹20.5")) assertEquals(shown, listOf(e.id), search(snap, shown).map { it.row.id })
         assertTrue(search(snap, "  ").isEmpty())
         val long = "word ".repeat(60) + "needle " + "word ".repeat(60)
         assertTrue(snippet(long, "needle").let { it.startsWith("… ") && "needle" in it })
@@ -81,5 +82,21 @@ class HandyTest {
         assertEquals(1, snap.on("waterLogs", NOW_DAY).single().int("glasses"))
         assertTrue(answered(snap, "habit ${h.id}", NOW_DAY) && answered(snap, "med ${m.id} 0", NOW_DAY) && !answered(snap, "water", NOW_DAY))
         store.edit { answer("habit gone", NOW_DAY) }
+        assertTrue(answered(snap, "habit gone", NOW_DAY) && answered(snap, "med gone 0", NOW_DAY))
+    }
+
+    @Test fun `a reminder put off comes back unless it has been logged or is long past`() = runBlocking {
+        val m = add("medications", "name" to "Iron", "times" to listOf("23:15"), "archived" to false, "order" to 0)
+        val dose = "med ${m.id} 0"
+        val due = LocalDateTime.parse("2026-12-11T00:15")
+        assertTrue("a dose crosses midnight", asksAgain(snap, dose, NOW_DAY, due, due))
+        assertTrue("a short restart", asksAgain(snap, dose, NOW_DAY, due, due.plusHours(1)))
+        assertFalse("the phone was off all night", asksAgain(snap, dose, NOW_DAY, due, due.plusHours(9)))
+        assertFalse("a glass counts for its own day", asksAgain(snap, "water", NOW_DAY, due, due))
+        assertFalse("nor the evening log", asksAgain(snap, null, NOW_DAY, due, due))
+        val evening = LocalDateTime.parse("2026-12-10T22:00")
+        assertTrue(asksAgain(snap, "water", NOW_DAY, evening, evening) && asksAgain(snap, null, NOW_DAY, evening, evening))
+        store.edit { answer(dose, NOW_DAY) }
+        assertFalse(asksAgain(snap, dose, NOW_DAY, due, due))
     }
 }

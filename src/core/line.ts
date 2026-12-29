@@ -92,7 +92,9 @@ function moneyIn(words: string[], date: DateKey, known: LineWords): MoneyLine | 
   const marked = words.findIndex((w) => w.includes('₹') && paiseOf(w) !== null)
   const anywhere = verb ? words.findIndex((w) => paiseOf(w) !== null) : -1
   const last = words.length - 1
-  const at = [marked, paiseOf(words[last] ?? '') === null ? -1 : last, 0, anywhere].find(
+  // "spent 1200 on iphone 15"
+  const next = verb && /^(on|for|at|from|to)$/i.test(words[2] ?? '') ? 1 : -1
+  const at = [marked, next, paiseOf(words[last] ?? '') === null ? -1 : last, 0, anywhere].find(
     (i) => i >= 0 && paiseOf(words[i] ?? '') !== null,
   )
   if (at === undefined) return null

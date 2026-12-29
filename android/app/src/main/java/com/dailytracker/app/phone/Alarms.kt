@@ -20,13 +20,19 @@ import com.dailytracker.app.core.date
 import com.dailytracker.app.core.plusDays
 import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.answer
-import com.dailytracker.app.logic.answered
+import com.dailytracker.app.logic.asksAgain
 import com.dailytracker.app.logic.missedReminders
 import com.dailytracker.app.logic.remindersFrom
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.withTimeoutOrNull
 
 const val SCREEN = "screen"
@@ -67,6 +73,15 @@ private const val LATER = "com.dailytracker.app.LATER"
 private const val AGAIN = "com.dailytracker.app.AGAIN"
 private const val AN_HOUR = 3_600_000L
 
+/** Reminders put off, by key: a restart drops their alarms, so they are kept here until they ring. */
+private fun Context.putOff() = getSharedPreferences("putOff", Context.MODE_PRIVATE)
+
+/** Another device may have logged it since this phone last looked. */
+private suspend fun DailyApp.askServer() {
+    val pass = scope.launch { syncNow(first = listOf("medLogs", "habitLogs", "medications", "habits", "waterLogs")) }
+    withTimeoutOrNull(ASK_FOR) { pass.join() }
+}
+
 /** What a reminder's buttons need to know, carried by the reminder itself. */
 private class Notice(val key: String, val title: String, val body: String, val screen: String, val act: String?, val day: DateKey) {
     fun intent(app: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
@@ -83,7 +98,24 @@ private class Notice(val key: String, val title: String, val body: String, val s
         app.notice(CHANNEL, key, title, body, screen, listOfNotNull(yes?.takeIf { !locked }?.let { button(it, ANSWER) }, button("In an hour", LATER)))
     }
 
+    fun putOff(app: Context, until: Long) {
+        val fields = mapOf("key" to key, "title" to title, "body" to body, SCREEN to screen, "act" to act, "day" to day, "at" to "$until")
+        app.putOff().edit().putString(key, JsonObject(fields.mapValues { JsonPrimitive(it.value) }).toString()).commit()
+        app.setAlarm(intent(app, AGAIN), until)
+    }
+
     companion object {
+        /** Sets the alarms of all that were put off again. One whose time has gone rings at once. */
+        fun setAgain(app: Context) = app.putOff().all.forEach { (key, saved) ->
+            try {
+                val o = Json.parseToJsonElement(saved as String).jsonObject
+                fun text(k: String) = o[k]?.jsonPrimitive?.contentOrNull
+                Notice(key, text("title").orEmpty(), text("body").orEmpty(), text(SCREEN) ?: "Today", text("act"), text("day")!!).let { app.setAlarm(it.intent(app, AGAIN), text("at")!!.toLong()) }
+            } catch (e: Exception) {
+                app.putOff().edit().remove(key).apply()
+            }
+        }
+
         fun from(i: Intent): Notice? {
             fun text(k: String) = i.getStringExtra(k)
             return Notice(text("key") ?: return null, text("title").orEmpty(), text("body").orEmpty(), text(SCREEN) ?: "Today", text("act"), text("day") ?: return null)
@@ -96,21 +128,31 @@ class NoticeTaps : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as DailyApp
         val notice = Notice.from(intent) ?: return
+        val due = app.putOff().getString(notice.key, null)
+        // It has rung already: its alarm was set twice.
+        if (intent.action == AGAIN && due == null) return
+        app.putOff().edit().remove(notice.key).commit()
         val done = goAsync()
         if (intent.action != AGAIN) app.notices().cancel(notice.key, 1)
         app.scope.launch {
             try {
                 when (intent.action) {
-                    LATER -> app.setAlarm(notice.intent(app, AGAIN), System.currentTimeMillis() + AN_HOUR)
-                    ANSWER -> if (notice.act != null && app.ready().settings.appLock == null) {
+                    LATER -> notice.putOff(app, System.currentTimeMillis() + AN_HOUR)
+                    // The lock was turned on after this was shown.
+                    ANSWER -> if (app.ready().settings.appLock != null) notice.show(app, locked = true) else if (notice.act != null) {
                         app.store.edit { answer(notice.act, notice.day) }
                         updateWidgets(app, app.ready())
                         app.syncSoon()
                         // This process may be gone before that.
                         app.syncWhenConnected()
                     }
-                    // Logged in the meantime, or the day is over.
-                    AGAIN -> app.ready().let { s -> if (notice.day == todayKey() && !answered(s, notice.act, notice.day)) notice.show(app, s.settings.appLock != null) }
+                    AGAIN -> {
+                        app.askServer()
+                        val s = app.ready()
+                        val until = Json.parseToJsonElement(due!!).jsonObject["at"]!!.jsonPrimitive.contentOrNull!!.toLong()
+                        val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(until), ZoneId.systemDefault())
+                        if (asksAgain(s, notice.act, notice.day, at, LocalDateTime.now())) notice.show(app, s.settings.appLock != null)
+                    }
                 }
             } catch (e: Exception) {
                 // Nothing was saved, so it asks again.
@@ -176,14 +218,13 @@ class AlarmReceiver : BroadcastReceiver() {
         app.scope.launch {
             try {
                 if (ask) try {
-                    val pass = app.scope.launch { app.syncNow(first = listOf("medLogs", "habitLogs", "medications", "habits")) }
-                    withTimeoutOrNull(ASK_FOR) { pass.join() }
+                    app.askServer()
                 } finally {
                     app.askingFirst = false
                 }
                 if (intent.action == FOCUS_END) app.endFocusIfDue()
                 // A restart or a changed clock drops alarms, so set them again whatever woke us.
-                else { app.lookAtReminders(app.ready()); app.focus.value?.let { app.alarmForFocus(it.endsAt) }; app.keepCountingSteps() }
+                else { Notice.setAgain(app); app.lookAtReminders(app.ready()); app.focus.value?.let { app.alarmForFocus(it.endsAt) }; app.keepCountingSteps() }
                 updateWidgets(app, app.ready())
             } catch (e: Exception) {
                 // The next change or opening the app looks again.

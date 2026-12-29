@@ -17,9 +17,10 @@ class ReadLine(val title: String, val due: DateKey, val money: MoneyLine?)
 class LineWords(val categories: List<String>, val sources: List<String>, val spent: List<Pair<String, String>>, val got: List<Pair<String, String>>)
 
 private val DAYS = listOf("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
-private val AMOUNT = Regex("\\+?₹?(\\d[\\d,]*(?:\\.\\d{1,2})?)")
-private val MARK_BEFORE = Regex("(₹|\\brs\\.?|\\binr)\\s*(?=\\d)", RegexOption.IGNORE_CASE)
-private val MARK_AFTER = Regex("(^|\\s)(\\+?)(\\d[\\d,.]*)\\s*(?:rs\\.?|rupees|inr)(?=\\s|$)", RegexOption.IGNORE_CASE)
+// Not \d: on Android that is any script's digits, on the web only these.
+private val AMOUNT = Regex("\\+?₹?([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
+private val MARK_BEFORE = Regex("(₹|\\brs\\.?|\\binr)\\s*(?=[0-9])", RegexOption.IGNORE_CASE)
+private val MARK_AFTER = Regex("(^|\\s)(\\+?)([0-9][0-9,.]*)\\s*(?:rs\\.?|rupees|inr)(?=\\s|$)", RegexOption.IGNORE_CASE)
 private val VERBS = setOf("spent", "paid", "got", "received")
 private val JOINERS = setOf("on", "for", "at", "from")
 private val TIME = setOf("at", "by", "before", "after", "till", "until")
@@ -47,7 +48,7 @@ private fun dayOf(word: String?, today: DateKey): DateKey? = when (word) {
 private fun dayIn(words: List<String>, today: DateKey): Pair<DateKey, List<String>>? {
     val low = words.map { it.lowercase() }
     fun back(n: Int) = low.getOrNull(low.size - n)
-    val days = back(2)?.takeIf { back(3) == "in" && back(1) in setOf("day", "days") && it.matches(Regex("\\d{1,3}")) }?.toInt()
+    val days = back(2)?.takeIf { back(3) == "in" && back(1) in setOf("day", "days") && it.matches(Regex("[0-9]{1,3}")) }?.toInt()
     val said = dayOf(back(1), today)
     val (date, end) = when {
         days != null -> today.plusDays(days) to words.size - 3
@@ -63,7 +64,10 @@ private fun paiseOf(word: String): Long? = AMOUNT.matchEntire(word)?.let { parse
 private fun moneyIn(words: List<String>, date: DateKey, known: LineWords): MoneyLine? {
     val verb = words.first().lowercase().takeIf { it in VERBS }
     val at = listOf(
-        words.indexOfFirst { '₹' in it && paiseOf(it) != null }, words.lastIndex, 0, if (verb == null) -1 else words.indexOfFirst { paiseOf(it) != null },
+        words.indexOfFirst { '₹' in it && paiseOf(it) != null },
+        // "spent 1200 on iphone 15"
+        if (verb != null && words.getOrNull(2)?.lowercase() in JOINERS + "to") 1 else -1,
+        words.lastIndex, 0, if (verb == null) -1 else words.indexOfFirst { paiseOf(it) != null },
     ).firstOrNull { it >= 0 && paiseOf(words[it]) != null } ?: return null
     val bare = '₹' !in words[at] && verb == null && !words[at].startsWith("+")
     // "gym at 7" is a time.

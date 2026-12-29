@@ -46,6 +46,7 @@ describe('search', () => {
     expect(ids('work chai')).toEqual(['e1'])
     expect(ids('20.5')).toEqual(['e1'])
     expect(ids('300')).toEqual(['e2'])
+    for (const shown of ['₹20.50', '20.50', '₹20.5']) expect(ids(shown)).toEqual(['e1'])
   })
   it('finds nothing for blanks', () => expect(ids('  ')).toEqual([]))
   it('shows the part of a long text that matches', () => {
