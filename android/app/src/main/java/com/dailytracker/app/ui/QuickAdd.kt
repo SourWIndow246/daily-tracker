@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +37,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 private enum class Quick(val label: String, val icon: ImageVector) {
+    Line("Type it", Lines.Pencil),
     Water("Water +1", Lines.Drops), Expense("Spent money", Lines.Wallet), Income("Got money", Lines.Banknote),
     Task("New task", Lines.Tasks), Dose("Log a dose", Lines.Pill), Weight("Log weight", Lines.Scale),
     Workout("Log workout", Lines.Dumbbell), Sleep("Log sleep", Lines.Moon), Nap("Log nap", Lines.Bed), Period("Log period", Lines.Calendar),
@@ -96,6 +100,7 @@ fun QuickForm(app: DailyApp, data: Snapshot, name: String, onClosed: () -> Unit)
     val q = Quick.entries.firstOrNull { it.name == name } ?: return
     FormSheet(q.label, onClosed) { sheet ->
         when (q) {
+            Quick.Line -> LineForm(app, data, today, sheet)
             Quick.Expense -> EntryForm(app, data, "expenses", null, today, sheet)
             Quick.Income -> EntryForm(app, data, "incomes", null, today, sheet)
             Quick.Task -> TaskForm(app, null, today, sheet)
@@ -106,5 +111,37 @@ fun QuickForm(app: DailyApp, data: Snapshot, name: String, onClosed: () -> Unit)
             Quick.Nap -> NapPicker(!sheet.closing) { m -> app.add("naps", "${fmtMinutes(m)} nap added") { create("naps", "date" to today, "minutes" to m) }; sheet.close() }
             else -> Unit
         }
+    }
+}
+
+/** Type a task or an amount in one line. What it was read as is on the buttons, before anything is saved. */
+@Composable
+private fun LineForm(app: DailyApp, data: Snapshot, today: DateKey, sheet: SheetActions) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val known = remember(data) { lineWords(data) }
+    val read = remember(text, known) { readLine(text, today, known) }
+    val m = read?.money
+    fun day(d: DateKey) = if (d == today) "today" else d.long()
+    fun addMoney() {
+        if (m == null || sheet.closing) return
+        val said = "${money(m.amount)} ${if (m.income) "from" else "on"} ${m.name} added"
+        val fields = arrayOf("date" to m.date, "amount" to m.amount, "note" to noteOf(m.note))
+        if (m.income) app.add("incomes", said) { create("incomes", *fields, "source" to m.name) } else app.add("expenses", said) { create("expenses", *fields, "category" to m.name) }
+        sheet.close()
+    }
+    fun addTask() {
+        if (read == null || sheet.closing) return
+        app.add("tasks", "Task added") { create("tasks", "title" to read.title, "dueDate" to read.due, "priority" to 2, "doneAt" to null) }
+        sheet.close()
+    }
+    Input("A task or an amount", text, 140, hint = "Like “chai 20” or “call mum tomorrow”.", focus = true, onDone = { if (m?.sure == true) addMoney() else addTask() }) { text = it }
+    if (read == null) return
+    val asTask = "Task: ${read.title} (${day(read.due)})"
+    val asMoney = m?.let { "${if (it.income) "Got" else "Spent"} ${money(it.amount)}: ${listOf(it.name, it.note).filter(String::isNotEmpty).joinToString()} (${day(it.date)})" }
+    // The likelier one is first, and is what the keyboard's tick saves.
+    val both = listOfNotNull(asMoney?.let { it to ::addMoney }, asTask to ::addTask).let { if (m?.sure == false) it.reversed() else it }
+    both.forEachIndexed { i, (label, save) ->
+        if (i == 0) Button(save, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text(label, textAlign = TextAlign.Center) }
+        else OutlinedButton(save, Modifier.fillMaxWidth(), enabled = !sheet.closing) { Text(label, textAlign = TextAlign.Center) }
     }
 }

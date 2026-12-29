@@ -170,7 +170,11 @@ export default function MoneyPage() {
                 action={<LinkButton to="/money/budgets">Set budgets</LinkButton>}
               />
               {budgets && budgets.length > 0 ? (
-                <BudgetBars budgets={budgets} spentByCategory={spentBy} />
+                <BudgetBars
+                  budgets={budgets}
+                  spentByCategory={spentBy}
+                  {...(todayKey() >= from && todayKey() <= to ? { today: todayKey() } : {})}
+                />
               ) : (
                 <p className="text-sm text-ink-muted">
                   No category limits yet. Budgets show how close each category is to its monthly

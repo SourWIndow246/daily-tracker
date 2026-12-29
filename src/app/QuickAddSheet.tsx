@@ -8,6 +8,7 @@ import { CAN_ANIMATE, DURATION, EASE_OUT } from '@/ui/motionTokens'
 import { Sheet } from '@/ui/Sheet'
 import { useToast } from '@/ui/Toast'
 import type { FeatureModule } from './feature'
+import { LineBox } from './LineBox'
 import { useSelectedDate } from './selectedDate'
 
 export type QuickAction = NonNullable<FeatureModule['quickAdd']>[number]
@@ -108,7 +109,12 @@ export function QuickAddSheet({ actions, open, onOpenChange }: QuickAddSheetProp
         description="Quick actions appear here as features are set up."
       />
     ) : (
-      (form ?? menu)
+      (form ?? (
+        <>
+          <LineBox onDone={close} />
+          {menu}
+        </>
+      ))
     )
 
   return (

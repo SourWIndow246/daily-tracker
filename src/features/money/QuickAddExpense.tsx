@@ -4,7 +4,8 @@ import { formatMoney } from '@/core/settings'
 import type { DateKey } from '@/core/types'
 import { useToast } from '@/ui/Toast'
 import { ExpenseForm } from './ExpenseForm'
-import { allCategories } from './logic'
+import { todayKey } from '@/core/dates'
+import { allCategories, usualExpenses } from './logic'
 import { createExpenseAndRecurring } from './recurring.data'
 
 export function QuickAddExpense({ date, onDone }: { date: DateKey; onDone: () => void }) {
@@ -19,6 +20,7 @@ export function QuickAddExpense({ date, onDone }: { date: DateKey; onDone: () =>
       categories={categories}
       submitLabel="Add expense"
       allowRepeat
+      usual={usualExpenses(expenses ?? [], todayKey())}
       onSubmit={async (v) => {
         const fields = {
           date,

@@ -17,10 +17,10 @@ import com.dailytracker.app.core.*
 import kotlinx.coroutines.launch
 
 @Composable
-fun JournalScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit) {
+fun JournalScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit, first: DateKey? = null) {
     val today = rememberToday(hold = true)
     // An earlier day opened from the list; null is today.
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var picked by rememberSaveable { mutableStateOf(first?.takeIf { it != today }) }
     val date = picked ?: today
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()

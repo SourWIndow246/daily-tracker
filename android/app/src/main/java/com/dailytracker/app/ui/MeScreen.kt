@@ -86,7 +86,7 @@ fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
         Arrow()
     }
     Group("Your logs", listOfNotNull(
-        Go("Tasks", Lines.Tasks), Go("Money", Lines.Wallet), Go("Journal", Lines.Journal), Go("Weight", Lines.Scale), Go("Medicines", Lines.Pill),
+        Go("Search", Lines.Search), Go("Tasks", Lines.Tasks), Go("Money", Lines.Wallet), Go("Journal", Lines.Journal), Go("Weight", Lines.Scale), Go("Medicines", Lines.Pill),
         Go("Cycle", Lines.Calendar).takeIf { s.cycleOn }, Go("Steps and health", Lines.Pulse, to = "Steps"),
     ), open)
     val on = reminderRows(s).count { it.bool("enabled") == true }

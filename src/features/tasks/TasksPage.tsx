@@ -18,7 +18,7 @@ import { totals, perTask } from '@/features/focus/focus.stats'
 import { FocusStatsLine } from '@/features/focus/FocusStats'
 import { FocusLengths } from '@/features/focus/FocusLengths'
 import { useSettings } from '@/core/settings'
-import { toggleTask } from './actions'
+import { moveToToday, toggleTask } from './actions'
 import { BUCKET_ORDER, groupTasks, isClearable, type TaskBucket } from './logic'
 import { QuickAddTask } from './QuickAddTask'
 import { TaskForm } from './TaskForm'
@@ -87,6 +87,15 @@ export default function TasksPage() {
           void restore('tasks', t.id)
         },
       },
+    })
+  }
+
+  async function moveLate() {
+    const late = groups.overdue.filter((t) => t.doneAt === null)
+    const back = await moveToToday(late)
+    toast({
+      message: `${late.length} ${late.length === 1 ? 'task' : 'tasks'} moved to today`,
+      action: { label: 'Undo', onClick: () => void back() },
     })
   }
 
@@ -161,6 +170,11 @@ export default function TasksPage() {
                   />
                 )}
               />
+              {k === 'overdue' && (
+                <Button variant="ghost" className="mt-2" onClick={() => void moveLate()}>
+                  Move all to today
+                </Button>
+              )}
               {k === 'done' && clearable.length > 0 && (
                 <Button variant="ghost" className="mt-2" onClick={() => void clearOld()}>
                   Clear done older than 30 days ({clearable.length})

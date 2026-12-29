@@ -95,6 +95,7 @@ describe('registry (real stubs)', () => {
     expect(registry.nav.map((n) => [n.sidebarLabel, n.path])).toEqual([
       ['Today', '/'],
       ['Habits', '/habits'],
+      ['Search', '/search'],
       ['Tasks', '/tasks'],
       ['Money', '/money'],
       ['Journal', '/journal'],
@@ -106,6 +107,7 @@ describe('registry (real stubs)', () => {
     ])
     expect(registry.mobileTabs.map((n) => n.label)).toEqual(['Today', 'Habits', 'Trends', 'Me'])
     expect(registry.meLinks.map((n) => n.label)).toEqual([
+      'Search',
       'Tasks',
       'Money',
       'Journal',

@@ -186,3 +186,18 @@ fun Edit.saveBudgets(limits: Map<String, Long?>) {
         }
     }
 }
+
+/** What is left of a limit for each day still to come this month, today included; whole rupees. */
+fun leftPerDay(limit: Long, spent: Long, today: DateKey): Long {
+    val date = today.date()
+    return ((limit - spent).coerceAtLeast(0) / (date.lengthOfMonth() - date.dayOfMonth + 1) / 100) * 100
+}
+
+class UsualExpense(val amount: Long, val category: String, val note: String)
+
+/** What is spent again and again: the same note (or category) and amount twice or more in 60 days. */
+fun usualExpenses(s: Snapshot, today: DateKey, max: Int = 4): List<UsualExpense> =
+    s.live("expenses").filter { it.day in today.plusDays(-60)..today && it.str("recurringId") == null }
+        .groupBy { Triple(it.str("category"), it.str("note").orEmpty().trim().lowercase(), it.amount) }.values.filter { it.size > 1 }
+        .sortedWith(compareByDescending<List<Row>> { it.size }.thenByDescending { l -> l.maxOf { it.long("createdAt") ?: 0 } }).take(max)
+        .map { l -> l.first().let { UsualExpense(it.amount, it.str("category").orEmpty(), it.str("note").orEmpty().trim()) } }

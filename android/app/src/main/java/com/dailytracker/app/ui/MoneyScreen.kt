@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.dailytracker.app.ui
 
 import androidx.compose.ui.unit.sp
@@ -109,7 +111,7 @@ private fun MoneyHome(app: DailyApp, data: Snapshot, onBack: () -> Unit, onPage:
                 item("budgets") {
                     Panel("Budgets", action = { OutlinedButton({ onPage("Budgets") }) { Text("Set budgets") } }) {
                         if (m.budgets.isEmpty()) Muted("No category limits yet. Budgets show how close each category is to its monthly limit.")
-                        m.budgets.forEach { BudgetBar(it) }
+                        m.budgets.forEach { BudgetBar(it, today.takeIf { month == today.month }) }
                     }
                 }
                 if (m.spending.isEmpty()) item("none") { Empty("Nothing spent this month", "Log an expense and it will show up here, grouped by day.") }
@@ -189,7 +191,7 @@ private fun Entry(e: Row, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BudgetBar(b: BudgetLine) = Column(Modifier.padding(vertical = 6.dp)) {
+private fun BudgetBar(b: BudgetLine, today: DateKey?) = Column(Modifier.padding(vertical = 6.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Dot(b.category)
         Text(b.category, Modifier.weight(1f))
@@ -199,9 +201,10 @@ private fun BudgetBar(b: BudgetLine) = Column(Modifier.padding(vertical = 6.dp))
     val shown by animateFloatAsState(share, label = "budget")
     val over = b.state == BudgetState.Over
     Bar(shown, if (over) MaterialTheme.colorScheme.error else categoryColor(colorOfCategory(b.category), isDarkNow()), Modifier.padding(vertical = 6.dp))
+    val aDay = today?.let { leftPerDay(b.limit, b.spent, it) }?.takeIf { it > 0 }?.let { ", ${money(it)} a day" }.orEmpty()
     when (b.state) {
-        BudgetState.Ok -> Muted("${money(b.limit - b.spent)} left")
-        BudgetState.Near -> Muted("Close to the limit: ${money(b.limit - b.spent)} left")
+        BudgetState.Ok -> Muted("${money(b.limit - b.spent)} left$aDay")
+        BudgetState.Near -> Muted("Close to the limit: ${money(b.limit - b.spent)} left$aDay")
         BudgetState.Over -> Text("Over by ${money(b.spent - b.limit)}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -254,6 +257,10 @@ fun EntryForm(app: DailyApp, data: Snapshot, table: String, row: Row?, today: Da
     // An automatic expense stands for its month, so it stays in it.
     val month = date.month.takeIf { row?.str("recurringId") != null }
 
+    val usual = remember { if (income || row != null) emptyList() else usualExpenses(data, today) }
+    if (usual.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        usual.forEach { u -> AssistChip({ amount = amountInput(u.amount); name = u.category; note = u.note }, { Text("${u.note.ifEmpty { u.category }} ${money(u.amount)}") }) }
+    }
     Input(
         if (income) "Amount received (₹)" else "Amount (₹)", amount, 20,
         AMOUNT_ERROR.takeIf { tried && paise == null }, type = KeyboardType.Decimal, focus = row == null,

@@ -1,0 +1,85 @@
+package com.dailytracker.app
+
+import com.dailytracker.app.core.*
+import com.dailytracker.app.logic.*
+import java.time.LocalDateTime
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Test
+
+private const val NOW_DAY: DateKey = "2026-12-10"
+
+class HandyTest {
+    private val store = Store(MemoryPersistence()) { at("2026-06-01") }
+    private val snap get() = store.snapshot.value!!
+    private suspend fun add(table: String, vararg f: Pair<String, Any?>): Row { store.open(); return store.edit { create(table, *f) } }
+    private suspend fun spent(date: DateKey, rupees: Double, note: String? = null, category: String = "Food") =
+        add("expenses", "date" to date, "amount" to (rupees * 100).toLong(), "category" to category, "note" to (note ?: Unset))
+    private suspend fun task(title: String, due: DateKey?) = add("tasks", "title" to title, "dueDate" to due, "priority" to 2, "doneAt" to null)
+
+    @Test fun `a typed line is read as on the web`() {
+        val file = Json.parseToJsonElement(javaClass.getResource("/lines.json")!!.readText()).jsonObject
+        fun names(k: String) = file.getValue(k).jsonArray.map { it.jsonPrimitive.content }
+        fun notes(k: String) = file.getValue(k).jsonArray.map { it.jsonObject }.map { it.str("name")!! to it.str("note")!! }
+        val known = LineWords(names("categories"), names("sources"), notes("spent"), notes("got"))
+        for (c in file.getValue("cases").jsonArray.map { it.jsonObject }) {
+            val text = c.str("text")!!
+            val got = readLine(text, file.str("today")!!, known)
+            fun want(k: String) = (c[k] as? JsonArray)?.map { it.jsonPrimitive.content }
+            assertEquals(text, want("task"), got?.let { listOf(it.title, it.due) })
+            assertEquals(text, c.str("first"), if (got?.money?.sure == true) "money" else "task")
+            assertEquals(text, want("money"), got?.money?.let { listOf(if (it.income) "in" else "out", "${it.amount}", it.name, it.note, it.date) })
+        }
+    }
+
+    @Test fun `search finds every word in every kind, newest first`() = runBlocking {
+        val t = task("Buy chai masala", null)
+        val e = spent("2026-12-01", 20.5, "Chai at work")
+        val j = add("journal", "date" to "2026-12-04", "body" to "Had CHAI with Alex")
+        assertEquals(listOf(j.id, e.id, t.id), search(snap, "chai").map { it.row.id })
+        assertEquals(listOf(e.id), search(snap, "work chai").map { it.row.id })
+        assertEquals(listOf(e.id), search(snap, "20.5").map { it.row.id })
+        assertTrue(search(snap, "  ").isEmpty())
+        val long = "word ".repeat(60) + "needle " + "word ".repeat(60)
+        assertTrue(snippet(long, "needle").let { it.startsWith("… ") && "needle" in it })
+        assertEquals("short needle", snippet("short needle", "needle"))
+    }
+
+    @Test fun `late tasks move to today and back`() = runBlocking {
+        val late = listOf(task("a", "2026-12-01"), task("b", "2026-12-05"))
+        store.edit { moveToToday(late, NOW_DAY) }
+        assertEquals(setOf(NOW_DAY), snap.live("tasks").map { it.str("dueDate") }.toSet())
+        store.edit { moveBack(late) }
+        assertEquals(listOf("2026-12-01", "2026-12-05"), snap.live("tasks").mapNotNull { it.str("dueDate") }.sorted())
+    }
+
+    @Test fun `what is left of a budget is shared over the days to come`() {
+        assertEquals(10000, leftPerDay(100000, 0, "2026-12-22"))
+        assertEquals(16600, leftPerDay(100000, 50000, "2026-12-29"))
+        assertEquals(0, leftPerDay(100, 500, "2026-12-01"))
+    }
+
+    @Test fun `only what is bought again is offered again`() = runBlocking {
+        for (d in listOf("2026-12-01", "2026-12-02", "2026-12-03")) spent(d, 20.0, "Chai")
+        repeat(2) { spent("2026-12-05", 90.0) }
+        spent("2026-12-05", 7.0, "Once")
+        assertEquals(listOf("Chai" to 2000L, "" to 9000L), usualExpenses(snap, NOW_DAY).map { it.note to it.amount })
+    }
+
+    @Test fun `a reminder can be answered, and an answer that is no longer needed changes nothing`() = runBlocking {
+        val h = add("habits", "name" to "Read", "icon" to "Sun", "color" to "teal", "schedule" to rowOf("kind" to "daily"), "archived" to false, "order" to 0, "reminderTime" to "20:00")
+        val m = add("medications", "name" to "Iron", "times" to listOf("09:00"), "archived" to false, "order" to 0)
+        store.edit { setSettings(settings.withReminder(WATER_REMINDER, "enabled" to true)) }
+        val r = remindersFrom(snap, LocalDateTime.parse("${NOW_DAY}T00:00")).filter { it.at.toLocalDate().key() == NOW_DAY }
+        val acts = r.mapNotNull { it.act }.distinct()
+        assertEquals(setOf("water", "habit ${h.id}", "med ${m.id} 0"), acts.toSet())
+        repeat(2) { for (a in acts.filter { it != "water" }) store.edit { answer(a, NOW_DAY) } }
+        assertTrue(habitsOf(snap).single().doneOn(NOW_DAY))
+        assertEquals(1, snap.live("medLogs").size)
+        store.edit { answer("water", NOW_DAY) }
+        assertEquals(1, snap.on("waterLogs", NOW_DAY).single().int("glasses"))
+        assertTrue(answered(snap, "habit ${h.id}", NOW_DAY) && answered(snap, "med ${m.id} 0", NOW_DAY) && !answered(snap, "water", NOW_DAY))
+        store.edit { answer("habit gone", NOW_DAY) }
+    }
+}

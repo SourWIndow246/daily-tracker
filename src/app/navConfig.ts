@@ -28,6 +28,7 @@ export interface NavOverride {
 export const NAV_OVERRIDES: Readonly<Record<string, NavOverride>> = {
   today: { placement: 'tab', order: 1 },
   habits: { placement: 'tab', order: 2 },
+  search: { placement: 'me', order: 2.5 },
   tasks: { placement: 'me', order: 3 },
   money: { placement: 'me', order: 4 },
   journal: { placement: 'me', order: 5 },
@@ -48,7 +49,7 @@ export const NAV_OVERRIDES: Readonly<Record<string, NavOverride>> = {
     label: 'Me',
     sidebarLabel: 'Settings',
     icon: CircleUser,
-    alsoActiveOn: ['/tasks', '/money', '/journal', '/weight', '/meds'],
+    alsoActiveOn: ['/search', '/tasks', '/money', '/journal', '/weight', '/meds'],
   },
 }
 

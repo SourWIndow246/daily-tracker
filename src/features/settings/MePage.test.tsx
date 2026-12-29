@@ -103,7 +103,15 @@ describe('Me overview', () => {
     const hrefs = group('Your logs')
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/tasks', '/money', '/journal', '/weight', '/meds', '/health'])
+    expect(hrefs).toEqual([
+      '/search',
+      '/tasks',
+      '/money',
+      '/journal',
+      '/weight',
+      '/meds',
+      '/health',
+    ])
     expect(group('Your logs').getByRole('link', { name: /^Tasks/ })).toBeVisible()
   })
 

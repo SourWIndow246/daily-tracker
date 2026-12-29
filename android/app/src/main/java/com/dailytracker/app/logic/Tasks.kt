@@ -25,3 +25,7 @@ fun groupTasks(tasks: List<Row>, today: DateKey, held: Map<String, Bucket> = emp
 
 /** Done more than 30 days ago. */
 fun clearable(task: Row, now: Long): Boolean = task.long("doneAt")?.let { now - it > 30 * 86_400_000L } ?: false
+
+/** Late tasks become due today. */
+fun Edit.moveToToday(late: List<Row>, today: DateKey) = late.forEach { update("tasks", it.id, "dueDate" to today) }
+fun Edit.moveBack(late: List<Row>) = late.forEach { update("tasks", it.id, "dueDate" to it.str("dueDate")) }

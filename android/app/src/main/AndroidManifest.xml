@@ -72,6 +72,10 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".phone.NoticeTaps" android:exported="false" />
+        <service android:name=".phone.WaterTile" android:exported="true" android:icon="@drawable/ic_shortcut_water" android:label="Water +1" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <service android:name=".phone.RetrySync" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".phone.StepService" android:exported="false" android:foregroundServiceType="health" />
         <!-- These names must never change: widgets already on a home screen are tied to them. -->

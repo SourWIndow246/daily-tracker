@@ -1,0 +1,42 @@
+{
+  "today": "2026-12-29",
+  "categories": ["Food", "Groceries", "Transport", "Bills", "Shopping", "Health", "Fun", "Other", "Pet care"],
+  "sources": ["Salary", "Freelance", "Refund", "Gift", "Interest", "Other"],
+  "spent": [
+    { "name": "Fun", "note": "Badminton court" },
+    { "name": "Food", "note": "badminton court" }
+  ],
+  "got": [{ "name": "Freelance", "note": "Logo work" }],
+  "cases": [
+    { "text": "", "task": null, "money": null, "first": "task" },
+    { "text": "call mum tomorrow", "task": ["Call mum", "2026-12-30"], "money": null, "first": "task" },
+    { "text": "Tomorrow call mum", "task": ["Call mum", "2026-12-30"], "money": null, "first": "task" },
+    { "text": "send the form by friday", "task": ["Send the form", "2027-01-01"], "money": null, "first": "task" },
+    { "text": "plan trip on Tuesday", "task": ["Plan trip", "2027-01-05"], "money": null, "first": "task" },
+    { "text": "renew pass in 3 days", "task": ["Renew pass", "2027-01-01"], "money": null, "first": "task" },
+    { "text": "book tickets next week", "task": ["Book tickets", "2027-01-05"], "money": null, "first": "task" },
+    { "text": "tomorrow", "task": ["Tomorrow", "2026-12-29"], "money": null, "first": "task" },
+    { "text": "write down what I did yesterday", "task": ["Write down what I did yesterday", "2026-12-29"], "money": null, "first": "task" },
+    { "text": "chai 20", "task": ["Chai 20", "2026-12-29"], "money": ["out", 2000, "Food", "Chai", "2026-12-29"], "first": "money" },
+    { "text": "20 chai", "task": ["20 chai", "2026-12-29"], "money": ["out", 2000, "Food", "Chai", "2026-12-29"], "first": "task" },
+    { "text": "uber ₹180.50 yesterday", "task": ["Uber ₹180.50 yesterday", "2026-12-29"], "money": ["out", 18050, "Transport", "Uber", "2026-12-28"], "first": "money" },
+    { "text": "spent Rs 1,250 on shoes", "task": ["Spent Rs 1,250 on shoes", "2026-12-29"], "money": ["out", 125000, "Shopping", "Shoes", "2026-12-29"], "first": "money" },
+    { "text": "paid rent 5000", "task": ["Paid rent 5000", "2026-12-29"], "money": ["out", 500000, "Bills", "Rent", "2026-12-29"], "first": "money" },
+    { "text": "food 250", "task": ["Food 250", "2026-12-29"], "money": ["out", 25000, "Food", "", "2026-12-29"], "first": "money" },
+    { "text": "pet care 300 rs", "task": ["Pet care 300 rs", "2026-12-29"], "money": ["out", 30000, "Pet care", "", "2026-12-29"], "first": "money" },
+    { "text": "BADMINTON court 150", "task": ["BADMINTON court 150", "2026-12-29"], "money": ["out", 15000, "Fun", "BADMINTON court", "2026-12-29"], "first": "money" },
+    { "text": "zzz 99", "task": ["Zzz 99", "2026-12-29"], "money": ["out", 9900, "Other", "Zzz", "2026-12-29"], "first": "task" },
+    { "text": "450", "task": ["450", "2026-12-29"], "money": ["out", 45000, "Other", "", "2026-12-29"], "first": "money" },
+    { "text": "+500 refund", "task": ["+500 refund", "2026-12-29"], "money": ["in", 50000, "Refund", "", "2026-12-29"], "first": "money" },
+    { "text": "got 8000 from logo work", "task": ["Got 8000 from logo work", "2026-12-29"], "money": ["in", 800000, "Freelance", "Logo work", "2026-12-29"], "first": "money" },
+    { "text": "pay rent 5000 tomorrow", "task": ["Pay rent 5000", "2026-12-30"], "money": null, "first": "task" },
+    { "text": "do 2 sets of squats", "task": ["Do 2 sets of squats", "2026-12-29"], "money": null, "first": "task" },
+    { "text": "chai 0", "task": ["Chai 0", "2026-12-29"], "money": null, "first": "task" },
+    { "text": "chai 1.234", "task": ["Chai 1.234", "2026-12-29"], "money": null, "first": "task" },
+    { "text": "read chapter 5", "task": ["Read chapter 5", "2026-12-29"], "money": ["out", 500, "Other", "Read chapter", "2026-12-29"], "first": "task" },
+    { "text": "5 books to read", "task": ["5 books to read", "2026-12-29"], "money": ["out", 500, "Shopping", "Books to read", "2026-12-29"], "first": "task" },
+    { "text": "gym at 7", "task": ["Gym at 7", "2026-12-29"], "money": null, "first": "task" },
+    { "text": "finish essay by 9", "task": ["Finish essay by 9", "2026-12-29"], "money": null, "first": "task" },
+    { "text": "zzz ₹99", "task": ["Zzz ₹99", "2026-12-29"], "money": ["out", 9900, "Other", "Zzz", "2026-12-29"], "first": "money" }
+  ]
+}

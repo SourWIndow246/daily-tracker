@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
         val pull = remember { Animatable(0f) }
         PredictiveBackHandler(page != null) { swipe ->
-            try { swipe.collect { pull.snapTo(it.progress) }; back() } finally { scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 400f)) } }
+            try { swipe.collect { pull.snapTo(it.progress) }; if (page?.startsWith("Journal:") == true) open("Search") else back() } finally { scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 400f)) } }
         }
         BackHandler(adding) { adding = false }
 
@@ -236,7 +236,10 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Screen(to: String, data: Snapshot, open: (String) -> Unit, back: () -> Unit) {
+        // An entry found by the search; back leads to what was found.
+        if (to.startsWith("Journal:")) return JournalScreen(app, data, { open("Search") }, to.removePrefix("Journal:"))
         when (to) {
+            "Search" -> SearchScreen(app, data, back, open)
             "Habits" -> HabitsScreen(app, data)
             "Trends" -> TrendsScreen(app, data, open)
             "Me" -> MeScreen(app, data, open)

@@ -1,4 +1,4 @@
-import { monthRange } from '@/core/dates'
+import { addDays, monthRange } from '@/core/dates'
 import type { Budget, CategoryColor, DateKey, Expense } from '@/core/types'
 import { CATEGORY_COLORS } from '@/ui/colors'
 
@@ -112,4 +112,44 @@ export function categoryColor(category: string): CategoryColor {
     i = h
   }
   return CATEGORY_COLORS[i % CATEGORY_COLORS.length] ?? 'teal'
+}
+
+/** What is left of a limit for each day still to come this month, today included; whole rupees. */
+export function leftPerDay(limit: number, spent: number, today: DateKey): number {
+  const days = Number(monthRange(today).to.slice(8)) - Number(today.slice(8)) + 1
+  return Math.max(0, Math.floor((limit - spent) / days / 100) * 100)
+}
+
+export interface UsualExpense {
+  amount: number
+  category: string
+  note: string
+}
+
+/** What is spent again and again: the same note (or category) and amount twice or more in 60 days. */
+export function usualExpenses(
+  expenses: readonly Expense[],
+  today: DateKey,
+  max = 4,
+): UsualExpense[] {
+  const since = addDays(today, -60)
+  const seen = new Map<string, UsualExpense & { times: number; last: number }>()
+  for (const e of expenses) {
+    if (e.date < since || e.date > today || e.recurringId) continue
+    const note = e.note?.trim() ?? ''
+    const key = `${e.category}|${note.toLowerCase()}|${e.amount}`
+    const had = seen.get(key)
+    if (!had)
+      seen.set(key, {
+        ...{ amount: e.amount, category: e.category, note },
+        times: 1,
+        last: e.createdAt,
+      })
+    else seen.set(key, { ...had, times: had.times + 1, last: Math.max(had.last, e.createdAt) })
+  }
+  return [...seen.values()]
+    .filter((u) => u.times > 1)
+    .sort((a, b) => b.times - a.times || b.last - a.last)
+    .slice(0, max)
+    .map(({ amount, category, note }) => ({ amount, category, note }))
 }

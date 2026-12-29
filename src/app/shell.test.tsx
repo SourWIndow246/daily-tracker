@@ -81,6 +81,7 @@ describe('Layout', () => {
     ).toEqual([
       'Today',
       'Habits',
+      'Search',
       'Tasks',
       'Money',
       'Journal',

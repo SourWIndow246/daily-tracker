@@ -5,7 +5,8 @@ import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { Toggle } from '@/ui/Toggle'
 import type { DateKey } from '@/core/types'
-import { categoryColor, parseAmount, toAmountInput } from './logic'
+import { formatMoney } from '@/core/settings'
+import { categoryColor, parseAmount, toAmountInput, type UsualExpense } from './logic'
 
 export interface ExpenseValues {
   amount: number
@@ -27,6 +28,8 @@ export interface ExpenseFormProps {
   allowRepeat?: boolean
   /** Keep the date inside the month of `date` (an auto-added recurring expense covers that month). */
   lockMonth?: boolean
+  /** What is bought again and again; a tap fills the form with it. */
+  usual?: readonly UsualExpense[]
   onSubmit: (values: ExpenseValues) => Promise<void> | void
 }
 
@@ -41,6 +44,7 @@ export function ExpenseForm({
   editableDate,
   allowRepeat,
   lockMonth,
+  usual = [],
   onSubmit,
 }: ExpenseFormProps) {
   const [amount, setAmount] = useState(initial ? toAmountInput(initial.amount) : '')
@@ -87,6 +91,23 @@ export function ExpenseForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      {usual.length > 0 && (
+        <div role="group" aria-label="Fill in again" className="flex flex-wrap gap-2">
+          {usual.map((u) => (
+            <Chip
+              key={`${u.category} ${u.note} ${u.amount}`}
+              color={categoryColor(u.category)}
+              onClick={() => {
+                setAmount(toAmountInput(u.amount))
+                setCategory(u.category)
+                setNote(u.note)
+              }}
+            >
+              {u.note || u.category} {formatMoney(u.amount)}
+            </Chip>
+          ))}
+        </div>
+      )}
       <Field label="Amount (INR)" error={error}>
         {(p) => (
           <TextInput

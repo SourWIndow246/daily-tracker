@@ -50,7 +50,29 @@ private const val TOO_LATE = 3L
 fun missedReminders(s: Snapshot, due: LocalDateTime, now: LocalDateTime): List<Reminder> =
     remindersFrom(s, maxOf(due, now.minusHours(TOO_LATE)).minusSeconds(1)).takeWhile { !it.at.isAfter(now) }
 
-class Reminder(val at: LocalDateTime, val key: String, val title: String, val body: String, val screen: String)
+/** `act` is what a button on it can log, for `answer`; null when that takes more than a tap. */
+class Reminder(val at: LocalDateTime, val key: String, val title: String, val body: String, val screen: String, val act: String? = null)
+
+/** Logs what a reminder asked for. Doing it twice, or after the thing itself is gone, changes nothing more. Water always adds a glass. */
+fun Edit.answer(act: String, date: DateKey) {
+    val (what, id, slot) = act.split(" ") + listOf("", "")
+    when (what) {
+        "water" -> addWater(date, 1)
+        "habit" -> if (live("habits").any { it.id == id } && logsOn(id, date).none { it.bool("done") == true }) logHabit(id, date, "done" to true, "skipped" to false)
+        "med" -> if (live("medications").any { it.id == id }) slot.toIntOrNull()?.let { setTaken(id, date, it, true) }
+    }
+}
+
+/** Whether it has been logged by now, so asking again would be pointless. */
+fun answered(s: Snapshot, act: String?, date: DateKey): Boolean {
+    val (what, id, slot) = act.orEmpty().split(" ") + listOf("", "")
+    return when (what) {
+        "water" -> (s.on("waterLogs", date).firstOrNull()?.int("glasses") ?: 0) >= s.settings.waterGoal
+        "habit" -> s.on("habitLogs", date).any { it.str("habitId") == id && it.bool("done") == true }
+        "med" -> s.on("medLogs", date).any { it.str("medicationId") == id && it.int("slot") == slot.toIntOrNull() && it.bool("taken") == true }
+        else -> false
+    }
+}
 
 /** Every reminder after `from` for the coming days, soonest first, leaving out what is already logged. */
 fun remindersFrom(s: Snapshot, from: LocalDateTime): List<Reminder> {
@@ -64,9 +86,9 @@ fun remindersFrom(s: Snapshot, from: LocalDateTime): List<Reminder> {
     for (offset in 0 until DAYS_AHEAD) {
         val day = from.toLocalDate().plusDays(offset)
         val date = day.key()
-        fun add(minutes: Int, key: String, title: String, body: String, screen: String = "Today") {
+        fun add(minutes: Int, key: String, title: String, body: String, screen: String = "Today", act: String? = null) {
             val at = day.atTime(minutes / 60, minutes % 60)
-            if (at > from) out += Reminder(at, key, title, body, screen)
+            if (at > from) out += Reminder(at, key, title, body, screen, act)
         }
         fun open(h: Habit) = !h.doneOn(date) && !h.restsOn(date) && h.weekProgress(date, wso).let { (n, of) -> h.perWeek == null || n < of }
 
@@ -79,14 +101,14 @@ fun remindersFrom(s: Snapshot, from: LocalDateTime): List<Reminder> {
             ?.let { add(minutesOf(it.str("time")!!), "evening", it.str("label")!!, it.str("body")!!) }
         for (h in onDuty) {
             val time = h.row.str("reminderTime") ?: continue
-            if (!skip || open(h)) add(minutesOf(time), "habit-${h.id}", "Time for ${h.name}", "Tap to open today")
+            if (!skip || open(h)) add(minutesOf(time), "habit-${h.id}", "Time for ${h.name}", "Tap to open today", act = "habit ${h.id}".takeIf { h.target == null })
         }
         if (settings.medicineReminders) for (d in dosesFor(s, date, date, 0)) {
-            if (!skip || !d.taken) add(minutesOf(d.time), "med-${d.med.id}-${d.slot}", d.med.medTitle, "Time for your dose", "Medicines")
+            if (!skip || !d.taken) add(minutesOf(d.time), "med-${d.med.id}-${d.slot}", d.med.medTitle, "Time for your dose", "Medicines", "med ${d.med.id} ${d.slot}")
         }
         val glasses = s.on("waterLogs", date).firstOrNull()?.int("glasses") ?: 0
         builtIn[WATER_REMINDER]?.takeIf { !skip || glasses < settings.waterGoal }
-            ?.let { r -> waterTimes(r).forEach { add(it, "water", r.str("label")!!, r.str("body")!!) } }
+            ?.let { r -> waterTimes(r).forEach { add(it, "water", r.str("label")!!, r.str("body")!!, act = "water") } }
     }
     return out.sortedBy { it.at }
 }

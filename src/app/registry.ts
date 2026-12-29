@@ -11,6 +11,7 @@ import { module as insights } from '@/features/insights'
 import { module as journal } from '@/features/journal'
 import { module as meds } from '@/features/meds'
 import { module as money } from '@/features/money'
+import { module as search } from '@/features/search'
 import { module as settings } from '@/features/settings'
 import { module as steps } from '@/features/steps'
 import { module as tasks } from '@/features/tasks'
@@ -31,6 +32,7 @@ export const features: readonly FeatureModule[] = [
   steps,
   cycle,
   meds,
+  search,
   settings,
 ]
 

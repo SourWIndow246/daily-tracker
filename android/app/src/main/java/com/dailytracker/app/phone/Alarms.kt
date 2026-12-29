@@ -14,10 +14,13 @@ import android.os.Build
 import com.dailytracker.app.DailyApp
 import com.dailytracker.app.MainActivity
 import com.dailytracker.app.R
+import com.dailytracker.app.core.DateKey
 import com.dailytracker.app.core.Snapshot
 import com.dailytracker.app.core.date
 import com.dailytracker.app.core.plusDays
 import com.dailytracker.app.core.todayKey
+import com.dailytracker.app.logic.answer
+import com.dailytracker.app.logic.answered
 import com.dailytracker.app.logic.missedReminders
 import com.dailytracker.app.logic.remindersFrom
 import java.time.Instant
@@ -48,22 +51,83 @@ fun Context.openIntent(screen: String): PendingIntent = PendingIntent.getActivit
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
 )
 
-fun Context.notice(channel: String, tag: String, title: String, body: String, screen: String) {
+fun Context.notice(channel: String, tag: String, title: String, body: String, screen: String, buttons: List<Notification.Action> = emptyList()) {
     if (!mayNotify()) return
     val name = if (channel == FOCUS_CHANNEL) "Focus timer" else "Reminders"
     notices().createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_HIGH))
     notices().notify(
         tag, 1,
         Notification.Builder(this, channel).setSmallIcon(R.drawable.ic_notice).setContentTitle(title).setContentText(body)
-            .setContentIntent(openIntent(screen)).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build(),
+            .setContentIntent(openIntent(screen)).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).setActions(*buttons.toTypedArray()).build(),
     )
+}
+
+private const val ANSWER = "com.dailytracker.app.ANSWER"
+private const val LATER = "com.dailytracker.app.LATER"
+private const val AGAIN = "com.dailytracker.app.AGAIN"
+private const val AN_HOUR = 3_600_000L
+
+/** What a reminder's buttons need to know, carried by the reminder itself. */
+private class Notice(val key: String, val title: String, val body: String, val screen: String, val act: String?, val day: DateKey) {
+    fun intent(app: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
+        app, "$action $key".hashCode(),
+        Intent(app, NoticeTaps::class.java).setAction(action).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            .putExtra("key", key).putExtra("title", title).putExtra("body", body).putExtra(SCREEN, screen).putExtra("act", act).putExtra("day", day),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** With an app lock on, nothing can be logged from outside the app. */
+    fun show(app: Context, locked: Boolean) {
+        fun button(text: String, action: String) = Notification.Action.Builder(null, text, intent(app, action)).build()
+        val yes = when (act?.substringBefore(' ')) { "water" -> "+1 glass"; "med" -> "Taken"; "habit" -> "Done"; else -> null }
+        app.notice(CHANNEL, key, title, body, screen, listOfNotNull(yes?.takeIf { !locked }?.let { button(it, ANSWER) }, button("In an hour", LATER)))
+    }
+
+    companion object {
+        fun from(i: Intent): Notice? {
+            fun text(k: String) = i.getStringExtra(k)
+            return Notice(text("key") ?: return null, text("title").orEmpty(), text("body").orEmpty(), text(SCREEN) ?: "Today", text("act"), text("day") ?: return null)
+        }
+    }
+}
+
+/** The buttons on a reminder, and the reminder that was put off coming back. */
+class NoticeTaps : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext as DailyApp
+        val notice = Notice.from(intent) ?: return
+        val done = goAsync()
+        if (intent.action != AGAIN) app.notices().cancel(notice.key, 1)
+        app.scope.launch {
+            try {
+                when (intent.action) {
+                    LATER -> app.setAlarm(notice.intent(app, AGAIN), System.currentTimeMillis() + AN_HOUR)
+                    ANSWER -> if (notice.act != null && app.ready().settings.appLock == null) {
+                        app.store.edit { answer(notice.act, notice.day) }
+                        updateWidgets(app, app.ready())
+                        app.syncSoon()
+                        // This process may be gone before that.
+                        app.syncWhenConnected()
+                    }
+                    // Logged in the meantime, or the day is over.
+                    AGAIN -> app.ready().let { s -> if (notice.day == todayKey() && !answered(s, notice.act, notice.day)) notice.show(app, s.settings.appLock != null) }
+                }
+            } catch (e: Exception) {
+                // Nothing was saved, so it asks again.
+                notice.show(app, locked = false)
+            } finally {
+                done.finish()
+            }
+        }
+    }
 }
 
 private fun Context.alarmIntent(action: String): PendingIntent =
     PendingIntent.getBroadcast(this, action.hashCode(), Intent(this, AlarmReceiver::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-private fun Context.setAlarm(action: String, at: Long?) {
-    val intent = alarmIntent(action)
+private fun Context.setAlarm(action: String, at: Long?) = setAlarm(alarmIntent(action), at)
+
+private fun Context.setAlarm(intent: PendingIntent, at: Long?) {
     if (at == null) alarms().cancel(intent)
     else if (mayBeExact()) alarms().setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
     else alarms().setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
@@ -94,7 +158,7 @@ fun Context.lookAtReminders(data: Snapshot) {
     fun local(ms: Long) = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zone)
     val now = System.currentTimeMillis()
     val due = prefs.getLong("next", 0)
-    if (due in 1..now) for (r in missedReminders(data, local(due), local(now))) notice(CHANNEL, r.key, r.title, r.body, r.screen)
+    if (due in 1..now) for (r in missedReminders(data, local(due), local(now))) Notice(r.key, r.title, r.body, r.screen, r.act, r.at.toLocalDate().toString()).show(this, data.settings.appLock != null)
     val next = if (mayNotify()) remindersFrom(data, local(now)).firstOrNull()?.at?.atZone(zone)?.toInstant()?.toEpochMilli() else null
     prefs.edit().putLong("next", next ?: 0).apply()
     // With nothing in the coming days, a long pause for example, look again before the plan runs out.

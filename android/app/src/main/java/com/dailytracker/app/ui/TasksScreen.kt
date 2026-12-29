@@ -62,6 +62,13 @@ fun TasksScreen(app: DailyApp, data: Snapshot, onBack: () -> Unit, onFocus: () -
                 if (app.focus.value == null) app.beginFocus(data.settings.focusMinutes, t.id, t.str("title").orEmpty())
                 onFocus()
             }, { held[t.id] = bucket; scope.launch { delay(420); held.remove(t.id) } }) { open = t.id } }
+            if (bucket == Bucket.Overdue) item("move") {
+                val late = list.filter { it.long("doneAt") == null }
+                if (late.isNotEmpty()) TextButton({
+                    app.edit { moveToToday(late, today) }
+                    app.say("${late.size} ${if (late.size == 1) "task" else "tasks"} moved to today") { moveBack(late) }
+                }) { Text("Move all to today") }
+            }
             if (bucket == Bucket.Done && old.isNotEmpty()) item("clear") {
                 TextButton({
                     val ids = old.map { it.id }
