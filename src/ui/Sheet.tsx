@@ -144,7 +144,7 @@ export function Sheet({
           <motion.div
             data-dragged={dragged}
             style={{ opacity: backdrop }}
-            className="sheet-overlay fixed inset-0 z-40 bg-ink/40"
+            className="sheet-overlay fixed inset-0 z-40 bg-[var(--scrim)]"
           />
         </Dialog.Overlay>
         <Dialog.Content

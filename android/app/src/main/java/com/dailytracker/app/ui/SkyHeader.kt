@@ -97,7 +97,7 @@ fun SkyHeader(
     val lean by animateFloatAsState(pull, tween(180, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "lean")
     val shown = preview ?: now
     val kind = weather?.kind ?: "clear"
-    val sky = remember(shown.toInt(), kind) { skyAt(shown.toInt().toFloat()).under(kind) }
+    val sky = remember(shown.toInt(), kind, dark) { skyAt(shown.toInt().toFloat()).under(kind).let { if (dark) it.inEvening() else it } }
     val star = remember { Animatable(1f) }
     var starAt by remember { mutableIntStateOf(0) }
     val birds = remember { Animatable(1f) }
@@ -136,8 +136,8 @@ fun SkyHeader(
     }
 
     val shape = MaterialTheme.shapes.large
-    // Dark words by day and light ones by night, over a soft wash of the opposite.
-    val bright = paint(sky.top).luminance() > 0.22f
+    // Dark words by day and light ones by night, over a soft wash of the opposite. In dark mode the whole scene is in evening light.
+    val bright = !dark && paint(sky.top).luminance() > 0.22f
     val ink by animateColorAsState(if (bright) Color(0xFF16213C) else Color.White, tween(260), label = "ink")
     val wash by animateColorAsState(if (bright) Color.White else Color(0xFF10122E), tween(260), label = "wash")
     val shade = if (dark) Color.Black else Color(0xFF3B3F6B)
@@ -178,7 +178,6 @@ fun SkyHeader(
                     setProgress { back?.cancel(); preview = it; letGo(); true }
                     onClick("Wake the sky") { wake(); true }
                 })
-                if (dark) Box(Modifier.fillMaxSize().background(Color(0x330A0E10)))
                 val flowers = day?.habits.orEmpty().filter { !it.resting }.take(9).map { Flower(it.habit.id, categoryColor(it.habit.color, true), it.done) }
                 Flowers(flowers, sky.phase == Phase.day, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(80.dp).graphicsLayer { alpha = (1f - 1.7f * fold.share).coerceIn(0f, 1f); translationY = fold.share * 20.dp.toPx() }) { fold.share < 0.6f }
             }

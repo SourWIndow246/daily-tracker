@@ -84,7 +84,7 @@ export function YearHeatmap({ parts, scores, paused, today, weekStartsOn }: Prop
     <Card>
       <CardHeader
         title="Your year"
-        subtitle="Each square is a day. Darker means a fuller day. Select one to open it."
+        subtitle="Each square is a day. A stronger colour means a fuller day. Select one to open it."
       />
       {span ? (
         <figure className="m-0">

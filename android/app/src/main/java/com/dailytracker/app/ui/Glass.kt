@@ -53,10 +53,10 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun Backdrop(modifier: Modifier = Modifier, place: Float = 0f, content: @Composable BoxScope.() -> Unit) {
     val dark = isDarkNow()
-    val base = if (dark) listOf(Color(0xFF1B1D33), Color(0xFF151B2B), Color(0xFF12232A)) else listOf(Color(0xFFF1EDF7), Color(0xFFF7F3EE), Color(0xFFE6F1EF))
-    val violet = if (dark) Color(0xFF5B5E9E) else Color(0xFFCFC8EE)
-    val teal = if (dark) Color(0xFF3F7F80) else Color(0xFFBCE0DA)
-    val strength = if (dark) 0.55f else 0.75f
+    val base = if (dark) listOf(Color(0xFF0F121A), Color(0xFF0D1015), Color(0xFF0B1013)) else listOf(Color(0xFFF1EDF7), Color(0xFFF7F3EE), Color(0xFFE6F1EF))
+    val violet = if (dark) Color(0xFF343B66) else Color(0xFFCFC8EE)
+    val teal = if (dark) Color(0xFF1B4A4B) else Color(0xFFBCE0DA)
+    val strength = if (dark) 0.42f else 0.75f
     val at = animateFloatAsState(place, spring(dampingRatio = 1f, stiffness = 40f), label = "lights")
     Box(modifier.fillMaxSize()) {
         // Painted at a small size and stretched: it is all soft light, so nothing is lost, and the
@@ -86,18 +86,18 @@ fun Backdrop(modifier: Modifier = Modifier, place: Float = 0f, content: @Composa
 @Composable
 fun Modifier.glass(shape: Shape = MaterialTheme.shapes.large): Modifier {
     val dark = isDarkNow()
-    val fill = if (dark) listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.06f)) else listOf(Color.White.copy(alpha = 0.82f), Color.White.copy(alpha = 0.58f))
+    val fill = if (dark) listOf(Color(0xEB222833), Color(0xEB1A1F28)) else listOf(Color.White.copy(alpha = 0.82f), Color.White.copy(alpha = 0.58f))
     return clip(shape).background(Brush.verticalGradient(fill)).border(1.dp, Brush.verticalGradient(brightEdge(dark)), shape)
 }
 
-private fun brightEdge(dark: Boolean) = if (dark) listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f)) else listOf(Color.White, Color(0x1F2A3350))
+private fun brightEdge(dark: Boolean) = if (dark) listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.05f)) else listOf(Color.White, Color(0x1F2A3350))
 
 /** Thicker glass for what floats over other things, so nothing under it can be read through it. */
 @Composable
 fun Modifier.floating(shape: Shape, lift: Dp = 10.dp): Modifier {
     val dark = isDarkNow()
     val shade = if (dark) Color.Black else Color(0xFF3B3F6B)
-    val fill = if (dark) listOf(Color(0xFF2D3450), Color(0xFF242A42)) else listOf(Color.White, Color(0xFFF8F6FC))
+    val fill = if (dark) listOf(Color(0xFF262D38), Color(0xFF1C2129)) else listOf(Color.White, Color(0xFFF8F6FC))
     return shadow(lift, shape, clip = false, ambientColor = shade, spotColor = shade).clip(shape).background(Brush.verticalGradient(fill)).border(1.dp, Brush.verticalGradient(brightEdge(dark)), shape)
 }
 

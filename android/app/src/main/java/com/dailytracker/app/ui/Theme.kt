@@ -32,10 +32,10 @@ private val LIGHT = mapOf(
     "stone" to 0xFF78716C,
 )
 private val DARK = mapOf(
-    "teal" to 0xFF2DD4BF, "amber" to 0xFFFBBF24, "rose" to 0xFFFB7185, "sky" to 0xFF38BDF8, "lime" to 0xFFA3E635,
-    "violet" to 0xFFB4A7F0, "slate" to 0xFF94A3B8, "orange" to 0xFFFB923C, "emerald" to 0xFF34D399, "cyan" to 0xFF22D3EE,
-    "indigo" to 0xFF818CF8, "fuchsia" to 0xFFE879F9, "pink" to 0xFFF472B6, "red" to 0xFFF87171, "yellow" to 0xFFFACC15,
-    "stone" to 0xFFA8A29E,
+    "teal" to 0xFF56C7B6, "amber" to 0xFFF0BD5E, "rose" to 0xFFF28C9C, "sky" to 0xFF6CB8EC, "lime" to 0xFFA9CF66,
+    "violet" to 0xFFB5A8EE, "slate" to 0xFF9DABBF, "orange" to 0xFFF2A469, "emerald" to 0xFF5FC99D, "cyan" to 0xFF5CC5D9,
+    "indigo" to 0xFF98A1F4, "fuchsia" to 0xFFDC90E8, "pink" to 0xFFEC92BE, "red" to 0xFFF08A88, "yellow" to 0xFFE5C853,
+    "stone" to 0xFFB0AAA3,
 )
 
 @Composable
@@ -76,13 +76,13 @@ fun DailyTheme(dark: Boolean, accentName: String, content: @Composable () -> Uni
     val accent = categoryColor(accentName, dark)
     val colors = if (dark) darkColorScheme(
         primary = accent, onPrimary = Color(0xFF0B1210), primaryContainer = accent, onPrimaryContainer = Color(0xFF0B1210),
-        secondaryContainer = accent.copy(alpha = 0.22f), onSecondaryContainer = Color(0xFFF0EEF6),
-        background = Color(0xFF151A2A), onBackground = Color(0xFFF0EEF6), surface = Color.White.copy(alpha = 0.08f), onSurface = Color(0xFFF0EEF6),
-        surfaceVariant = Color.White.copy(alpha = 0.13f), onSurfaceVariant = Color(0xFFB4B9CC),
-        surfaceContainerLowest = Color(0xFF151A2A), surfaceContainerLow = Color(0xFF1E2337), surfaceContainer = Color(0xFF20253A),
-        surfaceContainerHigh = Color(0xFF252B42), surfaceContainerHighest = Color(0xFF2D3450),
-        inverseSurface = Color(0xFFF0EEF6), inverseOnSurface = Color(0xFF1F2333), inversePrimary = categoryColor(accentName, false),
-        outline = Color(0xFF8990AB), outlineVariant = Color.White.copy(alpha = 0.14f), error = Color(0xFFFF9C92), onError = Color(0xFF0B1210),
+        secondaryContainer = accent.copy(alpha = 0.20f), onSecondaryContainer = Color(0xFFF1EFEA),
+        background = Color(0xFF0D1015), onBackground = Color(0xFFF1EFEA), surface = Color.White.copy(alpha = 0.05f), onSurface = Color(0xFFF1EFEA),
+        surfaceVariant = Color.White.copy(alpha = 0.09f), onSurfaceVariant = Color(0xFFA9AFB9),
+        surfaceContainerLowest = Color(0xFF0D1015), surfaceContainerLow = Color(0xFF141820), surfaceContainer = Color(0xFF1A1F28),
+        surfaceContainerHigh = Color(0xFF212731), surfaceContainerHighest = Color(0xFF2B323E),
+        inverseSurface = Color(0xFFF1EFEA), inverseOnSurface = Color(0xFF1F2333), inversePrimary = categoryColor(accentName, false),
+        outline = Color(0xFF7D8695), outlineVariant = Color.White.copy(alpha = 0.08f), error = Color(0xFFF29B93), onError = Color(0xFF0B1210),
     ) else lightColorScheme(
         primary = accent, onPrimary = Color.White, primaryContainer = accent, onPrimaryContainer = Color.White,
         secondaryContainer = accent.copy(alpha = 0.14f), onSecondaryContainer = Color(0xFF1F2333),
@@ -106,4 +106,4 @@ fun isDarkNow() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 /** The amber of streaks and warnings. */
 @Composable
-fun warm() = if (isDarkNow()) Color(0xFFFCD34D) else Color(0xFF92400E)
+fun warm() = if (isDarkNow()) Color(0xFFF0BD5E) else Color(0xFF92400E)

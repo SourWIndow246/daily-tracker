@@ -174,7 +174,9 @@ fun FilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> 
 @Composable
 fun Segments(names: List<String>, selected: Int, modifier: Modifier = Modifier, scroll: Boolean = false, onPick: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
-    val raised = if (isDarkNow()) Color(0xFF3A4163) else Color.White
+    val dark = isDarkNow()
+    val raised = if (dark) Color(0xFF303845) else Color.White
+    val tray = if (dark) Color(0xB3080A0E) else c.surfaceVariant
     val places = remember(names) { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val here = places[selected]
     val slide = spring<Float>(dampingRatio = 0.8f, stiffness = 460f)
@@ -182,7 +184,7 @@ fun Segments(names: List<String>, selected: Int, modifier: Modifier = Modifier, 
     val wide by animateFloatAsState(here?.second ?: 0f, slide, label = "wide")
     val at = rememberScrollState()
     LaunchedEffect(selected, here) { if (scroll && here != null) at.animateScrollTo((here.first - 60f).toInt().coerceAtLeast(0)) }
-    Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.surfaceVariant).border(1.dp, c.outlineVariant, MaterialTheme.shapes.medium)) {
+    Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(tray).border(1.dp, c.outlineVariant, MaterialTheme.shapes.medium)) {
         Row(
             (if (scroll) Modifier.horizontalScroll(at) else Modifier).padding(4.dp).selectableGroup().drawBehind {
                 if (here == null) return@drawBehind
@@ -250,7 +252,7 @@ fun Modifier.slice(first: Boolean, last: Boolean): Modifier {
     val c = MaterialTheme.colorScheme
     val top = if (first) 26.dp else 0.dp
     val bottom = if (last) 26.dp else 0.dp
-    return clip(RoundedCornerShape(top, top, bottom, bottom)).background(c.surface).drawWithContent {
+    return clip(RoundedCornerShape(top, top, bottom, bottom)).background(if (isDarkNow()) Color(0xEB1E232D) else c.surface).drawWithContent {
         drawContent()
         val line = 1.dp.toPx()
         val r = 26.dp.toPx()

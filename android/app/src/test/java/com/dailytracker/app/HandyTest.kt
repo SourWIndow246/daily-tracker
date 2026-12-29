@@ -47,6 +47,16 @@ class HandyTest {
         assertEquals("short needle", snippet("short needle", "needle"))
     }
 
+    @Test fun `in dark mode no sky is bright, and night stays as it is`() {
+        fun light(c: Int) = (0.299 * (c shr 16 and 255) + 0.587 * (c shr 8 and 255) + 0.114 * (c and 255)) / 255
+        for (h in 0..23) for (kind in listOf("clear", "cloudy", "snow", "thunder")) {
+            val s = skyAt(h * 60f).under(kind).inEvening()
+            for (c in s.ridges + s.top + s.bottom + s.cloud + s.tree) assertTrue("$h $kind ${c.toString(16)}", light(c) < 0.42)
+        }
+        val night = skyAt(23 * 60f)
+        assertEquals(light(night.top), light(night.inEvening().top), 0.03)
+    }
+
     @Test fun `late tasks move to today and back`() = runBlocking {
         val late = listOf(task("a", "2026-12-01"), task("b", "2026-12-05"))
         store.edit { moveToToday(late, NOW_DAY) }

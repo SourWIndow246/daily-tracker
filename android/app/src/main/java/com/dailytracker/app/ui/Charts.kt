@@ -82,7 +82,7 @@ fun Chart(
     val line = MaterialTheme.colorScheme.outlineVariant
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     val strong = MaterialTheme.colorScheme.onSurface
-    val paper = (if (isDarkNow()) Color(0xFF2D3450) else Color.White).copy(alpha = 0.85f)
+    val paper = (if (isDarkNow()) Color(0xFF2B323E) else Color.White).copy(alpha = 0.85f)
     val text = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall.copy(color = ink)
     val first = points.first().date

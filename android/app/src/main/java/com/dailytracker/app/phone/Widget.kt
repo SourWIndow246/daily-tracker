@@ -128,8 +128,8 @@ class Painter(private val app: DailyApp, private val data: Snapshot) {
     private val art = WidgetArt(app)
     private val locked = data.settings.appLock != null
     private val accent = tone(data.settings.accent)
-    private val ink = Tone(0xFF1F2333.toInt(), 0xFFF0EEF6.toInt())
-    private val quiet = Tone(0xFF555C70.toInt(), 0xFFB4B9CC.toInt())
+    private val ink = Tone(0xFF1F2333.toInt(), 0xFFF1EFEA.toInt())
+    private val quiet = Tone(0xFF555C70.toInt(), 0xFFA9AFB9.toInt())
     private val dark = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     // Letters in the lists follow the phone's setting all the way, so their lines grow with it.
     private val scale = maxOf(1f, app.resources.configuration.fontScale)
@@ -169,7 +169,7 @@ class Painter(private val app: DailyApp, private val data: Snapshot) {
         val shape = shapeFor(w, h)
         val minute = LocalTime.now().toSecondOfDay() / 60f
         val weather = app.weather.now.value?.kind ?: "clear"
-        val sky = skyAt(minute).under(weather)
+        val sky = skyAt(minute).under(weather).let { if (dark) it.inEvening() else it }
         val bright = paint(sky.top).luminance() > 0.22f
         val words = (if (bright) 0xFF16213C else 0xFFFFFFFF).toInt()
         val flowers = if (locked) emptyList() else day.habits.filter { !it.resting }.take(if (w < 220) 5 else 9).map { Flower(it.habit.id, categoryColor(it.habit.color, true), it.done) }

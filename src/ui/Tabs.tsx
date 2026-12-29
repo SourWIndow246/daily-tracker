@@ -77,7 +77,7 @@ export function TabsList({
       ref={ref}
       data-scrollable={scrollable || undefined}
       className={cn(
-        'group flex gap-1 rounded-md border border-line-strong bg-surface-2 p-1 shadow-inset',
+        'group flex gap-1 rounded-md border border-[var(--tray-line)] bg-[var(--tray)] p-1 shadow-inset',
         scrollable &&
           'overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
         scrollable &&
@@ -113,7 +113,7 @@ export function TabsTrigger({
         <motion.span
           layoutId={ctx.id}
           aria-hidden="true"
-          className="absolute inset-0 -z-10 rounded-sm border border-line bg-surface shadow-1"
+          className="absolute inset-0 -z-10 rounded-sm border border-line bg-[var(--raised)] shadow-1"
           transition={spring.snappy}
         />
       )}
