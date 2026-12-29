@@ -57,6 +57,19 @@ class HandyTest {
         assertEquals(light(night.top), light(night.inEvening().top), 0.03)
     }
 
+    @Test fun `in dark mode white words read over the sun, and the moon stays pale`() {
+        fun lum(c: Int, wash: Double) = listOf(16 to 0.2126, 8 to 0.7152, 0 to 0.0722).sumOf { (s, w) ->
+            val v = ((c shr s and 255) * (1 - wash) + (0x10122e shr s and 255) * wash) / 255
+            w * if (v <= 0.04045) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+        }
+        // The wash under the title is weakest on the widget, about 0.28.
+        for (m in 6 * 60..19 * 60 step 15) {
+            val c = 1.05 / (lum(skyAt(m.toFloat()).inEvening().body, 0.28) + 0.05)
+            assertTrue("$m $c", c >= 3)
+        }
+        for (kind in listOf("clear", "cloudy")) assertEquals(0xf5f2df, skyAt(23 * 60f).under(kind).inEvening().body)
+    }
+
     @Test fun `late tasks move to today and back`() = runBlocking {
         val late = listOf(task("a", "2026-12-01"), task("b", "2026-12-05"))
         store.edit { moveToToday(late, NOW_DAY) }

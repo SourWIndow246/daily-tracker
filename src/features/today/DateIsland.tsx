@@ -274,7 +274,11 @@ export function DateIsland({
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--s)_0%,var(--s)_56%,var(--s0)_96%)] lg:bg-[linear-gradient(90deg,var(--s)_0%,var(--s)_50%,var(--s0)_92%)]"
         style={{ '--s': p.scrim, '--s0': `${p.scrim}00` } as CSSProperties}
       />
-      <div aria-hidden="true" className="date-island-dim pointer-events-none absolute inset-0" />
+      <div
+        aria-hidden="true"
+        className="date-island-dim pointer-events-none absolute inset-0"
+        style={{ '--night': paletteAt(shownDate).starOpacity } as CSSProperties}
+      />
       <span className="sr-only" aria-live="polite">
         {announce}
       </span>

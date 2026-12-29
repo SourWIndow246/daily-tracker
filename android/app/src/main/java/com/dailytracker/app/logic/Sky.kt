@@ -86,14 +86,15 @@ fun Sky.under(kind: String): Sky {
     )
 }
 
-/** The same scene in evening light, for dark mode: all but the sun or moon, which keeps its glow. What is dark already stays as it was. */
+/** The same scene in evening light, for dark mode: the sun hangs low and amber, so white words read over it. What is dark already stays as it was, the moon too. */
 fun Sky.inEvening(): Sky {
     fun lit(c: Int): Int {
         val y = (0.299 * (c shr 16 and 255) + 0.587 * (c shr 8 and 255) + 0.114 * (c and 255)) / 255
         fun part(s: Int, light: Double) = Math.round((c shr s and 255) * (1 - y * (1 - light))).toInt() shl s
         return part(16, 0.14) or part(8, 0.28) or part(0, 0.48)
     }
-    return Sky(phase, lit(top), lit(bottom), mix(body, 0xf5f2df, 0.5), mix(halo, lit(top), 0.6), ridges.map(::lit), lit(tree), lit(cloud), scrim, text, clouds * 0.7f, stars, muted)
+    val day = ((0.299 * (top shr 16 and 255) + 0.587 * (top shr 8 and 255) + 0.114 * (top and 255)) / 255 - 0.1).div(0.15).coerceIn(0.0, 1.0)
+    return Sky(phase, lit(top), lit(bottom), mix(body, 0xe0a860, day), mix(halo, lit(top), 0.6), ridges.map(::lit), lit(tree), lit(cloud), scrim, text, clouds * 0.7f, stars, muted)
 }
 
 /** The sun by day and the moon by night, each on a shallow arc; places are 0..1 across the picture. */

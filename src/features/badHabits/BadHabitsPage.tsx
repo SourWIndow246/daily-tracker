@@ -47,7 +47,7 @@ function DayRow({
       ref={box}
       role="group"
       aria-label="Day to log"
-      className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1"
+      className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-[var(--tray)] p-1"
     >
       {loggableDays(today).map((d) => {
         const day = fromKey(d)
@@ -62,7 +62,7 @@ function DayRow({
             className={cn(
               'flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center rounded-md px-1 text-xs transition-colors',
               selected
-                ? 'bg-surface font-semibold text-ink shadow-1'
+                ? 'bg-[var(--raised)] font-semibold text-ink shadow-1'
                 : 'text-ink-muted hover:text-ink',
             )}
           >

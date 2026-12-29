@@ -51,6 +51,11 @@ describe('dark mode', () => {
     expect(new Set(steps).size).toBe(steps.length)
   })
 
+  it('keeps lines visible on every surface they cross', () => {
+    for (const on of ['surface', 'surface-2'])
+      expect(contrast(dark.line, dark[on]), `line on ${on}`).toBeGreaterThan(1.25)
+  })
+
   it('darkens the page behind a sheet, in both themes', () => {
     for (const t of [light, dark]) {
       const [r = 255, g = 255, b = 255] = (t.scrim?.match(/\d+/g) ?? []).map(Number)

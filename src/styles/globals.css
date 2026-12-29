@@ -668,8 +668,8 @@ html.theme-fade *::after {
 }
 /* Dark theme: dim the scene a touch so a bright day sky is not a glaring rectangle. */
 .date-island-dim {
-  /* Evening light over the whole scene: black over it would turn the sun brown. */
-  background: #66729a;
+  /* Evening light over the whole scene: black over it would turn the sun brown. Night is dark already. */
+  background: color-mix(in srgb, #fff calc(var(--night, 0) * 100%), #66729a);
   mix-blend-mode: multiply;
   opacity: 0;
 }

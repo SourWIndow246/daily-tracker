@@ -126,6 +126,10 @@ describe('DateIsland tap', () => {
 
   it('wobbles the moon at night', () => {
     const { container } = render(<DateIsland date="2026-11-20" isToday now={now(23)} />)
+    // Night is dark already: the evening light of dark mode is off.
+    expect(
+      container.querySelector<HTMLElement>('.date-island-dim')?.style.getPropertyValue('--night'),
+    ).toBe('1')
     const el = island()
     down(el, 200)
     up(el, 200)
