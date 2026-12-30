@@ -58,6 +58,7 @@ class DailyApp : Application() {
     lateinit var store: Store private set
     lateinit var server: Supabase private set
     val weather by lazy { WeatherFeed(this) }
+    val updates by lazy { Updates(this) }
     val sync = MutableStateFlow<SyncState>(SyncState.Idle)
 
     /** Kept here, not on the screen, so finishing the day from another screen or far down the page still counts. */

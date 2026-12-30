@@ -74,6 +74,7 @@ fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
     val s = data.settings
     val c = MaterialTheme.colorScheme
     var naming by rememberSaveable { mutableStateOf(false) }
+    val newest by app.updates.newest.collectAsStateWithLifecycle()
     val account by app.account.collectAsStateWithLifecycle()
     val sync by app.sync.collectAsStateWithLifecycle()
     Text("Me", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
@@ -85,6 +86,7 @@ fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
         Column(Modifier.weight(1f)) { Text(s.name.ifBlank { "Add your name" }, fontWeight = FontWeight.SemiBold); Muted(account ?: "On this device") }
         Arrow()
     }
+    newest?.let { UpdateCard(app, it) }
     Group("Your logs", listOfNotNull(
         Go("Search", Lines.Search), Go("Tasks", Lines.Tasks), Go("Money", Lines.Wallet), Go("Journal", Lines.Journal), Go("Weight", Lines.Scale), Go("Medicines", Lines.Pill),
         Go("Cycle", Lines.Calendar).takeIf { s.cycleOn }, Go("Steps and health", Lines.Pulse, to = "Steps"),
@@ -100,7 +102,7 @@ fun MeScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) = Column(
         if (sync is SyncState.Failed) Go("Sync and account", Lines.CloudAlert, "Problem", "Sync") else Go("Sync and account", Lines.Cloud, if (account != null) "On" else "Off", "Sync"),
         Go("Backup and data", Lines.Data, to = "Backup"),
     ), open)
-    Muted("Daily ${com.dailytracker.app.BuildConfig.VERSION_NAME}", Modifier.align(Alignment.CenterHorizontally))
+    VersionLine(app, Modifier.align(Alignment.CenterHorizontally))
     if (naming) FormSheet("Your name", { naming = false }) { sheet ->
         var name by rememberSaveable { mutableStateOf(s.name) }
         Input("First name", name, 80, hint = "Used in the greeting on Today.") { name = it }
