@@ -35,7 +35,7 @@ src/
   styles/     tokens.css (design tokens), globals.css (Tailwind v4 theme + base)
   test/       Vitest setup (jest-dom, fake-indexeddb)
 tests/e2e/    Playwright specs
-scripts/      make-icons.mjs (PWA icons), make-android-icons.mjs (launcher icons)
+scripts/      make-icons.mjs (every app icon, web and phone, from lib/logo.mjs)
 android/      native Kotlin Android app
 docs/         plan, master prompt, per-agent briefs
 ```
@@ -98,7 +98,7 @@ Also check Authentication, URL Configuration: `https://daily-tracker-527.pages.d
 
 ```bash
 cd android && ./gradlew testDebugUnitTest assembleDebug   # needs JDK 17 and the Android 35 SDK
-node scripts/make-android-icons.mjs   # regenerate the launcher icons
+node scripts/make-icons.mjs           # regenerate the app icons
 ```
 
 Open `android/` in Android Studio to run on a device or emulator. Without the `ANDROID_KEYSTORE_*` variables a release build is simply left unsigned, so debug builds need no setup.

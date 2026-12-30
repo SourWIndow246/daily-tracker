@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M12,2a10,10 0,1 0,0 20a10,10 0,0 0,0 -20zM10.6,16.6l-4.2,-4.2l1.5,-1.5l2.7,2.7l5.9,-5.9l1.5,1.5z" />
+<!-- Made by scripts/make-icons.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="256" android:viewportHeight="256">
+    <group android:pivotX="128" android:pivotY="128" android:scaleX="1.45" android:scaleY="1.45" android:translateX="0" android:translateY="0">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M130.34 178.92 129.43 178.41V66.87Q129.43 64.26 128.68 63.18Q127.93 62.09 126.14 61.81L120.40 61.36Q118.62 60.96 117.81 60.11Q116.99 59.25 116.99 57.79Q116.99 56.24 117.93 55.21Q118.88 54.19 121.57 53.26L140.27 46.46Q144.00 45.10 146.27 44.47Q148.54 43.84 150.62 43.84Q153.73 43.84 155.30 45.57Q156.87 47.30 156.87 50.15V180.07Q156.87 183.12 157.80 184.61Q158.73 186.10 160.63 186.68L164.60 187.71Q166.60 188.27 167.48 189.35Q168.36 190.44 168.36 191.89Q168.36 193.81 167.07 194.91Q165.77 196.00 162.94 196.00H142.30Q137.07 196.00 133.71 192.73Q130.34 189.45 130.34 184.10ZM55.50 150.16Q55.50 133.81 62.00 121.85Q68.50 109.88 79.58 103.32Q90.65 96.76 104.40 96.76Q116.66 96.76 126.08 102.55Q135.49 108.34 141.57 119.27L134.89 124.98Q129.87 116.47 123.35 112.18Q116.83 107.90 109.29 107.90Q102.09 107.90 96.35 112.11Q90.62 116.31 87.33 124.99Q84.05 133.67 84.05 147.15Q84.05 159.77 87.25 168.06Q90.46 176.35 95.99 180.46Q101.51 184.57 108.61 184.57Q116.29 184.57 122.93 180.05Q129.57 175.54 135.17 166.26L139.45 172.05Q131.42 184.47 120.84 191.49Q110.27 198.51 97.63 198.51Q85.48 198.51 75.94 192.30Q66.39 186.09 60.95 175.22Q55.50 164.34 55.50 150.16Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M179.00,182a15,15 0,1 0,30 0a15,15 0,1 0,-30 0z" />
+    </group>
 </vector>
