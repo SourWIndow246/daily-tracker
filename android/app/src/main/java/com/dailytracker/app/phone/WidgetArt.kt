@@ -3,7 +3,9 @@ package com.dailytracker.app.phone
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Paint
+import android.graphics.drawable.Icon
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -40,6 +42,7 @@ import com.dailytracker.app.ui.Lines
 import com.dailytracker.app.ui.bed
 import com.dailytracker.app.ui.land
 import com.dailytracker.app.ui.paint
+import java.io.ByteArrayOutputStream
 import kotlin.math.ceil
 
 /** Words in one of the app's own fonts, which a home screen will not use by itself. */
@@ -215,6 +218,14 @@ class WidgetArt(private val context: Context) {
                 if (Build.VERSION.SDK_INT >= 31) all() else clipPath(corner) { all() }
             }
         }.also { it.density = (metrics.densityDpi * fine).toInt() }
+    }
+
+    /** A picture without see-through parts, as a small file that the home screen opens itself. */
+    @RequiresApi(30)
+    fun packed(image: Bitmap): Icon {
+        val file = ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.WEBP_LOSSY, 92, it) }.toByteArray()
+        image.recycle()
+        return Icon.createWithData(file, 0, file.size)
     }
 
     /** Draws as if the picture were `whole` in size. */

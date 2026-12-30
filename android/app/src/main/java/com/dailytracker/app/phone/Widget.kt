@@ -144,6 +144,8 @@ class Painter(private val app: DailyApp, private val data: Snapshot) {
         if (says != null) setContentDescription(id, says)
     }
 
+    private fun RemoteViews.ink(id: Int, tone: Tone) = if (Build.VERSION.SDK_INT >= 31) setColorInt(id, "setTextColor", tone.day, tone.night) else setTextColor(id, if (dark) tone.night else tone.day)
+
     private fun RemoteViews.say(id: Int, text: String) { setTextViewText(id, text); setViewVisibility(id, if (text.isEmpty()) View.GONE else View.VISIBLE) }
 
     private fun tap(action: String, id: String = "", seen: Int = 0): PendingIntent = PendingIntent.getBroadcast(
@@ -169,24 +171,29 @@ class Painter(private val app: DailyApp, private val data: Snapshot) {
         val shape = shapeFor(w, h)
         val minute = LocalTime.now().toSecondOfDay() / 60f
         val weather = app.weather.now.value?.kind ?: "clear"
-        val sky = skyAt(minute).under(weather).let { if (dark) it.inEvening() else it }
-        val bright = paint(sky.top).luminance() > 0.22f
-        val words = (if (bright) 0xFF16213C else 0xFFFFFFFF).toInt()
+        val light = skyAt(minute).under(weather)
+        val evening = light.inEvening()
+        fun bright(sky: Sky) = paint(sky.top).luminance() > 0.22f
+        fun letters(sky: Sky) = (if (bright(sky)) 0xFF16213C else 0xFFFFFFFF).toInt()
+        val words = Tone(letters(light), letters(evening))
         val flowers = if (locked) emptyList() else day.habits.filter { !it.resting }.take(if (w < 220) 5 else 9).map { Flower(it.habit.id, categoryColor(it.habit.color, true), it.done) }
         val date = day.date.date()
         val small = shape != Shape.Wide && w < 250
         return views(R.layout.widget_sky).apply {
-            setImageViewBitmap(R.id.scene, art.scene(sky, minute, weather, flowers, bright, w.toFloat(), h.toFloat()))
+            fun scene(sky: Sky) = art.scene(sky, minute, weather, flowers, bright(sky), w.toFloat(), h.toFloat())
+            // Both go along, so that the home screen can swap them with the app closed. Packed small: two plain bitmaps could be more than it takes.
+            if (Build.VERSION.SDK_INT >= 31) setIcon(R.id.scene, "setImageIcon", art.packed(scene(light)), art.packed(scene(evening)))
+            else setImageViewBitmap(R.id.scene, scene(if (dark) evening else light))
             setOnClickPendingIntent(android.R.id.background, app.openIntent("Today"))
             val round = if (shape == Shape.Low) 44f else if (small) 46f else 60f
             val title = if (small) WEEKDAY.format(date).take(if (w in 150..169) 3 else 9) else if (shape == Shape.Low) SHORT.format(date) else greeting(LocalTime.now().hour, if (locked) "" else data.settings.name)
             say(R.id.side, if (shape == Shape.Low) "" else if (small) (if (scale > 1.1f) SHORT.format(date).drop(4) else DATE.format(date)) else "${WEEKDAY.format(date)} ${DATE.format(date)}")
-            picture(R.id.title, art.words(w - 38f - if (w < 150) 0f else round, Words(title, if (small) 21f else if (shape == Shape.Low) 19f else 23f)), Tone(words, words), title)
+            picture(R.id.title, art.words(w - 38f - if (w < 150) 0f else round, Words(title, if (small) 21f else if (shape == Shape.Low) 19f else 23f)), words, title)
             val said = day.progressLine
             say(R.id.line, if (locked) "Locked" else if (small) said.substringBefore(" areas").substringBefore(". ").let { if (it == said) it else "$it done" } else said)
-            for (id in listOf(R.id.side, R.id.line, R.id.percent)) setTextColor(id, words)
+            for (id in listOf(R.id.side, R.id.line, R.id.percent)) ink(id, words)
             setViewVisibility(R.id.round, if (locked || w < 150) View.GONE else View.VISIBLE)
-            picture(R.id.ring, art.ring(day.parts.map { it.done.toFloat() }, round, if (round > 50) 5.5f else 4.5f), Tone(words, words))
+            picture(R.id.ring, art.ring(day.parts.map { it.done.toFloat() }, round, if (round > 50) 5.5f else 4.5f), words)
             say(R.id.percent, "${Math.round(day.progress * 100)}%")
         }
     }
