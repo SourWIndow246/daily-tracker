@@ -27,6 +27,9 @@ Without them everything stays on the phone.
 - `phone/`: reminders, the widgets, weather, step counting and Health Connect. `Widget.kt` lays out each widget for the size it has, `WidgetArt.kt` draws
   its pictures and big numbers (a home screen cannot use the app's fonts), and `logic/WidgetRows.kt` decides what they say. The pictures in the
   launcher's widget list are `res/drawable-nodpi/preview_*.webp`, with dark ones in `drawable-night-nodpi`.
+- Mockset, the exam practice app: `phone/Mockset.kt` reads its finished tests and exam dates each time the app is opened, if the person
+  switched sharing on there, and `logic/Mockset.kt` turns them into focus sessions and tasks. Mockset only answers an app with this
+  app's id and signature, so a debug build talks to a debug build.
 - `widget/`: the widget class names of the old app. Never rename them, or widgets already on a home screen disappear.
 
 ## Release build

@@ -253,6 +253,20 @@ class DailyApp : Application() {
         }
     }
 
+    /** Finished tests and exam dates, when Mockset is on this phone and shares them. */
+    fun readMockset() = scope.launch {
+        try {
+            ready()
+            val (tests, exams) = fromMockset() ?: return@launch
+            if (store.edit { addFromMockset(tests, exams, todayKey()) }) syncSoon()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Mockset may be updating or just removed. The next time the app is opened tries again.
+            android.util.Log.w("Mockset", "could not be read", e)
+        }
+    }
+
     /** Reminders and widgets follow the data; also call it when notifications are allowed. */
     fun lookAgain() = scope.launch {
         try {

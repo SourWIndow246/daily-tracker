@@ -22,7 +22,11 @@
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
-    <queries><package android:name="com.google.android.apps.healthdata" /></queries>
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+        <!-- Mockset, for finished tests and exam dates. It decides whether to share them. -->
+        <package android:name="com.mockset.app" />
+    </queries>
 
     <!-- No cloud backup: the database and the sign-in session stay on this phone. -->
     <application

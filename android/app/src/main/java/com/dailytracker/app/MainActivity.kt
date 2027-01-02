@@ -323,6 +323,7 @@ class MainActivity : ComponentActivity() {
         app.postRecurring()
         app.endFocusIfDue()
         app.readHealth()
+        app.readMockset()
         // Notifications or exact alarms may just have been allowed in the phone's settings.
         app.lookAgain()
         app.scope.launch { runCatching { app.saveSteps() } }

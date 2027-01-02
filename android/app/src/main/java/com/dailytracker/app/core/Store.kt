@@ -107,10 +107,13 @@ class Edit internal constructor(private val base: Snapshot, val now: Long) {
         return row
     }
 
-    fun create(table: String, vararg fields: Pair<String, Any?>): Row = save(
+    fun create(table: String, vararg fields: Pair<String, Any?>): Row = createAs(table, newId(now), *fields)
+
+    /** For a row whose id follows from where it came from, so reading it again cannot make a second one. */
+    fun createAs(table: String, id: String, vararg fields: Pair<String, Any?>): Row = save(
         table,
         rowOf(*fields).with(
-            "id" to newId(now), "userId" to null, "createdAt" to now, "updatedAt" to now, "deletedAt" to null, "dirty" to 1,
+            "id" to id, "userId" to null, "createdAt" to now, "updatedAt" to now, "deletedAt" to null, "dirty" to 1,
         ),
     )
 
