@@ -117,6 +117,7 @@ fun TimeField(label: String, value: String, modifier: Modifier, onChange: (Strin
         PickBox(value, Lines.Timer) { picking = true }
     }
     if (picking) {
+        Busy()
         val state = rememberTimePickerState(value.substringBefore(':').toInt(), value.substringAfter(':').toInt())
         AlertDialog(
             onDismissRequest = { picking = false },

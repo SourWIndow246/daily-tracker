@@ -59,6 +59,7 @@ class DailyApp : Application() {
     lateinit var server: Supabase private set
     val weather by lazy { WeatherFeed(this) }
     val updates by lazy { Updates(this) }
+    var updating: Job? = null
     val sync = MutableStateFlow<SyncState>(SyncState.Idle)
 
     /** Kept here, not on the screen, so finishing the day from another screen or far down the page still counts. */
@@ -70,6 +71,9 @@ class DailyApp : Application() {
 
     /** Whether the app is in front, for work that only matters while someone looks. */
     @Volatile var onScreen = false
+
+    /** The app itself opened what is in front of it now: a file picker, a browser, Android's installer. */
+    @Volatile var errand = false
 
     /** While a due reminder waits to hear whether it was already logged on the web. */
     @Volatile var askingFirst = false
@@ -189,6 +193,9 @@ class DailyApp : Application() {
     /** True until the PIN is given. It only matters while a lock is set. */
     val locked = MutableStateFlow(true)
     var leftAt = 0L
+
+    /** Whether the app has been in front since Android started it. */
+    var started = false
 
     // The focus timer lives outside the synced data, so it survives the app being closed.
 

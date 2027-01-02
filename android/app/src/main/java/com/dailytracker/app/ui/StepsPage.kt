@@ -69,10 +69,10 @@ fun StepsPage(app: DailyApp, data: Snapshot, onBack: () -> Unit) = SettingsPage(
                 val all = ok.size == HEALTH_TYPES.size
                 if (ok.isEmpty() || !s.healthOn) {
                     Muted("Not connected", Modifier.padding(top = 8.dp))
-                    Button({ if (all) connect(emptyList()) else ask.launch(HEALTH_PERMISSIONS) }, Modifier.padding(top = 8.dp)) { Text("Connect") }
+                    Button({ if (all) connect(emptyList()) else { app.errand = true; ask.launch(HEALTH_PERMISSIONS) } }, Modifier.padding(top = 8.dp)) { Text("Connect") }
                 } else {
                     ok.forEach { type -> SwitchRow("Read ${type.lowercase()}", s.readsHealth(type)) { on -> app.edit { setSettings(settings.withHealth(type.lowercase() to on)) }.invokeOnCompletion { if (on) app.readHealth(force = true) } } }
-                    if (!all) Button({ ask.launch(HEALTH_PERMISSIONS) }, Modifier.padding(top = 8.dp)) { Text("Allow more") }
+                    if (!all) Button({ app.errand = true; ask.launch(HEALTH_PERMISSIONS) }, Modifier.padding(top = 8.dp)) { Text("Allow more") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton({ app.readHealth(force = true); app.say("Reading from Health Connect") }) { Text("Read now") }
                         TextButton({ app.edit { setSettings(settings.withHealth("enabled" to false)) }; app.say("Disconnected. What was already brought in stays.") }) { Text("Disconnect") }

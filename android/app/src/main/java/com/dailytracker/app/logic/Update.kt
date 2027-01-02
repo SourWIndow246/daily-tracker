@@ -34,9 +34,8 @@ fun releaseFrom(answer: JsonElement): Release? {
     return Release(version, url, size, sum)
 }
 
-private const val DAY = 24 * 60 * 60_000L
+/** GitHub answers only so many questions an hour, so opening the app again and again asks once. */
+fun updateDue(at: Long, now: Long) = now - at !in 0 until 10 * 60_000L
 
-fun updateDue(at: Long, now: Long) = now - at !in 0 until DAY
-
-/** Whether "Later" still holds for this version. */
-fun putOff(version: String, laterVersion: String?, laterAt: Long, now: Long) = version == laterVersion && now - laterAt in 0 until 3 * DAY
+/** Turning the phone is not opening the app, and neither is coming back from a screen the app itself sent the person to. */
+fun opening(started: Boolean, leftAt: Long, errand: Boolean) = started || leftAt > 0 && !errand

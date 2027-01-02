@@ -107,7 +107,6 @@ fun TodayScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
     }
     // The forecast is looked at now and then while Today is open; it asks only when one is due.
     LaunchedEffect(Unit) { while (true) { app.weather.refresh(app.ready().settings.weatherLocation); delay(5 * 60_000) } }
-    LaunchedEffect(Unit) { while (true) { app.updates.look(); delay(60 * 60_000) } }
     val date = dateAt(pager.currentPage)
     val day = dayOf(data, date)
     var party by remember { mutableStateOf(false) }
@@ -125,12 +124,10 @@ fun TodayScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
     val weather by app.weather.now.collectAsStateWithLifecycle()
     val offer by app.weather.offer.collectAsStateWithLifecycle()
     val sync by app.sync.collectAsStateWithLifecycle()
-    val newest by app.updates.newest.collectAsStateWithLifecycle()
-    val later by app.updates.later.collectAsStateWithLifecycle()
     val notices = phoneAllows { mayNotify() }
     val silent by produceState(false, data, notices) { value = !notices && withContext(Dispatchers.Default) { wantsReminders(data) } }
     fun extras(page: Int) = if (page != DAYS_BACK) emptyList() else listOfNotNull(
-        "sync".takeIf { sync is SyncState.Failed }, "update".takeIf { newest != null && !later }, "notify".takeIf { silent }, "weather".takeIf { offer && data.settings.weatherLocation == null }, "recap".takeIf { offered != null },
+        "sync".takeIf { sync is SyncState.Failed }, "notify".takeIf { silent }, "weather".takeIf { offer && data.settings.weatherLocation == null }, "recap".takeIf { offered != null },
     )
 
     // A page swept to is ready at its top, under the whole sky; one left half read stays folded.
@@ -166,7 +163,6 @@ fun TodayScreen(app: DailyApp, data: Snapshot, open: (String) -> Unit) {
                     items(extras(page), { it }) { what ->
                         when (what) {
                             "sync" -> LinkCard("Your data is safe on this phone", "Sync problem", Lines.CloudAlert) { open("Sync") }
-                            "update" -> newest?.let { UpdateCard(app, it) { app.updates.putOff() } }
                             "notify" -> LinkCard("Your phone does not allow notifications", "Reminders cannot ring", Lines.Bell) { open("Reminders") }
                             "weather" -> WeatherOffer({ open("Weather") }) { app.weather.dismiss() }
                             else -> offered?.let { RecapCard(it, "Last month in a few slides", open) }

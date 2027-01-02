@@ -26,10 +26,15 @@ class UpdateTest {
         assertNull(releaseFrom(Json.parseToJsonElement("""{"message":"Not Found"}"""))); assertNull(releaseFrom(Json.parseToJsonElement("[]")))
     }
 
-    @Test fun `it looks once a day, and Later keeps quiet for three`() {
-        val day = 24 * 60 * 60_000L
-        assertFalse(updateDue(day, 2 * day - 1)); assertTrue(updateDue(day, 2 * day)); assertTrue("clock moved back", updateDue(5 * day, day))
-        assertTrue(putOff("1.3.0", "1.3.0", 0, 3 * day - 1)); assertFalse(putOff("1.3.0", "1.3.0", 0, 3 * day)); assertFalse("a newer one is told at once", putOff("1.4.0", "1.3.0", 0, 1))
-        assertFalse("clock moved back", putOff("1.3.0", "1.3.0", 5 * day, day))
+    @Test fun `it looks at each opening, but not again within ten minutes`() {
+        val ten = 10 * 60_000L
+        assertFalse(updateDue(ten, 2 * ten - 1)); assertTrue(updateDue(ten, 2 * ten)); assertTrue("clock moved back", updateDue(5 * ten, ten))
+    }
+
+    @Test fun `what counts as opening the app`() {
+        assertTrue("started", opening(started = true, leftAt = 0, errand = false))
+        assertTrue("left and came back", opening(started = false, leftAt = 5, errand = false))
+        assertFalse("the phone was only turned", opening(started = false, leftAt = 0, errand = false))
+        assertFalse("back from a file picker or the installer", opening(started = false, leftAt = 5, errand = true))
     }
 }

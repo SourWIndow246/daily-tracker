@@ -174,6 +174,7 @@ fun SyncPanel(app: DailyApp) = Panel("Sync") {
         }
     }
     waiting?.let { n ->
+        Busy()
         AlertDialog(
             onDismissRequest = { waiting = null },
             title = { Text(if (n == 1) "One change is only on this phone" else "$n changes are only on this phone") },
@@ -252,6 +253,7 @@ fun BackupPanel(app: DailyApp) = Panel("Backup and data") {
     }
     problem?.let { Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error) }
     found?.let { file ->
+        Busy()
         AlertDialog(
             onDismissRequest = ::done,
             title = { Text("Import ${file.total} entries?") },

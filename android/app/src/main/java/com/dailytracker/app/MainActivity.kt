@@ -66,6 +66,7 @@ import com.dailytracker.app.core.int
 import com.dailytracker.app.core.todayKey
 import com.dailytracker.app.logic.addWater
 import com.dailytracker.app.logic.lockDue
+import com.dailytracker.app.logic.opening
 import com.dailytracker.app.logic.shortcutTarget
 import com.dailytracker.app.phone.SCREEN
 import com.dailytracker.app.phone.saveSteps
@@ -187,9 +188,9 @@ class MainActivity : ComponentActivity() {
         val sunk = animateFloatAsState(if (adding) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 380f), label = "sunk")
         // A running timer makes the island taller, and the end of a page must stay clear of it.
         val space by animateDpAsState(ISLAND_SPACE + if (timer != null) 54.dp else 0.dp, label = "space")
+        // Under the full-screen timer, the recap or the open island, a screen reader should not find the app behind it.
+        val behind = recap != null || adding || focusing && (timer != null || ended != null)
         Backdrop(place = tab.ordinal / 3f) {
-            // Under the full-screen timer, the recap or the open island, a screen reader should not find the app behind it.
-            val behind = recap != null || adding || focusing && (timer != null || ended != null)
             AnimatedContent(
                 page ?: tab.name,
                 (if (behind) Modifier.clearAndSetSemantics {} else Modifier).graphicsLayer {
@@ -223,6 +224,8 @@ class MainActivity : ComponentActivity() {
             FocusOverlay(app, data, focusing, timer, ended) { focusing = false }
         }
         form?.let { QuickForm(app, data, it) { form = null } }
+        // It waits for whatever the app was opened for.
+        if (going == null && form == null && !behind) UpdatePopup(app)
     }
 
     /** Tabs pass sideways, the way they lie on the island; a page comes in over the one it was opened from. -1 is a page. */
@@ -303,9 +306,20 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.onScreen = true
-        val lock = app.store.snapshot.value?.settings?.appLock ?: return
+        if (opening(!app.started, app.leftAt, app.errand)) app.scope.launch { app.updates.opened() }
+        app.started = true
+        val lock = app.store.snapshot.value?.settings?.appLock
+        if (lock == null) { app.leftAt = 0; return }
         if (app.leftAt > 0 && lockDue(lock.int("lockAfterMinutes") ?: 0, app.leftAt, System.currentTimeMillis())) app.locked.value = true
         app.leftAt = 0
+    }
+
+    // Every screen a page opens passes through here, file pickers included. Only requests for permissions do not.
+    @Deprecated("Android's own way in, kept for what calls it")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+        // Not reached when there is nothing to open.
+        app.errand = true
     }
 
     override fun onStop() {
@@ -319,6 +333,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Here and not in onStart: what covers only part of the app, as the installer does, never stops it.
+        app.errand = false
         app.syncSoon(0)
         app.postRecurring()
         app.endFocusIfDue()

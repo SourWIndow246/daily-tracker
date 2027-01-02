@@ -14,6 +14,7 @@ import { resumePause, usePauseRows } from '@/features/habits/pauses.data'
 import { EditTodaySheet } from './EditToday'
 import { FirstRun } from './FirstRun'
 import { HabitTeachRow } from './HabitTeachRow'
+import { SyncNotice } from './SyncNotice'
 import { TodayGrid } from './TodayGrid'
 import { TodayHeader } from './TodayHeader'
 import {
@@ -150,6 +151,7 @@ export function TodayPage() {
         progress={progress}
         settled={settled}
       />
+      <SyncNotice />
       <motion.div style={{ x, opacity }}>
         <PauseBanner
           pause={habitData?.paused ?? null}

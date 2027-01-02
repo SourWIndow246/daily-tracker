@@ -55,8 +55,16 @@ fun DateKey.short(): String = date().format(DAY_MONTH)
 /** What a form in a sheet can do to its sheet. `closing` stops a second tap from saving twice. */
 class SheetActions(val closing: Boolean, val close: () -> Unit)
 
+/** How many forms and questions are open: news that can wait does not come up over them. */
+var openForms by mutableIntStateOf(0)
+    private set
+
+@Composable
+fun Busy() = DisposableEffect(Unit) { openForms++; onDispose { openForms-- } }
+
 @Composable
 fun FormSheet(title: String, onClosed: () -> Unit, content: @Composable ColumnScope.(SheetActions) -> Unit) {
+    Busy()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
