@@ -18,6 +18,8 @@ export interface ProgressRingProps {
   strokeWidth?: number
   /** Soft accent-tinted disc behind the number. */
   halo?: boolean
+  /** Drawn in the surrounding text colour, for a ring that sits on a picture. */
+  onSky?: boolean
   /**
    * Split the ring into equal arcs that each fill on their own. `value`/`max` still drive the
    * accessible value; the arcs are purely visual.
@@ -45,6 +47,7 @@ export function ProgressRing({
   size = 96,
   strokeWidth = 8,
   halo,
+  onSky,
   segments,
   animateMount,
   animateIn,
@@ -68,6 +71,8 @@ export function ProgressRing({
         'aria-valuenow': Math.min(value, max),
       }
   const n = segments?.length ?? 0
+  const track = onSky ? 'stroke-current opacity-25' : 'stroke-line/70'
+  const fill = onSky ? 'stroke-current' : 'stroke-accent'
   const slot = n > 0 ? 360 / n : 360
   const arc = n > 1 ? (slot - GAP_DEG) / 360 : 1 // fraction of the circle one segment spans
   return (
@@ -104,7 +109,7 @@ export function ProgressRing({
                   strokeWidth={strokeWidth}
                   strokeLinecap="round"
                   strokeDasharray={`${arc * c} ${c}`}
-                  className="stroke-line/70"
+                  className={track}
                 />
                 <motion.circle
                   cx={size / 2}
@@ -116,7 +121,7 @@ export function ProgressRing({
                   initial={fromEmpty ? { pathLength: 0, opacity: 0 } : false}
                   animate={{ pathLength: arc * done, opacity: done > 0 ? 1 : 0 }}
                   transition={reduce ? { duration: 0 } : { ...spring.gentle, delay: i * 0.05 }}
-                  className="stroke-accent"
+                  className={fill}
                 />
               </g>
             )
@@ -129,7 +134,7 @@ export function ProgressRing({
               r={r}
               fill="none"
               strokeWidth={strokeWidth}
-              className="stroke-line/70"
+              className={track}
             />
             <motion.circle
               cx={size / 2}
@@ -142,7 +147,7 @@ export function ProgressRing({
               initial={fromEmpty ? { strokeDashoffset: c } : false}
               animate={{ strokeDashoffset: c * (1 - ratio) }}
               transition={transition}
-              className="stroke-accent"
+              className={fill}
             />
           </>
         )}

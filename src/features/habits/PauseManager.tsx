@@ -146,7 +146,7 @@ export function PauseManager({ pauses, today, onStart, onResume, onDelete }: Pau
       {sorted.length > 0 && (
         <section aria-label="Pauses">
           <h2 className="mb-2 px-1 text-sm font-semibold text-ink-muted">Pauses</h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+          <ul className="divide-y divide-line overflow-hidden glass rounded-lg">
             {sorted.map((p) => (
               <li key={p.id} className="flex items-center gap-2 px-3 py-2">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">

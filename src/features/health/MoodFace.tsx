@@ -1,27 +1,15 @@
-const MOUTHS: Record<number, string> = {
-  1: 'M8 17.5 Q12 11.5 16 17.5',
-  2: 'M8.5 16.5 Q12 13.5 15.5 16.5',
-  3: 'M9 15.5 H15',
-  4: 'M8.5 14 Q12 17.5 15.5 14',
-  5: 'M7.5 13 Q12 20 16.5 13',
-}
+import { Cloud, CloudLightning, CloudRain, Sparkles, Sun } from 'lucide-react'
+import { MOOD_LABELS } from './constants'
 
-/** Drawn face for a 1-5 mood; takes its colour from the surrounding text colour. */
+const WEATHER = [CloudLightning, CloudRain, Cloud, Sun, Sparkles] as const
+
+/** A 1-5 mood as the weather, with its name under it. The option itself carries the spoken name. */
 export function MoodFace({ value }: { value: number }) {
+  const Icon = WEATHER[value - 1] ?? Cloud
   return (
-    <svg
-      viewBox="0 0 24 24"
-      width="28"
-      height="28"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9.5" />
-      <path d="M9 9.5 V10.5 M15 9.5 V10.5" />
-      <path d={MOUTHS[value] ?? MOUTHS[3]} />
-    </svg>
+    <span aria-hidden="true" className="flex flex-col items-center gap-1.5 py-2">
+      <Icon strokeWidth={1.5} className="size-7" />
+      <span className="text-xs font-medium">{MOOD_LABELS[value - 1]}</span>
+    </span>
   )
 }

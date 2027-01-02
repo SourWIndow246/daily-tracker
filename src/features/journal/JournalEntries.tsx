@@ -37,7 +37,7 @@ function EntryCard({ entry, query }: { entry: JournalEntry; query: string }) {
   const [open, setOpen] = useState(false)
   const heading = dateFmt.format(fromKey(entry.date))
   return (
-    <StaggerItem as="li" className="card shadow-1 rounded-lg border border-line bg-surface p-4">
+    <StaggerItem as="li" className="card glass shadow-1 rounded-lg p-4">
       <h3 className="mb-1 text-base font-medium">{heading}</h3>
       {open ? (
         <SafeMarkdown source={entry.body} />

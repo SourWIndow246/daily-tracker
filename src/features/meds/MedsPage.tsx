@@ -90,7 +90,7 @@ export function MedsPage() {
               {active.map((m, i) => (
                 <li
                   key={m.id}
-                  className="shadow-1 flex min-h-14 items-center gap-1 rounded-lg border border-line bg-surface py-1 pr-1 pl-4"
+                  className="shadow-1 flex min-h-14 items-center gap-1 glass rounded-lg py-1 pr-1 pl-4"
                 >
                   <span className="min-w-0 flex-1 font-medium break-words">{m.name}</span>
                   <IconButton
@@ -132,7 +132,7 @@ export function MedsPage() {
           </summary>
           <AnimatedList
             className="mt-2 flex flex-col gap-2"
-            itemClassName="flex items-center gap-2 rounded-lg border border-line bg-surface p-2 pl-3"
+            itemClassName="flex items-center gap-2 glass rounded-lg p-2 pl-3"
             items={archived}
             getKey={(m) => m.id}
             renderItem={(m) => (

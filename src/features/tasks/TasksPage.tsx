@@ -154,7 +154,7 @@ export default function TasksPage() {
               </h2>
               <AnimatedList
                 collapse
-                className="shadow-1 overflow-hidden rounded-lg border border-line bg-surface"
+                className="shadow-1 overflow-hidden glass rounded-lg"
                 itemClassName="border-b border-line last:border-b-0"
                 items={groups[k]}
                 getKey={(t) => t.id}

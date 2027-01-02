@@ -3,7 +3,6 @@ import { Banknote, ChevronLeft, ChevronRight, Plus, Wallet } from 'lucide-react'
 import { addDays, monthRange, todayKey } from '@/core/dates'
 import * as haptics from '@/core/haptics'
 import { remove, restore, update, useRows, useRowsInRange } from '@/core/repo'
-import { formatMoney } from '@/core/settings'
 import type { Expense, Income, RecurringExpense } from '@/core/types'
 import { useSelectedDate } from '@/app/selectedDate'
 import { Button } from '@/ui/Button'
@@ -26,6 +25,7 @@ import { QuickAddIncome } from './QuickAddIncome'
 import { allSources, signedMoney } from './flow.logic'
 import { QuickAddExpense } from './QuickAddExpense'
 import { LinkButton } from './LinkButton'
+import { MonthCategories, MonthSpend } from './MonthSpend'
 import { RecurringForm } from './RecurringForm'
 import { RecurringList } from './RecurringList'
 import {
@@ -38,8 +38,6 @@ import {
   useRecurring,
 } from './recurring.data'
 import { allCategories, totalsByCategory } from './logic'
-
-const money = (n: number): string => formatMoney(Math.round(n))
 
 const monthFmt = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' })
 
@@ -64,7 +62,6 @@ export default function MoneyPage() {
   const budgets = useRows('budgets')
   const all = useRows('expenses')
 
-  const total = (expenses ?? []).reduce((s, e) => s + e.amount, 0)
   const spentBy = useMemo(
     () => new Map(totalsByCategory(expenses ?? []).map((t) => [t.category, t.total])),
     [expenses],
@@ -160,28 +157,30 @@ export default function MoneyPage() {
         <TabsContent value="expenses">
           {monthSwitcher}
           <div className="flex flex-col gap-4">
-            <Card>
-              <Stat label="Spent this month" value={<CountUp value={total} format={money} />} />
-            </Card>
-
-            <Card>
-              <CardHeader
-                title="Budgets"
-                action={<LinkButton to="/money/budgets">Set budgets</LinkButton>}
-              />
-              {budgets && budgets.length > 0 ? (
-                <BudgetBars
-                  budgets={budgets}
-                  spentByCategory={spentBy}
-                  {...(todayKey() >= from && todayKey() <= to ? { today: todayKey() } : {})}
-                />
-              ) : (
-                <p className="text-sm text-ink-muted">
-                  No category limits yet. Budgets show how close each category is to its monthly
-                  limit.
-                </p>
-              )}
-            </Card>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+              <MonthSpend from={from} to={to} expenses={expenses ?? []} />
+              <div className="flex min-w-0 flex-col gap-4">
+                <MonthCategories expenses={expenses ?? []} />
+                <Card>
+                  <CardHeader
+                    title="Budgets"
+                    action={<LinkButton to="/money/budgets">Set budgets</LinkButton>}
+                  />
+                  {budgets && budgets.length > 0 ? (
+                    <BudgetBars
+                      budgets={budgets}
+                      spentByCategory={spentBy}
+                      {...(todayKey() >= from && todayKey() <= to ? { today: todayKey() } : {})}
+                    />
+                  ) : (
+                    <p className="text-sm text-ink-muted">
+                      No category limits yet. Budgets show how close each category is to its monthly
+                      limit.
+                    </p>
+                  )}
+                </Card>
+              </div>
+            </div>
 
             <section aria-labelledby="expenses-h">
               <h2 id="expenses-h" className="mb-2 text-lg">

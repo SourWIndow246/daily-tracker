@@ -19,7 +19,7 @@ export function Stat({ label, value, hint, size = 'sm', className }: StatProps) 
       <span
         className={cn(
           'tabular font-display font-semibold leading-tight tracking-tight',
-          size === 'sm' ? 'text-lg' : 'text-[1.75rem]',
+          size === 'sm' ? 'text-xl lg:text-2xl' : 'text-[1.75rem]',
         )}
       >
         {typeof value === 'number' && Number.isInteger(value) ? <CountUp value={value} /> : value}

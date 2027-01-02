@@ -69,7 +69,7 @@ function WeeklyRow({ row, onToggle, onMenu, editOrder, index, count, onMove }: W
   return (
     <div
       className={cn(
-        'shadow-1 flex items-center gap-1 rounded-lg border border-line bg-surface pr-1 transition-opacity duration-200',
+        'shadow-1 flex items-center gap-1 glass rounded-lg pr-1 transition-opacity duration-200',
         progress.met && !done && !editOrder && 'opacity-80',
       )}
     >
@@ -285,10 +285,7 @@ export function WeeklyHabitsPage() {
           </summary>
           <ul className="mt-2 flex flex-col gap-2">
             {archived.map((h) => (
-              <li
-                key={h.id}
-                className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2"
-              >
+              <li key={h.id} className="flex items-center gap-2 glass rounded-lg p-2">
                 <Link
                   to={`/habits/${h.id}/stats`}
                   className="min-w-0 flex-1 font-medium break-words"

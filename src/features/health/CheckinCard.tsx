@@ -67,13 +67,7 @@ export function CheckinCard({
           />
         </Collapse>
         <Collapse show={open}>
-          <h2
-            className={
-              hint
-                ? 'mb-1 text-base font-medium leading-snug'
-                : 'mb-3 text-base font-medium leading-snug'
-            }
-          >
+          <h2 className={hint ? 'mb-1 text-lg leading-snug' : 'mb-3 text-lg leading-snug'}>
             {heading}
           </h2>
           {hint && <p className="mb-3 text-sm text-ink-muted">{hint}</p>}

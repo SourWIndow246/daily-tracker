@@ -7,6 +7,34 @@ import { WeatherClouds, WeatherFall, WeatherFog } from './weather/WeatherLayers'
 /** Artwork box: 600 x 240 user units, drawn to sit at the right of the island. */
 export const SCENE_W = 600
 export const SCENE_H = 240
+/** How far the wide landscape goes on to the left. */
+const WIDE_LEFT = 260
+
+/** Four ridges, far to near. `left` runs smoothly into `main`; without it a flat edge covers the parallax. */
+const RIDGES = [
+  {
+    edge: 'M-20 140H0',
+    left: 'M-280 122L-210 98L-150 134L-90 104L-40 128L0 140',
+    main: 'L70 112L120 132L190 92L260 136L330 108L400 138L470 98L540 132L600 112H620V240',
+  },
+  {
+    edge: 'M-20 150H0',
+    left: 'M-280 132C-210 108 -150 120 -110 146S-70 172 0 150',
+    main: 'C70 128 120 118 190 138S310 112 380 132S520 108 600 126H620V240',
+  },
+  {
+    edge: 'M-20 178H0',
+    left: 'M-280 166C-220 148 -170 160 -130 182S-80 202 0 178',
+    main: 'C80 154 150 150 230 168S360 146 440 160S560 150 600 158H620V240',
+  },
+  {
+    edge: 'M-20 206H0',
+    left: 'M-280 196C-210 186 -160 200 -120 212S-90 222 0 206',
+    main: 'C90 190 170 188 260 200S420 182 500 194S580 190 600 192H620V240',
+  },
+] as const
+const ridge = (i: 0 | 1 | 2 | 3, wide: boolean) =>
+  wide ? `${RIDGES[i].left}${RIDGES[i].main}H-280Z` : `${RIDGES[i].edge}${RIDGES[i].main}H-20Z`
 
 /** Little three-tier pine silhouette standing on (cx, base). */
 function pine(cx: number, base: number, h: number): string {
@@ -133,6 +161,8 @@ export interface SkySceneProps {
   date: Date
   className?: string
   effects?: SkyEffects
+  /** Carry the land on to the left, for a wide header. */
+  wide?: boolean
 }
 
 /**
@@ -140,7 +170,13 @@ export interface SkySceneProps {
  * Purely decorative, so it is hidden from assistive tech. Ambient motion is CSS (see globals.css)
  * and only ever touches opacity or transform on a handful of groups.
  */
-export function SkyScene({ palette: p, date, className, effects = {} }: SkySceneProps) {
+export function SkyScene({
+  palette: p,
+  date,
+  className,
+  effects = {},
+  wide = false,
+}: SkySceneProps) {
   const {
     tapN = 0,
     shootN = 0,
@@ -160,7 +196,9 @@ export function SkyScene({ palette: p, date, className, effects = {} }: SkyScene
     <svg
       aria-hidden="true"
       focusable="false"
-      viewBox={`0 0 ${SCENE_W} ${SCENE_H}`}
+      viewBox={
+        wide ? `${-WIDE_LEFT} 0 ${WIDE_LEFT + SCENE_W} ${SCENE_H}` : `0 0 ${SCENE_W} ${SCENE_H}`
+      }
       preserveAspectRatio="xMaxYMax slice"
       style={{ overflow: 'visible' }}
       className={className}
@@ -239,22 +277,10 @@ export function SkyScene({ palette: p, date, className, effects = {} }: SkyScene
       )}
 
       {/* Ridges run 20 units past each side so the parallax shift never shows an edge. */}
-      <path
-        className="island-par island-par-1"
-        fill={p.ridge1}
-        d="M-20 140H0L70 112L120 132L190 92L260 136L330 108L400 138L470 98L540 132L600 112H620V240H-20Z"
-      />
+      <path className="island-par island-par-1" fill={p.ridge1} d={ridge(0, wide)} />
       <path className="island-par island-par-2" fill={p.tree} opacity={0.55} d={FAR_TREE_PATH} />
-      <path
-        className="island-par island-par-2"
-        fill={p.ridge2}
-        d="M-20 150H0C70 128 120 118 190 138S310 112 380 132S520 108 600 126H620V240H-20Z"
-      />
-      <path
-        className="island-par island-par-3"
-        fill={p.ridge3}
-        d="M-20 178H0C80 154 150 150 230 168S360 146 440 160S560 150 600 158H620V240H-20Z"
-      />
+      <path className="island-par island-par-2" fill={p.ridge2} d={ridge(1, wide)} />
+      <path className="island-par island-par-3" fill={p.ridge3} d={ridge(2, wide)} />
       <path className="island-par island-par-3" fill={p.tree} d={TREE_PATH} />
       {fireflies > 0.02 && (
         <g fill="#ffe9a3" opacity={fireflies}>
@@ -271,11 +297,7 @@ export function SkyScene({ palette: p, date, className, effects = {} }: SkyScene
         </g>
       )}
       {weather === 'fog' && <WeatherFog palette={p} />}
-      <path
-        className="island-par island-par-4"
-        fill={p.ridge4}
-        d="M-20 206H0C90 190 170 188 260 200S420 182 500 194S580 190 600 192H620V240H-20Z"
-      />
+      <path className="island-par island-par-4" fill={p.ridge4} d={ridge(3, wide)} />
       <WeatherFall kind={weather} still={still} />
     </svg>
   )

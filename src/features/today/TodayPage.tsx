@@ -13,6 +13,7 @@ import { PauseBanner } from '@/features/habits/PauseBanner'
 import { resumePause, usePauseRows } from '@/features/habits/pauses.data'
 import { EditTodaySheet } from './EditToday'
 import { FirstRun } from './FirstRun'
+import { toFlower } from './flower'
 import { HabitTeachRow } from './HabitTeachRow'
 import { SyncNotice } from './SyncNotice'
 import { TodayGrid } from './TodayGrid'
@@ -149,6 +150,7 @@ export function TodayPage() {
           month: 'long',
         })}
         progress={progress}
+        flowers={due.filter((d) => !d.rest).map(toFlower)}
         settled={settled}
       />
       <SyncNotice />

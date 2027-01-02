@@ -281,7 +281,58 @@ html.theme-fade *::after {
   }
 }
 
-/* Cards: layered paper. Lift only where hover exists; press in on touch for interactive cards. */
+/* The light behind everything: still, until another screen is opened and it glides along. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--page-top), var(--bg) 50%, var(--page-bottom));
+}
+.backdrop > i {
+  position: absolute;
+  width: 90vmax;
+  height: 90vmax;
+  border-radius: 50%;
+  transition: transform 1400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.backdrop > i:first-child {
+  top: -45vmax;
+  left: -25vmax;
+  background: radial-gradient(closest-side, var(--light-a), transparent);
+  transform: translate3d(calc(var(--place, 0) * 70vw), calc(var(--place, 0) * 12vh), 0);
+}
+.backdrop > i:last-child {
+  right: -35vmax;
+  bottom: -45vmax;
+  background: radial-gradient(closest-side, var(--light-b), transparent);
+  transform: translate3d(calc(var(--place, 0) * -75vw), calc(var(--place, 0) * -10vh), 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop > i {
+    transition: none;
+  }
+}
+
+/* Frosted glass: a see-through fill over the backdrop, and an edge lit from above. */
+@utility glass {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, var(--glass-top), var(--glass-bottom)) padding-box,
+    linear-gradient(180deg, var(--glass-edge-top), var(--glass-edge) 60%) border-box;
+  background-color: transparent;
+}
+
+/* Thicker glass for what floats over other things, so nothing under it can be read through it. */
+@utility island {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, var(--surface), var(--surface-2)) padding-box,
+    linear-gradient(180deg, var(--glass-edge-top), var(--glass-edge) 60%) border-box;
+}
+
+/* Cards: frosted glass. Lift only where hover exists; press in on touch for interactive cards. */
 .card {
   transition:
     transform 180ms var(--ease-out),
@@ -366,6 +417,9 @@ html.theme-fade *::after {
 }
 
 /* Rendered journal markdown */
+.markdown {
+  max-width: 72ch;
+}
 .markdown > * + * {
   margin-top: 0.75rem;
 }
@@ -666,6 +720,50 @@ html.theme-fade *::after {
     animation: none;
   }
 }
+/* Words on the sky: dark by day and light at night, over a soft wash of the opposite. */
+.on-sky {
+  --words: var(--words-light);
+  --wash: var(--wash-light);
+}
+.sky-words {
+  color: var(--words);
+}
+.sky-wash {
+  background: linear-gradient(90deg, var(--wash) 0%, var(--wash) 45%, transparent 82%);
+  opacity: 0.8;
+  mask-image: linear-gradient(180deg, #000 62%, transparent 92%);
+}
+@media (max-width: 639.98px) {
+  .sky-wash {
+    background: var(--wash);
+    opacity: 0.68;
+  }
+}
+:root[data-theme='dark'] .on-sky {
+  --words: var(--words-dark);
+  --wash: var(--wash-dark);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) .on-sky {
+    --words: var(--words-dark);
+    --wash: var(--wash-dark);
+  }
+}
+
+/* A flower leans a little in the wind, each in its own time. */
+.sway {
+  transform-origin: 50% 100%;
+  animation: sway 7s ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from {
+    transform: rotate(-2.5deg);
+  }
+  to {
+    transform: rotate(2.5deg);
+  }
+}
+
 /* Dark theme: dim the scene a touch so a bright day sky is not a glaring rectangle. */
 .date-island-dim {
   /* Evening light over the whole scene: black over it would turn the sun brown. Night is dark already. */

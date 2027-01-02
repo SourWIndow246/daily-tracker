@@ -29,7 +29,7 @@ export function HistoryList<T extends { id: string; date: DateKey }>({
       <AnimatedList
         items={visible}
         getKey={(row) => row.id}
-        className="m-0 list-none divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface p-0 shadow-1"
+        className="m-0 list-none divide-y divide-line overflow-hidden glass rounded-lg p-0 shadow-1"
         renderItem={(row) => (
           <button
             type="button"

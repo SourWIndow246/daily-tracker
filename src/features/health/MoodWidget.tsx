@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Smile } from 'lucide-react'
+import { CloudSun } from 'lucide-react'
 import { todayKey } from '@/core/dates'
 import { upsertForDate, useForDate, useRows } from '@/core/repo'
 import type { DateKey, MoodLog } from '@/core/types'
@@ -35,7 +35,7 @@ function MoodCard({ date, row }: { date: DateKey; row: MoodLog | null }) {
   const needsEnergy = draft.mood !== null && draft.energy === null
   return (
     <CheckinCard
-      icon={Smile}
+      icon={CloudSun}
       label="Mood"
       summary={row ? moodSummary(row) : null}
       logLabel="Log mood"

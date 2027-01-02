@@ -168,6 +168,7 @@ export function MoodFields({ value, onChange, knownTags, compact = false }: Prop
             select()
             onChange({ ...value, mood: m })
           }}
+          quiet
           renderOption={(n) => <MoodFace value={n} />}
         />
       </div>

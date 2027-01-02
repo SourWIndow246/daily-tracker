@@ -4,7 +4,7 @@ import { plotFraction } from './weight.zoom'
 
 /** Pixels the chart reserves left (y-axis) and right of the plot area. */
 export const PLOT_LEFT = 36
-export const PLOT_RIGHT = 8
+export const PLOT_RIGHT = 24
 const SLOP = 6
 
 interface Props {

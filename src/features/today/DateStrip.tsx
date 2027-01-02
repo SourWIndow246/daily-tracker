@@ -14,7 +14,7 @@ const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'long' })
 
 /** How far back the strip goes, and how many (disabled) days after today it shows. */
 const DAYS_BACK = 90
-const DAYS_AHEAD = 3
+const DAYS_AHEAD = 10
 const DRAG_THRESHOLD = 5
 
 /**

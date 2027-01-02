@@ -62,7 +62,11 @@ export function BestDayOfWeekCard() {
         <figure className="m-0">
           <div className="h-32 w-full" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+              <BarChart
+                accessibilityLayer={false}
+                data={rows}
+                margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+              >
                 <XAxis
                   dataKey="short"
                   tickLine={false}

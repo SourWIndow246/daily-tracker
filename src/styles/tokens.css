@@ -23,19 +23,19 @@
 :root {
   color-scheme: light;
 
-  --bg: #faf7f2;
+  --bg: #f6f3f4;
   --surface: #ffffff;
-  --surface-2: #f3eee6;
+  --surface-2: #efecf3;
   /* A tray of tabs, its edge, and the tab that stands up in it. */
-  --tray: #f3eee6;
-  --tray-line: #8a8378;
+  --tray: #e9e6ef;
+  --tray-line: #d5d0de;
   --raised: #ffffff;
   /* Over the page behind a sheet: always darkens. */
   --scrim: rgb(31 35 33 / 0.4);
-  --ink: #1f2321;
-  --ink-muted: #5a605b;
-  --line: #e3dcd0;
-  --line-strong: #8a8378;
+  --ink: #1d2230;
+  --ink-muted: #51586a;
+  --line: #dfdbe7;
+  --line-strong: #827f92;
   --accent-ink: #ffffff;
   --success: #15803d;
   --warning: #b45309;
@@ -63,7 +63,7 @@
 
   --r-sm: 8px;
   --r-md: 12px;
-  --r-lg: 16px;
+  --r-lg: 20px;
 
   --font-display: 'Fraunces Variable', 'Fraunces Fallback', Georgia, 'Times New Roman', serif;
   --font-ui:
@@ -71,16 +71,47 @@
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* Elevation: warm, low-opacity layered shadows tinted with ink (never grey blobs). */
-  --shadow-1: 0 1px 1px rgb(52 40 28 / 0.05), 0 2px 6px -1px rgb(52 40 28 / 0.09);
-  --shadow-2: 0 1px 2px rgb(52 40 28 / 0.06), 0 8px 20px -4px rgb(52 40 28 / 0.16);
+  /* Elevation: soft, low-opacity layered shadows tinted with ink (never grey blobs). */
+  --shadow-1: 0 1px 1px rgb(44 40 84 / 0.05), 0 2px 6px -1px rgb(44 40 84 / 0.09);
+  --shadow-2: 0 1px 2px rgb(44 40 84 / 0.06), 0 8px 20px -4px rgb(44 40 84 / 0.16);
   --shadow-3:
-    0 2px 4px rgb(52 40 28 / 0.06), 0 12px 28px -6px rgb(52 40 28 / 0.2),
-    0 28px 56px -16px rgb(52 40 28 / 0.18);
-  --shadow-inset: inset 0 1px 3px rgb(52 40 28 / 0.18), inset 0 0 0 1px rgb(52 40 28 / 0.03);
+    0 2px 4px rgb(44 40 84 / 0.06), 0 12px 28px -6px rgb(44 40 84 / 0.2),
+    0 28px 56px -16px rgb(44 40 84 / 0.18);
+  --shadow-inset: inset 0 1px 3px rgb(44 40 84 / 0.18), inset 0 0 0 1px rgb(44 40 84 / 0.03);
   --surface-glass: rgb(255 255 255 / 0.72);
-  --bg-glass: rgb(250 247 242 / 0.8);
-  --grain-opacity: 0.05;
+  --bg-glass: rgb(246 243 246 / 0.82);
+  --grain-opacity: 0.03;
+
+  /* Frosted cards: lighter at the top, with a bright edge that fades downwards. No blur needed. */
+  --glass-top: rgb(255 255 255 / 0.9);
+  --glass-bottom: rgb(255 255 255 / 0.7);
+  --glass-edge-top: #ffffff;
+  --glass-edge: rgb(58 52 104 / 0.13);
+  /* The page: a soft wash with two lights that drift when the screen changes. */
+  --page-top: #efebf6;
+  --page-bottom: #e6f1ef;
+  --light-a: rgb(207 200 238 / 0.6);
+  --light-b: rgb(188 224 218 / 0.65);
+  --brand-dot: #e4572e;
+  /* Flowers stand on a hill that is dark at every hour, so they keep the bright set in both themes. */
+  --stem: #8fd3a0;
+  --pollen: #ffe7a3;
+  --bloom-teal: #56c7b6;
+  --bloom-amber: #f0bd5e;
+  --bloom-rose: #f28c9c;
+  --bloom-sky: #6cb8ec;
+  --bloom-lime: #a9cf66;
+  --bloom-violet: #b5a8ee;
+  --bloom-slate: #9dabbf;
+  --bloom-orange: #f2a469;
+  --bloom-emerald: #5fc99d;
+  --bloom-cyan: #5cc5d9;
+  --bloom-indigo: #98a1f4;
+  --bloom-fuchsia: #dc90e8;
+  --bloom-pink: #ec92be;
+  --bloom-red: #f08a88;
+  --bloom-yellow: #e5c853;
+  --bloom-stone: #b0aaa3;
 }
 
 [data-accent='teal'] {
@@ -149,6 +180,14 @@
   --surface-glass: rgb(19 23 29 / 0.8);
   --bg-glass: rgb(13 16 21 / 0.82);
   --grain-opacity: 0.025;
+  --glass-top: rgb(36 42 54 / 0.92);
+  --glass-bottom: rgb(26 31 40 / 0.92);
+  --glass-edge-top: rgb(255 255 255 / 0.14);
+  --glass-edge: rgb(255 255 255 / 0.07);
+  --page-top: #0f121a;
+  --page-bottom: #0b1013;
+  --light-a: rgb(52 59 102 / 0.5);
+  --light-b: rgb(27 74 75 / 0.5);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -193,5 +232,13 @@
     --surface-glass: rgb(19 23 29 / 0.8);
     --bg-glass: rgb(13 16 21 / 0.82);
     --grain-opacity: 0.025;
+    --glass-top: rgb(36 42 54 / 0.92);
+    --glass-bottom: rgb(26 31 40 / 0.92);
+    --glass-edge-top: rgb(255 255 255 / 0.14);
+    --glass-edge: rgb(255 255 255 / 0.07);
+    --page-top: #0f121a;
+    --page-bottom: #0b1013;
+    --light-a: rgb(52 59 102 / 0.5);
+    --light-b: rgb(27 74 75 / 0.5);
   }
 }

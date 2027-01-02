@@ -29,9 +29,9 @@ describe('TodayPage swipe versus the sky island', () => {
         </ToastProvider>
       </MemoryRouter>,
     )
-    const greeting = await screen.findByRole('heading', { level: 1 })
+    await screen.findByRole('heading', { level: 1 })
     expect(screen.queryByText('Past day')).not.toBeInTheDocument()
-    swipeRight(greeting)
+    swipeRight(screen.getByRole('button', { name: 'Edit Today' }))
     expect(await screen.findByText('Past day')).toBeInTheDocument()
   })
 

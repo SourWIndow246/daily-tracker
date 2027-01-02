@@ -10,12 +10,13 @@ import { AnimatedList } from '@/ui/AnimatedList'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { cn } from '@/ui/cn'
-import { catBg } from '@/ui/colors'
+import { catBg, catText } from '@/ui/colors'
 import { EmptyState } from '@/ui/EmptyState'
 import { IconButton } from '@/ui/IconButton'
 import { PageHeader } from '@/ui/PageHeader'
-import { ProgressBar } from '@/ui/ProgressBar'
 import { Skeleton } from '@/ui/Skeleton'
+import { toFlower } from '@/features/today/flower'
+import { Meadow } from '@/features/today/Meadow'
 import { CountProgressText } from './CountProgressText'
 import { CountRingButton } from './CountRingButton'
 import { HabitActionsSheet } from './HabitActionsSheet'
@@ -71,7 +72,7 @@ function HabitRow({ row, editOrder, index, count, onToggle, onMenu, onMove }: Ro
   return (
     <div
       className={cn(
-        'shadow-1 flex items-center gap-1 rounded-lg border border-line bg-surface pr-1 transition-opacity duration-200',
+        'shadow-1 flex items-center gap-1 glass rounded-lg pr-1 transition-opacity duration-200',
         done && !editOrder && 'opacity-80',
       )}
     >
@@ -101,9 +102,9 @@ function HabitRow({ row, editOrder, index, count, onToggle, onMenu, onMove }: Ro
         to={`/habits/${habit.id}/stats`}
         className={cn('flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2', editOrder && 'pl-3')}
       >
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <HabitIcon name={habit.icon} className="size-4 shrink-0 text-ink-muted" />
+        <span className="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-center lg:gap-x-6">
+          <span className="flex min-w-0 items-center gap-2.5 lg:flex-1">
+            <HabitIcon name={habit.icon} className={cn('size-5 shrink-0', catText[habit.color])} />
             <span className="min-w-0 font-medium break-words">{habit.name}</span>
           </span>
           {counting && (
@@ -114,7 +115,7 @@ function HabitRow({ row, editOrder, index, count, onToggle, onMenu, onMove }: Ro
               className="tabular mt-0.5 block text-sm font-medium break-words"
             />
           )}
-          <span className="mt-1 flex items-center gap-3 text-sm text-ink-muted">
+          <span className="mt-1.5 flex items-center gap-3 text-sm text-ink-muted lg:mt-0">
             <WeekStrip days={week} color={habit.color} />
           </span>
         </span>
@@ -212,25 +213,27 @@ export function HabitsPage() {
         </Card>
       ) : (
         <>
-          <div className="mb-4 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-3">
-              <p aria-live="polite" className="tabular text-sm font-medium">
+          <div className="mb-4 flex flex-col gap-3">
+            <Meadow flowers={dueRows.map(toFlower)}>
+              <p
+                aria-live="polite"
+                className="tabular font-display text-2xl font-semibold lg:text-4xl"
+              >
                 {dueRows.length === 0
                   ? 'Nothing due today'
                   : `${doneCount} of ${dueRows.length} done today`}
               </p>
-              {active.length > 1 && (
-                <Button
-                  variant={editOrder ? 'primary' : 'secondary'}
-                  aria-pressed={editOrder}
-                  onClick={() => setEditOrder((v) => !v)}
-                >
-                  {editOrder ? 'Done' : 'Edit order'}
-                </Button>
-              )}
-            </div>
-            {dueRows.length > 0 && (
-              <ProgressBar value={doneCount} max={dueRows.length} label="Habits done today" />
+              {dueRows.length > 0 && <p>Each habit you finish opens its flower.</p>}
+            </Meadow>
+            {active.length > 1 && (
+              <Button
+                variant={editOrder ? 'primary' : 'secondary'}
+                aria-pressed={editOrder}
+                onClick={() => setEditOrder((v) => !v)}
+                className="self-end"
+              >
+                {editOrder ? 'Done' : 'Edit order'}
+              </Button>
             )}
           </div>
           <AnimatedList
@@ -286,10 +289,7 @@ export function HabitsPage() {
           </summary>
           <ul className="mt-2 flex flex-col gap-2">
             {archived.map((h) => (
-              <li
-                key={h.id}
-                className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2"
-              >
+              <li key={h.id} className="flex items-center gap-2 glass rounded-lg p-2">
                 <Link
                   to={`/habits/${h.id}/stats`}
                   className="flex min-w-0 flex-1 items-center gap-3"

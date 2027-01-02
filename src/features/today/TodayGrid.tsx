@@ -17,7 +17,7 @@ export interface TodayGridProps {
 
 /**
  * Today's cards as one calm list, in the order the person chose. Phone: one column. Laptop: two
- * balanced columns that still read top to bottom, left then right. Every card carries an anchor
+ * or three balanced columns that still read top to bottom, left then right. Every card carries an anchor
  * (`card-<id>`) so the day checklist and shortcuts can scroll to it.
  */
 export function TodayGrid({ widgets, date, replace }: TodayGridProps) {
@@ -25,13 +25,13 @@ export function TodayGrid({ widgets, date, replace }: TodayGridProps) {
   const settled = useSettled(ref)
   return (
     <div ref={ref} className={cn('transition-opacity duration-150', !settled && 'opacity-0')}>
-      <Stagger as="ul" className="gap-x-6 lg:columns-2">
+      <Stagger as="ul" className="gap-x-4 lg:columns-2 min-[86rem]:columns-3">
         {widgets.map(({ id, Component }) => (
           <StaggerItem
             as="li"
             key={id}
             id={cardAnchor(id)}
-            className="mb-3 min-w-0 scroll-mt-4 break-inside-avoid empty:hidden"
+            className="mb-3 min-w-0 lg:mb-4 scroll-mt-4 break-inside-avoid empty:hidden"
           >
             {replace?.[id] ?? <Component date={date} />}
           </StaggerItem>

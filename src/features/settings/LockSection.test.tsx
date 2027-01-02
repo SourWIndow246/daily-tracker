@@ -99,7 +99,7 @@ describe('App lock settings', () => {
     const user = userEvent.setup()
     renderLock()
     await turnOn(user)
-    await user.click(screen.getByRole('radio', { name: '5 minutes' }))
+    await user.click(await screen.findByRole('radio', { name: '5 minutes' }))
     await waitFor(async () => expect((await getSettings()).appLock?.lockAfterMinutes).toBe(5))
   })
 

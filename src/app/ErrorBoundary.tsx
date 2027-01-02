@@ -34,10 +34,7 @@ export class ErrorBoundary extends Component<Props, State> {
     // React keeps a failed lazy load for good, so rendering again can never fix it: reload instead.
     if (LOAD_ERROR.test(this.state.error.message)) {
       return (
-        <div
-          role="alert"
-          className="flex flex-col items-start gap-3 rounded-lg border border-line bg-surface p-6"
-        >
+        <div role="alert" className="flex flex-col items-start gap-3 glass rounded-lg p-6">
           <h2 className="text-xl">This screen did not load</h2>
           <p className="text-ink-muted">
             Your data is safe on this device. Check your connection, then reload.
@@ -47,10 +44,7 @@ export class ErrorBoundary extends Component<Props, State> {
       )
     }
     return (
-      <div
-        role="alert"
-        className="flex flex-col items-start gap-3 rounded-lg border border-line bg-surface p-6"
-      >
+      <div role="alert" className="flex flex-col items-start gap-3 glass rounded-lg p-6">
         <h2 className="text-xl">Something went wrong</h2>
         <p className="text-ink-muted">
           Your data is safe on this device. Try again, or reload the app.

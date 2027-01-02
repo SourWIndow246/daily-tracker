@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Smile } from 'lucide-react'
+import { CloudSun } from 'lucide-react'
 import { upsertForDate, useRowsInRange } from '@/core/repo'
 import type { MoodLog } from '@/core/types'
 import { Card, CardHeader } from '@/ui/Card'
@@ -35,7 +35,7 @@ export function MoodTab({ days }: { days: number }) {
   if (rows.length === 0)
     return (
       <EmptyState
-        icon={Smile}
+        icon={CloudSun}
         title="No mood logged yet"
         description="A quick check-in each day shows what lifts you up."
         action={

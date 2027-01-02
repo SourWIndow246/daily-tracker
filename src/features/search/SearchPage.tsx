@@ -4,7 +4,7 @@ import {
   Dumbbell,
   ListChecks,
   NotebookPen,
-  Smile,
+  CloudSun,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -30,7 +30,7 @@ const ICONS: Record<Hit['kind'], LucideIcon> = {
   income: Banknote,
   journal: NotebookPen,
   workout: Dumbbell,
-  mood: Smile,
+  mood: CloudSun,
 }
 const WHAT: Record<Hit['kind'], string> = {
   task: 'Task',
@@ -115,7 +115,7 @@ export default function SearchPage() {
                 : `${hits.length} found`}
       </p>
       {hits && hits.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-1">
+        <ul className="divide-y divide-line overflow-hidden glass rounded-lg shadow-1">
           {hits.slice(0, MAX_HITS).map((h) => (
             <li key={`${h.kind}-${h.row.id}`}>
               <HitRow hit={h} onEdit={() => setEditing(h)}>

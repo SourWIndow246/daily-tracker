@@ -163,6 +163,17 @@ export function contrastRatio(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 
+/** The thinnest the wash behind the words gets (see .sky-wash). */
+export const WASH_MIN = 0.62
+
+/** Dark words on a bright sky and white ones on a deep sky, each over a wash of the opposite. */
+export function wordsOn(p: SkyColors, dark: boolean): { words: string; wash: string } {
+  const bright = !dark && luminance(p.skyTop) > 0.24
+  return bright
+    ? { words: '#0f1c2b', wash: mixHex(p.skyTop, '#ffffff', 0.5) }
+    : { words: '#ffffff', wash: mixHex(p.skyTop, '#0a1020', 0.68) }
+}
+
 const COLOR_KEYS: (keyof SkyColors)[] = [
   'skyTop',
   'skyBottom',

@@ -1,6 +1,5 @@
-import type { CSSProperties, PointerEvent } from 'react'
+import type { PointerEvent } from 'react'
 import { CloudSun, X } from 'lucide-react'
-import type { SkyPalette } from '../sky'
 import { weatherAria, weatherLine, type WeatherNow } from './weather.logic'
 
 /** The island owns drags and taps; a press on these controls must not start one. */
@@ -17,12 +16,10 @@ const chipClass =
 export function WeatherChip({
   weather,
   place,
-  palette: p,
   hidden,
 }: {
   weather: WeatherNow
   place: string
-  palette: SkyPalette
   hidden: boolean
 }) {
   const full = weatherAria(weather, place)
@@ -31,7 +28,7 @@ export function WeatherChip({
       data-testid="island-weather"
       data-kind={weather.kind}
       className={`${chipClass} pointer-events-none ${hidden ? 'opacity-0' : 'opacity-100'}`}
-      style={{ backgroundColor: `${p.scrim}e6`, color: p.text } as CSSProperties}
+      style={{ backgroundColor: 'var(--wash)', color: 'var(--words)' }}
     >
       <p className="sr-only">{full}</p>
       <div aria-hidden="true">
@@ -44,12 +41,10 @@ export function WeatherChip({
 
 /** A quiet invitation, shown only while no location is set. Dismissible for good. */
 export function WeatherPromptChip({
-  palette: p,
   hidden,
   onOpen,
   onDismiss,
 }: {
-  palette: SkyPalette
   hidden: boolean
   onOpen: () => void
   onDismiss: () => void
@@ -58,7 +53,7 @@ export function WeatherPromptChip({
     <div
       data-testid="island-weather-prompt"
       className={`${chipClass} flex items-center gap-0.5 p-0.5 ${hidden ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
-      style={{ backgroundColor: `${p.scrim}e6`, color: p.text } as CSSProperties}
+      style={{ backgroundColor: 'var(--wash)', color: 'var(--words)' }}
       onPointerDown={keep}
       onPointerUp={keep}
     >
@@ -66,7 +61,7 @@ export function WeatherPromptChip({
         type="button"
         onClick={onOpen}
         tabIndex={hidden ? -1 : 0}
-        className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full py-1 pr-2 pl-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:outline-none lg:text-sm"
+        className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full py-1 pr-2 pl-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-current focus-visible:outline-none lg:text-sm"
       >
         <CloudSun aria-hidden="true" className="size-4 shrink-0" />
         Show weather
@@ -76,7 +71,7 @@ export function WeatherPromptChip({
         aria-label="Dismiss weather prompt"
         onClick={onDismiss}
         tabIndex={hidden ? -1 : 0}
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:outline-none"
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-current focus-visible:outline-none"
       >
         <X aria-hidden="true" className="size-3.5" />
       </button>

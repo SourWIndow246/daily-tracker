@@ -88,7 +88,7 @@ export function FlowTab({
                     </span>
                   </span>
                 </h3>
-                <ul className="shadow-1 overflow-hidden rounded-lg border border-line bg-surface">
+                <ul className="shadow-1 overflow-hidden glass rounded-lg">
                   {d.entries.map((e) => (
                     <li
                       key={e.id}

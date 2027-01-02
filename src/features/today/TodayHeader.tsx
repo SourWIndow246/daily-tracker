@@ -11,6 +11,7 @@ import { useSelectedDate } from '@/app/selectedDate'
 import { DateIsland } from './DateIsland'
 import { DateStrip } from './DateStrip'
 import { DayChecklist } from './DayChecklist'
+import type { Flower } from './flower'
 import { greetingFor, progressLine, type dayProgress } from './today.logic'
 import { useMinuteClock } from './useMinuteClock'
 import { useDayCompleteMoment } from './useDayCompleteMoment'
@@ -26,19 +27,22 @@ export interface TodayHeaderProps {
   isToday: boolean
   dateLabel: string
   progress: ReturnType<typeof dayProgress>
+  /** The day's habits, as flowers on the near hill. */
+  flowers?: readonly Flower[]
   /** False while some of the progress still comes from the previously selected day. */
   settled?: boolean
 }
 
 /**
- * Date island hero (the selected day over a time-of-day landscape), then the greeting with a
- * tappable segmented day ring that explains itself, and the scrollable day strip.
+ * The sky: the selected day, the greeting and a tappable segmented day ring that explains itself,
+ * over a time-of-day landscape. Under it, the scrollable day strip.
  */
 export function TodayHeader({
   name,
   isToday,
   dateLabel,
   progress,
+  flowers = [],
   settled = true,
 }: TodayHeaderProps) {
   const [open, setOpen] = useState(false)
@@ -83,7 +87,7 @@ export function TodayHeader({
     { scope: root, dependencies: [celebrate] },
   )
   return (
-    <header ref={root} className="mb-4 flex flex-col gap-3 lg:mb-6 lg:gap-5">
+    <header ref={root} className="mb-4 flex flex-col gap-3 lg:mb-5">
       <DateIsland
         date={date}
         isToday={isToday}
@@ -96,38 +100,31 @@ export function TodayHeader({
             ? { onOpen: () => void navigate('/settings#weather'), onDismiss: prompt.dismiss }
             : null
         }
-      />
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-        <div className="flex min-w-0 items-center justify-between gap-4 lg:justify-start">
-          <div className="min-w-0 lg:order-2">
-            <h1 data-day-text className="text-2xl leading-tight lg:text-3xl">
-              {greetingFor(now.getHours(), name)}
-            </h1>
-            <p data-day-text className="text-ink-muted" aria-live="polite">
-              {isToday ? line : `${dateLabel} (past day)`}
-            </p>
-          </div>
+        flowers={flowers}
+      >
+        <div className="flex min-w-0 items-center gap-4">
           <button
             type="button"
             aria-label={`${line}. Show checklist`}
             aria-haspopup="dialog"
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={() => setOpen(true)}
-            className="shrink-0 rounded-full transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100 lg:order-1"
+            className="shrink-0 rounded-full transition-transform duration-150 focus-visible:outline-current active:scale-95 motion-reduce:active:scale-100"
           >
             <span data-day-ring className="relative block rounded-full">
               <ProgressRing
                 decorative
                 value={progress.ratio}
                 label="Day complete"
-                size={68}
+                size={76}
                 strokeWidth={7}
-                halo
+                onSky
                 segments={progress.parts}
               >
                 <CountUp
                   value={percent}
                   format={(n) => `${Math.round(n)}%`}
-                  className="font-display text-sm font-semibold"
+                  className="font-display text-base font-semibold"
                 />
               </ProgressRing>
               <span
@@ -142,11 +139,20 @@ export function TodayHeader({
               {celebrate && <Burst colors={BURST_COLORS} radius={[40, 52]} delay={0.12} />}
             </span>
           </button>
+          <div className="min-w-0">
+            <h1
+              data-day-text
+              className="text-2xl leading-tight [overflow-wrap:anywhere] lg:text-3xl"
+            >
+              {greetingFor(now.getHours(), name)}
+            </h1>
+            <p data-day-text aria-live="polite" className="text-balance">
+              {isToday ? line : `${dateLabel} (past day)`}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0 lg:w-[26rem]">
-          <DateStrip />
-        </div>
-      </div>
+      </DateIsland>
+      <DateStrip />
       <DayChecklist open={open} onOpenChange={setOpen} parts={progress.parts} summary={line} />
     </header>
   )

@@ -80,7 +80,7 @@ export function TaskRow({
   }
 
   const body = (
-    <label className="press flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 bg-surface px-3 py-2">
+    <label className="press flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2">
       <span className="relative flex size-7 shrink-0 items-center justify-center">
         <input
           type="checkbox"
@@ -116,10 +116,7 @@ export function TaskRow({
 
   return (
     // The row has its own sideways swipe, so Today must not also read it as "change the day".
-    <div
-      data-swipe-ignore=""
-      className="relative flex items-center overflow-hidden rounded-md bg-surface"
-    >
+    <div data-swipe-ignore="" className="relative flex items-center overflow-hidden rounded-md">
       {swipe && (
         <motion.span
           aria-hidden="true"

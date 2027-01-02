@@ -26,7 +26,7 @@ export function RecentWeights({ rows, unit, onEdit, onDelete }: Props) {
       </p>
       <ul
         aria-label="Recent weight entries"
-        className="shadow-1 m-0 list-none overflow-hidden rounded-lg border border-line bg-surface p-0"
+        className="shadow-1 m-0 list-none overflow-hidden glass rounded-lg p-0"
       >
         {rows.map((r) => {
           const when = format(fromKey(r.date), 'EEE d MMM')

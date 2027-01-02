@@ -1,4 +1,4 @@
-import { memo, Suspense, useEffect, useState } from 'react'
+import { memo, Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { NavLink, useLocation, useOutlet } from 'react-router'
 import { Plus } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -12,7 +12,9 @@ import { FocusHost } from '@/features/focus/FocusHost'
 import { QuickAddSheet } from './QuickAddSheet'
 import { SyncIndicator } from './SyncIndicator'
 import { useRegistry, type NavEntry } from './registry'
+import { SidebarLand } from './SidebarLand'
 import { useScrollMemory } from './useScrollMemory'
+import { Wordmark } from './Wordmark'
 
 /** True once the page has scrolled, so sticky bars can show their hairline only then. */
 function useScrolled(threshold = 4): boolean {
@@ -42,8 +44,8 @@ const SidebarLink = memo(function SidebarLink({ item }: { item: NavEntry }) {
       {...intent(item.path)}
       className={({ isActive }) =>
         cn(
-          'relative isolate flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors duration-150',
-          isActive ? 'text-ink' : 'text-ink-muted hover:bg-surface-2/70 hover:text-ink',
+          'relative isolate flex min-h-11 items-center gap-3 rounded-md px-3 text-[0.9375rem] font-medium transition-colors duration-150',
+          isActive ? 'text-ink' : 'text-ink-muted hover:bg-accent/8 hover:text-ink',
         )
       }
     >
@@ -53,7 +55,7 @@ const SidebarLink = memo(function SidebarLink({ item }: { item: NavEntry }) {
             <motion.span
               layoutId="sidebar-active"
               aria-hidden="true"
-              className="absolute inset-0 -z-10 rounded-md border border-line bg-surface-2 shadow-1"
+              className="absolute inset-0 -z-10 rounded-md bg-accent/14"
               transition={spring.snappy}
             />
           )}
@@ -65,7 +67,8 @@ const SidebarLink = memo(function SidebarLink({ item }: { item: NavEntry }) {
   )
 })
 
-const tabClass = 'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs'
+const tabClass =
+  'relative isolate flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-full text-xs'
 
 const Tab = memo(function Tab({ item, pathname }: { item: NavEntry; pathname: string }) {
   const owned = item.alsoActiveOn.some((p) => pathname === p || pathname.startsWith(`${p}/`))
@@ -93,18 +96,11 @@ const Tab = memo(function Tab({ item, pathname }: { item: NavEntry; pathname: st
               <motion.span
                 layoutId="tab-indicator"
                 aria-hidden="true"
-                className="absolute inset-x-4 top-0 h-0.5 rounded-sm bg-accent"
+                className="absolute inset-0 -z-10 rounded-full bg-accent/14"
                 transition={spring.snappy}
               />
             )}
-            <motion.span
-              aria-hidden="true"
-              className="flex"
-              animate={{ y: on ? -2 : 0 }}
-              transition={spring.snappy}
-            >
-              <item.icon aria-hidden="true" className="size-5" />
-            </motion.span>
+            <item.icon aria-hidden="true" className="size-5" />
             {item.label}
           </>
         )
@@ -135,10 +131,17 @@ export function Layout() {
 
   const tabs = registry.mobileTabs
   const split = Math.ceil(tabs.length / 2)
+  // Where the two lights behind the page stand: 0 on the first screen of the list, 1 on the last.
+  const at = registry.nav.findIndex((n) => n.path !== '/' && location.pathname.startsWith(n.path))
+  const place = Math.max(0, at) / Math.max(1, registry.nav.length - 1)
   const page = <Suspense fallback={<Skeleton className="h-40 w-full" />}>{outlet}</Suspense>
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+      <div aria-hidden="true" className="backdrop" style={{ '--place': place } as CSSProperties}>
+        <i />
+        <i />
+      </div>
       <a
         href="#main"
         className="sr-only-focusable fixed left-2 top-2 z-[70] rounded-md bg-accent px-3 py-2 text-accent-ink"
@@ -146,10 +149,11 @@ export function Layout() {
         Skip to content
       </a>
 
-      {/* Desktop sidebar: the column spans the whole page, the content inside sticks to the viewport. */}
-      <aside className="hidden border-r border-line bg-[var(--surface-glass)] backdrop-blur-md lg:block">
-        <div className="sticky top-0 flex h-dvh flex-col p-4">
-          <p className="mb-4 px-3 font-display text-2xl font-semibold">Daily</p>
+      {/* Desktop sidebar: a floating panel in a column that spans the whole page. */}
+      <aside className="hidden py-3 pl-3 lg:block">
+        <div className="glass shadow-2 sticky top-3 isolate flex h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-[28px] p-3">
+          <SidebarLand shown={location.pathname !== '/'} />
+          <Wordmark className="mt-1 mb-4 px-3 text-[2.5rem]" />
           <button
             type="button"
             onClick={() => {
@@ -167,12 +171,15 @@ export function Layout() {
               Ctrl K
             </kbd>
           </button>
-          <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
+          <nav
+            aria-label="Main"
+            className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none]"
+          >
             {registry.nav.map((item) => (
               <SidebarLink key={item.path} item={item} />
             ))}
           </nav>
-          <SyncIndicator className="px-3" />
+          <SyncIndicator className="mx-1 mb-1 self-start rounded-full bg-[var(--glass-top)] px-3" />
         </div>
       </aside>
 
@@ -184,14 +191,14 @@ export function Layout() {
             scrolled ? 'border-line' : 'border-transparent',
           )}
         >
-          <p className="font-display text-xl font-semibold">Daily</p>
+          <Wordmark className="text-[1.75rem]" />
           <SyncIndicator />
         </div>
 
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-5xl px-4 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] outline-none lg:px-8 lg:pt-8 lg:pb-12"
+          className="mx-auto w-full max-w-[84rem] px-4 pt-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] outline-none lg:px-6 lg:pt-3 lg:pb-12"
         >
           <ErrorBoundary resetKey={location.pathname}>
             {/* Each new screen fades and rises in with a CSS animation (keyed by pathname, not the
@@ -208,12 +215,12 @@ export function Layout() {
       {/* Phone tab bar: two tabs, the centre "+", two tabs. "+" opens quick-add; it is not a route. */}
       <nav
         aria-label="Tabs"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-[var(--surface-glass)] pb-safe backdrop-blur-md lg:hidden"
+        className="island shadow-3 fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-md grid-cols-5 rounded-full p-1.5 lg:hidden"
       >
         {tabs.slice(0, split).map((item) => (
           <Tab key={item.path} item={item} pathname={location.pathname} />
         ))}
-        <div className="flex items-start justify-center">
+        <div className="flex items-center justify-center">
           <motion.button
             type="button"
             aria-label="Add to today"
@@ -224,7 +231,7 @@ export function Layout() {
             }}
             whileTap={{ scale: 0.92 }}
             transition={spring.snappy}
-            className="shadow-2 -mt-4 flex size-14 items-center justify-center rounded-full bg-accent text-accent-ink"
+            className="shadow-2 flex size-14 items-center justify-center rounded-full bg-accent text-accent-ink"
           >
             <motion.span
               aria-hidden="true"

@@ -65,7 +65,7 @@ export function RecurringList<T extends RecurringLike>({
         />
       </Card>
       <AnimatedList
-        className="shadow-1 overflow-hidden rounded-lg border border-line bg-surface"
+        className="shadow-1 overflow-hidden glass rounded-lg"
         itemClassName="border-b border-line last:border-b-0"
         items={items}
         getKey={(r) => r.id}

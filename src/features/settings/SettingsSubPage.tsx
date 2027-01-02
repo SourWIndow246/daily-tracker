@@ -36,7 +36,7 @@ export function SettingsSubPage() {
   if (!info) return <Navigate to="/settings" replace />
   return (
     <>
-      <header className="mb-4">
+      <header className="mb-4 lg:mt-3">
         <Link
           to="/settings"
           className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-accent transition-[background-color,scale] duration-150 hover:bg-surface-2 active:scale-[0.98]"
@@ -44,11 +44,15 @@ export function SettingsSubPage() {
           <ChevronLeft aria-hidden="true" className="size-5" />
           Back to Me
         </Link>
-        <h1 ref={heading} tabIndex={-1} className="text-3xl leading-tight outline-none">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-3xl leading-tight outline-none lg:text-[2.75rem]"
+        >
           {info.label}
         </h1>
       </header>
-      <div className="mx-auto flex max-w-2xl flex-col gap-4">{BODY[info.id]()}</div>
+      <div className="flex max-w-2xl flex-col gap-4">{BODY[info.id]()}</div>
     </>
   )
 }

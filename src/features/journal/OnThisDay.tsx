@@ -65,7 +65,7 @@ export function OnThisDaySection({ date }: { date: DateKey }) {
         <History aria-hidden="true" className="size-5 text-accent" />
         On this day
       </h2>
-      <ul className="m-0 flex list-none flex-col divide-y divide-line rounded-lg border border-line bg-surface px-4 p-0">
+      <ul className="m-0 flex list-none flex-col divide-y divide-line glass rounded-lg px-4 p-0">
         {items.map((i) => (
           <Item key={i.date} item={i} />
         ))}

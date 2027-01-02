@@ -17,6 +17,8 @@ export interface ScaleProps {
   labels?: readonly string[]
   /** Custom option face (e.g. an SVG). Defaults to the number. */
   renderOption?: (value: ScaleValue, selected: boolean) => ReactNode
+  /** No box round each option until it is chosen, for options that are pictures. */
+  quiet?: boolean
   className?: string
 }
 
@@ -33,6 +35,7 @@ export function Scale({
   max = 5,
   labels,
   renderOption,
+  quiet,
   className,
 }: ScaleProps) {
   const options = ALL.filter((n) => n <= max)
@@ -42,7 +45,7 @@ export function Scale({
       aria-label={label}
       value={value ? String(value) : ''}
       onValueChange={(v) => onChange(Number(v) as ScaleValue)}
-      className={cn('flex gap-2', className)}
+      className={cn('flex', quiet ? 'gap-1' : 'gap-2', className)}
     >
       {options.map((n) => {
         const selected = value === n
@@ -58,7 +61,9 @@ export function Scale({
               'transition-[color,background-color,border-color,box-shadow,translate] duration-150',
               selected
                 ? 'border-accent text-accent-ink'
-                : 'border-line-strong bg-surface text-ink shadow-1 hover:-translate-y-px hover:bg-surface-2 hover:shadow-2',
+                : quiet
+                  ? 'border-transparent text-ink hover:bg-accent/10'
+                  : 'border-line-strong bg-surface text-ink shadow-1 hover:-translate-y-px hover:bg-surface-2 hover:shadow-2',
             )}
           >
             {selected && (

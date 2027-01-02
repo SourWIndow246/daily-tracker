@@ -94,7 +94,7 @@ function Inner() {
             ) : (
               <ul
                 aria-label="Recent cycles"
-                className="shadow-1 m-0 list-none overflow-hidden rounded-lg border border-line bg-surface p-0"
+                className="shadow-1 m-0 list-none overflow-hidden glass rounded-lg p-0"
               >
                 {summary.cycles.slice(0, 6).map((c) => (
                   <li

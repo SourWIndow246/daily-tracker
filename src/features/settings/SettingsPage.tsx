@@ -14,9 +14,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <h2 className="px-1 text-sm font-semibold text-ink-muted">{title}</h2>
-      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-1">
-        {children}
-      </ul>
+      <ul className="divide-y divide-line overflow-hidden glass rounded-lg shadow-1">{children}</ul>
     </section>
   )
 }
@@ -79,10 +77,10 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Me" />
-      <div className="mx-auto flex max-w-2xl flex-col gap-5">
+      <div className="flex flex-col gap-5">
         <Link
           to={sectionPath('profile')}
-          className="flex min-h-16 items-center gap-3 rounded-lg border border-line bg-surface p-4 shadow-1 transition-[background-color,scale] hover:bg-surface-2 active:scale-[0.99]"
+          className="glass flex min-h-16 items-center gap-3 rounded-lg p-4 shadow-1 transition-[background-color,scale] hover:bg-surface-2 active:scale-[0.99]"
         >
           <span
             aria-hidden="true"
@@ -99,23 +97,25 @@ export function SettingsPage() {
           <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
         </Link>
 
-        <Group title="Your logs">
-          {logs.map((l) => (
-            <Row key={l.key} to={l.to} icon={l.icon} label={l.label} />
-          ))}
-        </Group>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <Group title="Your logs">
+            {logs.map((l) => (
+              <Row key={l.key} to={l.to} icon={l.icon} label={l.label} />
+            ))}
+          </Group>
 
-        <Group title="Settings">
-          {SECTIONS.map((s) => (
-            <Row
-              key={s.id}
-              to={sectionPath(s.id)}
-              icon={s.icon}
-              label={s.label}
-              value={values[s.id]}
-            />
-          ))}
-        </Group>
+          <Group title="Settings">
+            {SECTIONS.map((s) => (
+              <Row
+                key={s.id}
+                to={sectionPath(s.id)}
+                icon={s.icon}
+                label={s.label}
+                value={values[s.id]}
+              />
+            ))}
+          </Group>
+        </div>
       </div>
     </>
   )

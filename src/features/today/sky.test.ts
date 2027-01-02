@@ -6,6 +6,8 @@ import {
   luminance,
   mixHex,
   paletteAt,
+  WASH_MIN,
+  wordsOn,
 } from './sky'
 
 const at = (h: number, m = 0) => new Date(2026, 10, 20, h, m, 0)
@@ -117,5 +119,24 @@ describe('colour helpers', () => {
     expect(mixHex('#000000', '#ffffff', 0.5)).toBe('#808080')
     expect(luminance('#ffffff')).toBeCloseTo(1, 5)
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 3)
+  })
+})
+
+describe('wordsOn', () => {
+  it('reads over every part of the sky, at every quarter of an hour, in both themes', () => {
+    for (let m = 0; m < 24 * 60; m += 15) {
+      const p = paletteAt(at(0, m))
+      for (const dark of [false, true]) {
+        const w = wordsOn(p, dark)
+        // The scene is in evening light in the dark theme (see .date-island-dim).
+        for (const part of [p.skyTop, p.skyBottom, p.ridge1, p.ridge2]) {
+          const under = dark ? mixHex(part, '#000000', p.starOpacity > 0.9 ? 0 : 0.4) : part
+          expect(
+            contrastRatio(w.words, mixHex(under, w.wash, WASH_MIN)),
+            `${m / 60}h ${dark ? 'dark' : 'light'} over ${part}`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
   })
 })

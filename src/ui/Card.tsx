@@ -24,7 +24,7 @@ export interface CardProps extends ComponentProps<'section'> {
   collapseLabel?: string
 }
 
-/** Layered paper: hairline border, soft elevation, a gentle lift on hover. */
+/** Frosted glass: an edge lit from above, soft elevation, a gentle lift on hover. */
 export function Card({
   className,
   interactive,
@@ -43,7 +43,7 @@ export function Card({
   const reduce = useReducedMotion()
   const bodyId = useId()
   const classes = cn(
-    'card shadow-1 rounded-lg border border-line bg-surface',
+    'card glass shadow-1 rounded-lg',
     compact ? 'p-3' : 'p-4',
     interactive && 'card-press',
     className,

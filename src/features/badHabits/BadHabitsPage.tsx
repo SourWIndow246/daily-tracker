@@ -151,7 +151,7 @@ export function BadHabitsPage() {
               {active.map((h, i) => (
                 <li
                   key={h.id}
-                  className="shadow-1 flex min-h-14 items-center gap-1 rounded-lg border border-line bg-surface py-1 pr-1 pl-4"
+                  className="shadow-1 flex min-h-14 items-center gap-1 glass rounded-lg py-1 pr-1 pl-4"
                 >
                   <span className="min-w-0 flex-1 font-medium break-words">{h.name}</span>
                   <IconButton
@@ -205,7 +205,7 @@ export function BadHabitsPage() {
           </summary>
           <AnimatedList
             className="mt-2 flex flex-col gap-2"
-            itemClassName="flex items-center gap-2 rounded-lg border border-line bg-surface p-2 pl-3"
+            itemClassName="flex items-center gap-2 glass rounded-lg p-2 pl-3"
             items={archived}
             getKey={(h) => h.id}
             renderItem={(h) => (

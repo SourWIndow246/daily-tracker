@@ -6,12 +6,15 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react'
 import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react'
 import { tap } from '@/core/haptics'
 import type { DateKey } from '@/core/types'
 import { CAN_ANIMATE, DURATION, EASE_EXPO, RISE } from '@/ui/motionTokens'
 import { dateParts } from './dateParts'
+import type { Flower } from './flower'
+import { Flowers } from './Flowers'
 import { SkyScene } from './SkyScene'
 import {
   PHASE_LABEL,
@@ -20,6 +23,7 @@ import {
   fireflyOpacity,
   minutesOf,
   paletteAt,
+  wordsOn,
 } from './sky'
 import { formatMinute, minuteFromDrag, parallaxFromOffset, wrapMinute } from './skyScrub'
 import { useIslandAmbient } from './useIslandAmbient'
@@ -56,12 +60,16 @@ export interface DateIslandProps {
   weatherPlace?: string
   /** Set while no location is saved: shows a quiet "Show weather" chip. */
   weatherPrompt?: { onOpen: () => void; onDismiss: () => void } | null
+  /** One for each habit of the day, along the near hill. */
+  flowers?: readonly Flower[]
+  /** Shown under the date, in the sky. */
+  children?: ReactNode
 }
 
 /**
- * Wide hero card: the selected day in a large serif over a landscape that follows the device clock
- * (dawn, day, dusk, night, blended smoothly between). The text sits on a dark scrim whose colour
- * tracks the sky, so it stays above WCAG AA in every scene.
+ * The top of Today: the selected day in a large serif over a wide landscape that follows the device
+ * clock (dawn, day, dusk, night, blended smoothly between), with a flower for each habit. The words
+ * are dark by day and white at night, over a soft wash, so they stay above WCAG AA in every scene.
  */
 export function DateIsland({
   date,
@@ -71,6 +79,8 @@ export function DateIsland({
   weather = null,
   weatherPlace = '',
   weatherPrompt = null,
+  flowers = [],
+  children,
 }: DateIslandProps) {
   const reduce = useReducedMotion()
   const uid = useId()
@@ -82,6 +92,8 @@ export function DateIsland({
   const kind = weather?.kind ?? 'clear'
   const p = applyWeather(paletteAt(shownDate), kind)
   const body = celestialPosition(shownDate).body
+  const light = wordsOn(p, false)
+  const dark = wordsOn(p, true)
   const ambient = useIslandAmbient(
     animated && !hidden && !scrub.held,
     p.starOpacity > 0.9,
@@ -192,37 +204,23 @@ export function DateIsland({
 
   const textBlock = (
     <>
-      <div className="flex items-center gap-2">
-        <p
-          className="text-sm font-medium tracking-normal lg:text-base"
-          style={{ color: p.textMuted }}
-        >
-          {parts.weekday}
-        </p>
+      <div className="flex min-h-10 items-start gap-2 lg:min-h-0 lg:items-center">
+        <p className="text-sm font-medium lg:text-lg">{parts.weekday}</p>
         {!isToday && (
-          <span
-            className="rounded-full px-2 py-0.5 text-[0.6875rem] leading-4 font-medium"
-            style={{ color: p.text, backgroundColor: 'rgb(255 255 255 / 0.16)' }}
-          >
+          <span className="rounded-full border border-current px-2 py-0.5 text-xs leading-4 font-medium">
             Past day
           </span>
         )}
       </div>
-      <div>
-        <p
-          id={`${uid}-date`}
-          className="font-display text-[clamp(1.75rem,9vw,2.5rem)] whitespace-nowrap leading-[1.02] font-medium tracking-tight sm:text-5xl lg:text-[4.25rem]"
-          style={{ color: p.text }}
-        >
-          {parts.monthDay}
-        </p>
-        <p
-          className="mt-1 text-sm font-medium tabular-nums lg:mt-2 lg:text-lg"
-          style={{ color: p.textMuted }}
-        >
+      <p
+        id={`${uid}-date`}
+        className="font-display text-[clamp(2rem,11vw,3rem)] leading-[1.05] font-medium tracking-tight whitespace-nowrap sm:text-6xl lg:text-[5.5rem]"
+      >
+        <span>{parts.monthDay}</span>{' '}
+        <span className="font-sans text-base font-medium tracking-normal tabular-nums lg:text-2xl">
           {parts.year}
-        </p>
-      </div>
+        </span>
+      </p>
     </>
   )
 
@@ -247,8 +245,16 @@ export function DateIsland({
       onPointerLeave={(e) => {
         if (e.pointerType === 'mouse' && !gesture.current) setParallax(0)
       }}
-      className="shadow-2 relative isolate h-[10.5rem] touch-pan-y overflow-hidden rounded-[20px] border border-line select-none sm:h-48 lg:h-60"
-      style={{ backgroundImage: `linear-gradient(180deg, ${p.skyTop}, ${p.skyBottom})` }}
+      className="on-sky shadow-2 relative isolate flex min-h-[18rem] touch-pan-y flex-col overflow-hidden rounded-[28px] select-none lg:min-h-[23rem]"
+      style={
+        {
+          backgroundImage: `linear-gradient(180deg, ${p.skyTop}, ${p.skyBottom})`,
+          '--words-light': light.words,
+          '--wash-light': light.wash,
+          '--words-dark': dark.words,
+          '--wash-dark': dark.wash,
+        } as CSSProperties
+      }
     >
       <div ref={scene} aria-hidden="true" className="pointer-events-none absolute inset-0">
         <SkyScene
@@ -266,19 +272,17 @@ export function DateIsland({
             weather: kind,
             still: !animated,
           }}
-          className="absolute right-0 bottom-0 h-full w-auto max-w-none"
+          wide
+          className="absolute inset-0 size-full"
         />
       </div>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--s)_0%,var(--s)_56%,var(--s0)_96%)] lg:bg-[linear-gradient(90deg,var(--s)_0%,var(--s)_50%,var(--s0)_92%)]"
-        style={{ '--s': p.scrim, '--s0': `${p.scrim}00` } as CSSProperties}
-      />
       <div
         aria-hidden="true"
         className="date-island-dim pointer-events-none absolute inset-0"
         style={{ '--night': paletteAt(shownDate).starOpacity } as CSSProperties}
       />
+      <div aria-hidden="true" className="sky-wash pointer-events-none absolute inset-0" />
+      <Flowers flowers={flowers} />
       <span className="sr-only" aria-live="polite">
         {announce}
       </span>
@@ -293,23 +297,23 @@ export function DateIsland({
         aria-valuetext={sliderText}
         onKeyDown={onKeyDown}
         onBlur={() => scrub.release()}
-        className="pointer-events-none absolute inset-0 rounded-[20px] outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-inset"
+        className="pointer-events-none absolute inset-0 rounded-[28px] outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-inset"
       />
       <div
         aria-hidden="true"
         data-visible={scrub.held ? 'true' : 'false'}
         data-testid="island-time"
         className="pointer-events-none absolute top-3 right-3 translate-y-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums opacity-0 transition-[opacity,translate] duration-[90ms] ease-[cubic-bezier(0.4,0,1,1)] data-[visible=true]:translate-y-0 data-[visible=true]:opacity-100 data-[visible=true]:duration-[140ms] data-[visible=true]:ease-out lg:top-4 lg:right-4 lg:text-sm motion-reduce:transition-none"
-        style={{ backgroundColor: `${p.scrim}e6`, color: p.text }}
+        style={{ backgroundColor: 'var(--wash)', color: 'var(--words)' }}
       >
         {sliderText}
       </div>
-      <div className="relative flex h-full max-w-[75%] flex-col justify-between p-4 sm:p-5 lg:max-w-[70%] lg:p-8">
+      <div className="sky-words relative flex flex-col gap-4 p-5 sm:p-6 lg:gap-6 lg:p-9">
         {animated ? (
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={date}
-              className="flex h-full flex-col justify-between"
+              className="flex flex-col gap-1"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { duration: 0.12, ease: 'easeOut' } }}
               exit={{ opacity: 0, transition: { duration: DURATION.instant * 0.8 } }}
@@ -318,15 +322,13 @@ export function DateIsland({
             </motion.div>
           </AnimatePresence>
         ) : (
-          <div className="flex h-full flex-col justify-between">{textBlock}</div>
+          <div className="flex flex-col gap-1">{textBlock}</div>
         )}
+        {children}
       </div>
-      {weather && (
-        <WeatherChip weather={weather} place={weatherPlace} palette={p} hidden={scrub.held} />
-      )}
+      {weather && <WeatherChip weather={weather} place={weatherPlace} hidden={scrub.held} />}
       {!weather && weatherPrompt && (
         <WeatherPromptChip
-          palette={p}
           hidden={scrub.held}
           onOpen={weatherPrompt.onOpen}
           onDismiss={weatherPrompt.onDismiss}

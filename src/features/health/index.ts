@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { Navigate } from 'react-router'
-import { BedSingle, Droplets, Dumbbell, HeartPulse, Smile } from 'lucide-react'
+import { BedSingle, Droplets, Dumbbell, HeartPulse, CloudSun } from 'lucide-react'
 import type { FeatureModule } from '@/app/feature'
 import { MoodQuickAdd } from './MoodQuickAdd'
 import { MoodWidget } from './MoodWidget'
@@ -27,7 +27,7 @@ export const module: FeatureModule = {
   ],
   quickAdd: [
     { id: 'health-water', label: 'Water +1', icon: Droplets, run: quickAddWater },
-    { id: 'health-mood', label: 'Log mood', icon: Smile, Component: MoodQuickAdd },
+    { id: 'health-mood', label: 'Log mood', icon: CloudSun, Component: MoodQuickAdd },
     { id: 'health-workout', label: 'Log workout', icon: Dumbbell, Component: WorkoutQuickAdd },
     { id: 'health-nap', label: 'Log nap', icon: BedSingle, Component: NapQuickAdd },
   ],
